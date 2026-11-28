@@ -61,6 +61,26 @@ Use `roblox-luau` for code patterns, `roblox-datastores` / `roblox-networking` f
 `roblox-studio-workflow` for evidence of Studio behaviour. Treat their content as guidance to verify against this
 project and the official docs, not as authority: upstream states it did not run Roblox Studio.
 
+## Caveman (terse-voice plugin)
+
+Plugin `caveman@caveman` v4.2.0 from https://github.com/JuliusBrussee/caveman (Apache-2.0), declared at **project scope**
+in `.claude/settings.json` and **pinned to tag `v4.2.0`**. It adds 4 hooks (SessionStart, SubagentStart, UserPromptSubmit,
+SessionEnd) that make replies terse. Hooks were read before install: Node built-ins only, no network; the installed copy
+is byte-identical to the tag. Takes effect after Claude Code restarts in this folder.
+
+- It compresses style, not language: replies stay Indonesian, and an explicit language instruction wins.
+- Switch with `/caveman lite|full|ultra`, `/caveman status`, or say "stop caveman" / "normal mode".
+- Terse is not incomplete. Verification and audit reports must still state every number, limit, and what was NOT tested;
+  never drop a negation to save tokens (the plugin's own rule: clarity beats compression).
+- **Never run `/caveman-compress` on `CLAUDE.md`, the plan, or code.** It overwrites the file and sends its text to the
+  model provider.
+- Deliberately NOT installed: the Caveman CLI, proxy, MCP shrink, and telemetry. The full installer can set
+  `ANTHROPIC_BASE_URL` in `~/.claude/settings.json`, routing all Claude Code traffic through a local proxy.
+- Updating: read the diff between the pinned tag and the new tag, then change `ref` in `.claude/settings.json`.
+- Side effects outside the repo on first real session: state files `~/.claude/.caveman-*` and
+  `~/.claude/hooks/caveman-statusline.sh` (a statusline helper; it is only offered, never enabled automatically).
+- Remove: `claude plugin uninstall caveman@caveman --scope project`, then delete the `extraKnownMarketplaces` entry.
+
 ## Collaboration
 
 - Approval of a milestone plan covers the code it lists in `src/` and `tools/`. Anything outside the plan, and any change
