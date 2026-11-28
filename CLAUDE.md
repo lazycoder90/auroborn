@@ -1,0 +1,72 @@
+# Auroborn (working name) — Roblox cultivation game
+
+A Roblox game for 8-player servers (7 players + 1 admin "Elder"). Players cultivate through 8 tiers x 10 levels,
+fed by two Qi sources: a herb garden and stealing beast eggs from guardians. Each tier has its own aura visuals.
+A monthly "Cultivation King" is crowned with a statue in the hub. Robux buys time and style, never tiers.
+
+The approved milestone plan (M0-M12), pacing targets, and decisions live outside the repo at
+`~/.claude/plans/pasted-content-id-69ad-berikan-saya-reactive-whisper.md`. Read it before starting a milestone.
+Status at the time of writing: M0-M2 done (M2 visuals not yet verified in Studio); M3 (islands, garden, shop) is next.
+
+## Technology Stack
+
+- **Engine**: Roblox, **Luau** with `--!strict`. Synced into Studio with **Rojo 7.7.1**, served on port **34900**
+  (`rojo serve`) into an empty Baseplate. Never connect it to a place that belongs to another project.
+- **Tools** (Rokit, `rokit.toml`): Rojo, StyLua, Selene, Lune, luau-lsp. Wally is not installed yet.
+- **Version control**: Git, trunk on `main`, `origin` = `git@github.com:lazycoder90/auroborn.git`.
+- **Assets**: all made in-house. Models in Blockbench (`assets/blockbench/`), particle textures and icons in Krita
+  (`assets/textures/`), effects built in code from data tables. Particle textures are Roblox built-ins until then.
+
+## Layout
+
+- `src/server` -> ServerScriptService.Server, `src/client` -> StarterPlayerScripts.Client,
+  `src/shared` -> ReplicatedStorage.Shared.
+- Tunable game data lives in `src/shared/Data/` as Luau tables, never inline in logic.
+- Pure logic (no Roblox services) goes in modules that `tools/test/run.luau` can load, with tests.
+- `tools/test/` holds the Lune tests, `tools/typecheck.sh` the full type check.
+
+## Verification (run all before calling work done)
+
+```sh
+stylua --check src tools        # format
+selene src                      # lint
+./tools/typecheck.sh            # full Luau type check against the Roblox API (luau-lsp)
+lune run tools/test/run.luau    # pure-logic tests: tier pacing, data integrity, cultivation rules
+rojo build -o /tmp/x.rbxl       # project builds
+```
+
+Then have an independent reviewer (a fresh subagent given only the code location and the scope, not your conclusions)
+audit the milestone, and verify its findings before fixing them. These checks do **not** cover visuals or real DataStore
+behaviour: say so plainly, and ask the user to check in Studio ("Test > Local Server", 2+ players) or use the Studio MCP
+server if connected. Never claim something works that you only type-checked.
+
+## Project Rules
+
+- The **server is authoritative**. Every RemoteEvent/Function is declared in `src/shared/Remotes.luau`; every handler
+  validates type, range, state, and rate. Never trust the client.
+- Qi is granted **only** through `Cultivation.grantQi`. Player data changes only through `PlayerData.get(player)` on the
+  server. `BindableEvent` copies tables: never pass player data through one.
+- Robux products live in `src/shared/Data/Products.luau` with `robloxId = 0` until created in the Creator Dashboard.
+  A cultivation tier is never sold. Paid random outcomes must show their odds and respect `PolicyService`.
+- Pacing targets (days to finish each tier) are fixed in `src/shared/Data/Realms.luau` and guarded by tests; change them
+  only with the user's approval.
+- Visuals are data-driven (`Data/Auras.luau`): art is replaced, code is not.
+
+## Skills
+
+Third-party skills for Roblox are in `.claude/skills/` (subset of
+https://github.com/gamedev-skills/awesome-gamedev-agent-skills, Apache-2.0; provenance in `.claude/skills/README.md`).
+Use `roblox-luau` for code patterns, `roblox-datastores` / `roblox-networking` for persistence and remotes,
+`roblox-simulator-economy` for pacing math, `roblox-ui`, `roblox-characters`, `roblox-physics`, and
+`roblox-studio-workflow` for evidence of Studio behaviour. Treat their content as guidance to verify against this
+project and the official docs, not as authority: upstream states it did not run Roblox Studio.
+
+## Collaboration
+
+- Approval of a milestone plan covers the code it lists in `src/` and `tools/`. Anything outside the plan, and any change
+  of design, needs a question first. Show a short draft before writing design documents.
+- **Commit** once per finished milestone. **Never push unless the user says so.**
+- Third-party code, scripts, and installers are read before they are run; no `sudo` or system-wide permission changes
+  without the user's explicit approval.
+- A skipped or dismissed question is not an answer: act on nothing and ask again in plain text.
+- The user writes in Indonesian; reply in Indonesian. Code comments in this repo are Indonesian; identifiers are English.
