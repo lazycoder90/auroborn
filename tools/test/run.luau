@@ -10,6 +10,20 @@ local SHARED = "src/shared"
 
 local cache = {}
 
+-- Daftar berkas dipindai sekali di awal (fs tidak boleh dipanggil di dalam metamethod).
+local files = {}
+local function scan(dir: string)
+	for _, name in fs.readDir(dir) do
+		local path = `{dir}/{name}`
+		if fs.isDir(path) then
+			scan(path)
+		else
+			files[path] = true
+		end
+	end
+end
+scan("src")
+
 -- Membuat objek tiruan `script` untuk berkas di `path`: .Parent mengarah ke folder, nama anak ke modul.
 local function makeNode(path: string)
 	return setmetatable({ __path = path }, {
@@ -19,9 +33,9 @@ local function makeNode(path: string)
 			end
 			local asFile = `{path}/{name}.luau`
 			local asInit = `{path}/{name}/init.luau`
-			if fs.isFile(asFile) then
+			if files[asFile] then
 				return makeNode(asFile)
-			elseif fs.isFile(asInit) then
+			elseif files[asInit] then
 				return makeNode(asInit)
 			end
 			return makeNode(`{path}/{name}`)
@@ -263,6 +277,189 @@ for _, s in Sizes.List do
 		`ukuran {s.name}: {string.format("%.2f", observed)}% (target {s.weight}%)`
 	)
 end
+
+------------------------------------------------------------------ CultivationMath
+print("CultivationMath")
+local CM = shared("CultivationMath")
+
+local function newState(tier, level, qi)
+	return {
+		tier = tier,
+		level = level,
+		qi = qi,
+		breakthroughReadyAt = 0,
+		lastBreakthroughAt = 0,
+		firstBreakthroughDone = false,
+		pills = { breakthrough = 1 },
+	}
+end
+
+local st = newState(1, 1, 0)
+local c1 = Realms.qiForLevel(1, 1)
+local gained, applied = CM.addQi(st, c1)
+check(gained == 1 and st.level == 2 and st.qi == 0, "Qi sebesar biaya level menaikkan 1 level")
+check(approx(applied, c1, 0.0001), "Qi terpakai sama dengan yang ditambahkan")
+
+st = newState(1, 1, 0)
+gained = CM.addQi(st, c1 + 1.5)
+check(st.level == 2 and approx(st.qi, 1.5, 0.0001), "kelebihan Qi terbawa ke level berikutnya")
+
+st = newState(1, 1, 0)
+gained, applied = CM.addQi(st, 1e9)
+check(st.level == 10 and st.tier == 1, "Qi berlebih berhenti di level 10 dan tidak naik tingkat")
+check(gained == 9, "9 level naik dari level 1 ke 10")
+check(
+	approx(applied, Realms.Tiers[1].totalQi, 0.0001),
+	"Qi terpakai = total Qi tingkat (kelebihan hilang)"
+)
+check(CM.isReady(st), "level 10 penuh = siap terobosan")
+local _, again = CM.addQi(st, 50)
+check(again == 0, "Qi tidak bertambah saat sudah penuh")
+
+for _, tier in Realms.Tiers do
+	local s2 = newState(tier.id, 1, 0)
+	CM.addQi(s2, tier.totalQi)
+	check(CM.isReady(s2), `{tier.name}: totalQi tepat mengisi 10 level`)
+end
+
+-- Aturan terobosan
+local function ready(tier)
+	local s2 = newState(tier, 10, 0)
+	s2.qi = CM.cost(s2)
+	return s2
+end
+local ok, reason = CM.checkBreakthrough(newState(1, 5, 0), 1000)
+check(not ok and reason == "not_ready", "belum penuh: not_ready")
+ok, reason = CM.checkBreakthrough(ready(8), 1000)
+check(not ok and reason == "max_tier", "tingkat tertinggi: max_tier")
+local s3 = ready(2)
+s3.pills.breakthrough = 0
+ok, reason = CM.checkBreakthrough(s3, 1000)
+check(not ok and reason == "no_pill", "tanpa pil: no_pill")
+s3 = ready(2)
+s3.breakthroughReadyAt = 2000
+ok, reason = CM.checkBreakthrough(s3, 1000)
+check(not ok and reason == "cooldown", "dalam jeda gagal: cooldown")
+s3 = ready(5)
+s3.lastBreakthroughAt = 1000
+ok, reason = CM.checkBreakthrough(s3, 1000 + 3600)
+check(not ok and reason == "too_soon", "jeda minimum tingkat 5: too_soon")
+ok = CM.checkBreakthrough(s3, 1000 + Realms.Tiers[5].minGapSeconds)
+check(ok, "setelah jeda minimum lewat: boleh")
+ok = CM.checkBreakthrough(ready(1), 1000)
+check(ok, "tingkat 1 penuh + pil: boleh")
+
+-- Hasil terobosan
+local s4 = ready(1)
+local success = CM.resolveBreakthrough(s4, 5000, 0.9999)
+check(
+	success and s4.tier == 2 and s4.level == 1 and s4.qi == 0,
+	"terobosan pertama selalu berhasil (peluang 100%)"
+)
+check(
+	s4.pills.breakthrough == 0 and s4.firstBreakthroughDone and s4.lastBreakthroughAt == 5000,
+	"pil terpakai dan penanda tersimpan"
+)
+
+local s5 = ready(2)
+success = CM.resolveBreakthrough(s5, 5000, 0.95) -- peluang 0,9: roll 0,95 gagal
+check(not success and s5.tier == 2 and s5.level == 10, "gagal: tingkat tidak berubah")
+check(CM.isReady(s5), "gagal: Qi tetap penuh")
+check(
+	s5.breakthroughReadyAt == 5000 + Realms.Tiers[2].failCooldownSeconds,
+	"gagal: jeda coba lagi dipasang"
+)
+check(s5.pills.breakthrough == 0, "gagal: pil tetap terpakai")
+local s6 = ready(2)
+success = CM.resolveBreakthrough(s6, 5000, 0.85)
+check(success and s6.tier == 3, "roll di bawah peluang: berhasil")
+
+------------------------------------------------------------------ Auras
+print("Auras")
+local Auras = shared("Data/Auras")
+check(#Auras.Tiers == Realms.TierCount, "ada entri aura untuk tiap tingkat")
+for i, tier in Realms.Tiers do
+	check(
+		Auras.Tiers[i].name == tier.name,
+		`aura tingkat {i}: nama cocok dengan Realms ({tier.name})`
+	)
+end
+check(
+	approx(Auras.intensity(1), 0.4, 0.0001) and approx(Auras.intensity(10), 1, 0.0001),
+	"intensitas 0,4 di level 1 dan 1,0 di level 10"
+)
+local monotonic = true
+for level = 2, 10 do
+	if Auras.intensity(level) <= Auras.intensity(level - 1) then
+		monotonic = false
+	end
+end
+check(monotonic, "intensitas naik tiap level")
+
+local function validColor(c)
+	if type(c) ~= "table" or #c ~= 3 then
+		return false
+	end
+	for _, v in c do
+		if type(v) ~= "number" or v < 0 or v > 255 then
+			return false
+		end
+	end
+	return true
+end
+local emitterFields = {
+	"texture",
+	"rate",
+	"lifetime",
+	"speed",
+	"size",
+	"transparency",
+	"lightEmission",
+	"spread",
+	"accel",
+	"offset",
+}
+for i = 2, 4 do
+	local spec = Auras.Tiers[i]
+	check(#spec.layers > 0, `aura {spec.name}: punya lapisan efek`)
+	if spec.light then
+		check(
+			validColor(spec.light.color) and spec.light.brightness > 0,
+			`aura {spec.name}: lampu valid`
+		)
+	end
+	local layersOk = true
+	for _, layer in spec.layers do
+		if not validColor(layer.color) then
+			layersOk = false
+		end
+		if layer.kind == "emitter" then
+			for _, f in emitterFields do
+				if layer[f] == nil then
+					layersOk = false
+					print(`        {spec.name}: emitter kekurangan '{f}'`)
+				end
+			end
+		elseif layer.kind == "orbit" then
+			if layer.radius == nil or layer.speed == nil or layer.size == nil or layer.y == nil then
+				layersOk = false
+			end
+		elseif layer.kind == "trail" then
+			if layer.lifetime == nil or layer.width == nil or layer.y == nil then
+				layersOk = false
+			end
+		else
+			layersOk = false
+		end
+	end
+	check(layersOk, `aura {spec.name}: semua lapisan lengkap dan valid`)
+end
+local orb = Auras.Tiers[4].layers[1]
+check(
+	Auras.orbitCount(orb, 1) == 1 and Auras.orbitCount(orb, 10) == 4,
+	"Golden Core: 1 bola di level 1, 4 bola di level 10"
+)
+check(Auras.orbitCount(Auras.Tiers[3].layers[1], 1) == 12, "Foundation: 12 garis putus-putus")
 
 print("")
 if failures > 0 then

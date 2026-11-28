@@ -50,7 +50,9 @@ local removing: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: an
 local loadedEvent = Instance.new("BindableEvent")
 
 local PlayerData = {}
-PlayerData.Loaded = loadedEvent.Event :: RBXScriptSignal -- (player: Player, data: Data)
+-- Terpicu (player: Player) saat data pemain siap. Ambil datanya lewat PlayerData.get:
+-- BindableEvent menyalin tabel, jadi data tidak dikirim lewat sinyal ini.
+PlayerData.Loaded = loadedEvent.Event :: RBXScriptSignal
 
 local function keyFor(player: Player): string
 	return `Player_{player.UserId}`
@@ -203,6 +205,9 @@ local function onPlayerAdded(player: Player)
 		warn(
 			`[PlayerData] memuat {player.Name} gagal ({status}, percobaan {attempt}/{Config.LoadRetries}): {err or ""}`
 		)
+		if status == "error" and RunService:IsStudio() then
+			break -- Studio tanpa akses API: jangan menunggu retry, langsung pakai data memori
+		end
 		if not player.Parent then
 			return
 		end
@@ -235,7 +240,7 @@ local function onPlayerAdded(player: Player)
 	end
 
 	sessions[player] = { data = data, persistent = persistent, saving = false }
-	loadedEvent:Fire(player, data)
+	loadedEvent:Fire(player)
 	PlayerData.replicate(player)
 end
 

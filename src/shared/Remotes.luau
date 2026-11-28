@@ -11,9 +11,16 @@ local FOLDER_NAME = "Remotes"
 -- Tambahkan nama baru di sini; tidak ada remote yang dibuat di tempat lain.
 local EVENTS = {
 	"DataUpdated", -- server -> klien: snapshot data pemain
+	"CultivationUpdated", -- server -> klien: {tier, level, qi, cost, ready, ...} milik pemain itu
+	"BreakthroughStarted", -- server -> semua klien: (userId, tierFrom), adegan dimulai
+	"BreakthroughResult", -- server -> semua klien: {userId, name, success, tier, ...}
+	"SetMeditating", -- klien -> server: boolean
+	"DebugCommand", -- klien -> server: (nama, argumen...) khusus admin / Studio
 }
 local FUNCTIONS = {
 	"GetData", -- klien -> server: minta snapshot data
+	"AttemptBreakthrough", -- klien -> server: (berhasil dimulai, alasan)
+	"GetCultivation", -- klien -> server: ringkasan kultivasi awal (menunggu data siap)
 }
 
 local Remotes = {}

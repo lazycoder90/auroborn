@@ -1,0 +1,287 @@
+--!strict
+-- Kultivasi di sisi server: Qi, level, meditasi, dan terobosan.
+-- Semua sistem lain yang memberi Qi harus lewat `Cultivation.grantQi`.
+--
+-- Tingkat dan level pemain dipublikasikan sebagai atribut Player ("Tier", "Level", "Meditating")
+-- sehingga seluruh klien bisa menggambar aura pemain lain tanpa remote tambahan.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Config = require(Shared.Config)
+local CultivationMath = require(Shared.CultivationMath)
+local Realms = require(Shared.Data.Realms)
+local Remotes = require(Shared.Remotes)
+local PlayerData = require(script.Parent.PlayerData)
+
+local Cultivation = {}
+
+local meditating: { [Player]: boolean } = {}
+local breakingThrough: { [Player]: boolean } = {}
+
+local function currentMonthKey(): string
+	return os.date("!%Y_%m", os.time()) :: string
+end
+
+local function snapshot(data: PlayerData.Data)
+	local tier = Realms.getTier(data.tier)
+	return {
+		tier = data.tier,
+		level = data.level,
+		qi = data.qi,
+		cost = CultivationMath.cost(data),
+		ready = CultivationMath.isReady(data),
+		maxTier = Realms.isMaxTier(data.tier),
+		readyAt = data.breakthroughReadyAt, -- jeda setelah gagal
+		restUntil = if data.lastBreakthroughAt > 0
+			then data.lastBreakthroughAt + tier.minGapSeconds
+			else 0,
+		pills = data.pills[CultivationMath.BREAKTHROUGH_PILL] or 0,
+	}
+end
+
+-- Menyalin keadaan ke atribut Player (dilihat semua klien) dan mengirim ringkasan ke pemilik.
+local function publish(player: Player, data: PlayerData.Data)
+	player:SetAttribute("Tier", data.tier)
+	player:SetAttribute("Level", data.level)
+	Remotes.event("CultivationUpdated"):FireClient(player, snapshot(data))
+end
+
+local function setMeditating(player: Player, value: boolean)
+	if value then
+		meditating[player] = true
+	else
+		meditating[player] = nil
+	end
+	player:SetAttribute("Meditating", value)
+end
+
+-- Pengali Qi dari penguat/pass. Belum ada penguat di M2; titik sambung untuk M8.
+local function qiMultiplier(_player: Player): number
+	return 1
+end
+
+-- Memberi Qi. Mengembalikan jumlah level yang naik (0 bila data belum siap).
+function Cultivation.grantQi(player: Player, amount: number, _source: string?): number
+	if type(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then
+		return 0
+	end
+	local data = PlayerData.get(player)
+	if data == nil then
+		return 0
+	end
+
+	local gained, applied = CultivationMath.addQi(data, amount * qiMultiplier(player))
+
+	-- Statistik untuk peringkat King bulanan: hanya Qi yang benar-benar terpakai.
+	local stats = data.stats
+	local monthKey = currentMonthKey()
+	if stats.monthKey ~= monthKey then
+		stats.monthKey = monthKey
+		stats.qiGainedMonth = 0
+	end
+	stats.qiGainedTotal += applied
+	stats.qiGainedMonth += applied
+
+	publish(player, data)
+	return gained
+end
+
+-- Qi per detik dari meditasi: bagian tetap dari laju yang diharapkan di tingkat pemain.
+local function meditationQiPerSecond(tierId: number): number
+	return Realms.expectedQiPerHour(tierId) * Config.MeditateQiFraction / 3600
+end
+
+local function isStill(player: Player): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or humanoid.Health <= 0 then
+		return false
+	end
+	return humanoid.MoveDirection.Magnitude < 0.05 and humanoid.FloorMaterial ~= Enum.Material.Air
+end
+
+local function meditationTick()
+	for player in meditating do
+		local data = PlayerData.get(player)
+		if data == nil or breakingThrough[player] or not isStill(player) then
+			setMeditating(player, false)
+		else
+			Cultivation.grantQi(player, meditationQiPerSecond(data.tier), "meditation")
+		end
+	end
+end
+
+-- Terobosan ---------------------------------------------------------------------------------
+
+local function freezeCharacter(player: Player): (() -> ())?
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil then
+		return nil
+	end
+	local speed, jump = humanoid.WalkSpeed, humanoid.JumpPower
+	humanoid.WalkSpeed = 0
+	humanoid.JumpPower = 0
+	return function()
+		if humanoid.Parent then
+			humanoid.WalkSpeed = speed
+			humanoid.JumpPower = jump
+		end
+	end
+end
+
+local function grantNearbyBonus(player: Player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root == nil or not root:IsA("BasePart") then
+		return
+	end
+	for _, other in Players:GetPlayers() do
+		local otherData = PlayerData.get(other)
+		local otherRoot = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		if
+			other ~= player
+			and otherData ~= nil
+			and otherRoot ~= nil
+			and otherRoot:IsA("BasePart")
+			and (otherRoot.Position - root.Position).Magnitude <= Config.BreakthroughBonusRadius
+		then
+			Cultivation.grantQi(
+				other,
+				CultivationMath.cost(otherData) * Config.BreakthroughBonusFraction,
+				"breakthrough_witness"
+			)
+		end
+	end
+end
+
+local function resolveBreakthrough(player: Player, tierFrom: number, unfreeze: (() -> ())?)
+	breakingThrough[player] = nil
+	if unfreeze then
+		unfreeze()
+	end
+
+	local data = PlayerData.get(player)
+	if data == nil then
+		return -- pemain sudah keluar
+	end
+
+	-- Keadaan bisa berubah selama adegan (mis. perintah admin); periksa ulang sebelum menjatuhkan hasil.
+	local now = os.time()
+	local ok = CultivationMath.checkBreakthrough(data, now)
+	local success = false
+	if ok then
+		success = CultivationMath.resolveBreakthrough(data, now, math.random())
+	end
+
+	publish(player, data)
+	PlayerData.replicate(player)
+	Remotes.event("BreakthroughResult"):FireAllClients({
+		userId = player.UserId,
+		name = player.DisplayName,
+		success = success,
+		cancelled = not ok,
+		tierFrom = tierFrom,
+		tier = data.tier,
+		readyAt = data.breakthroughReadyAt,
+	})
+
+	if success then
+		grantNearbyBonus(player)
+	end
+end
+
+-- Memulai terobosan. Mengembalikan (dimulai, alasan bila tidak). Hasil datang lewat BreakthroughResult.
+function Cultivation.attemptBreakthrough(player: Player): (boolean, string?)
+	local data = PlayerData.get(player)
+	if data == nil then
+		return false, "no_data"
+	end
+	if breakingThrough[player] then
+		return false, "busy"
+	end
+	local ok, reason = CultivationMath.checkBreakthrough(data, os.time())
+	if not ok then
+		return false, reason
+	end
+
+	breakingThrough[player] = true
+	setMeditating(player, false)
+	local unfreeze = freezeCharacter(player)
+	local tierFrom = data.tier
+	Remotes.event("BreakthroughStarted"):FireAllClients(player.UserId, tierFrom)
+
+	task.delay(Config.BreakthroughSceneSeconds, resolveBreakthrough, player, tierFrom, unfreeze)
+	return true, nil
+end
+
+-- Siklus hidup --------------------------------------------------------------------------------
+
+local function onLoaded(player: Player)
+	local data = PlayerData.get(player)
+	if data == nil then
+		return
+	end
+	-- Satu Pil Terobosan sekali seumur profil, supaya terobosan pertama bisa langsung dicoba.
+	if not data.starterPillGranted then
+		data.starterPillGranted = true
+		local key = CultivationMath.BREAKTHROUGH_PILL
+		data.pills[key] = (data.pills[key] or 0) + 1
+	end
+	player:SetAttribute("Meditating", false)
+	publish(player, data)
+end
+
+function Cultivation.start()
+	PlayerData.Loaded:Connect(onLoaded)
+	for _, player in Players:GetPlayers() do
+		onLoaded(player)
+	end
+
+	Players.PlayerRemoving:Connect(function(player)
+		meditating[player] = nil
+		-- breakingThrough dibersihkan oleh resolveBreakthrough saat adegan selesai.
+	end)
+
+	Remotes.event("SetMeditating").OnServerEvent:Connect(function(player: Player, value: unknown)
+		if type(value) ~= "boolean" then
+			return
+		end
+		local data = PlayerData.get(player)
+		if data == nil or breakingThrough[player] then
+			return
+		end
+		if value and not isStill(player) then
+			return
+		end
+		setMeditating(player, value)
+	end)
+
+	Remotes.func("AttemptBreakthrough").OnServerInvoke = function(player: Player)
+		return Cultivation.attemptBreakthrough(player)
+	end
+
+	-- Klien meminta ringkasan awal sendiri karena event pertama bisa terkirim sebelum HUD siap.
+	Remotes.func("GetCultivation").OnServerInvoke = function(player: Player)
+		local data = PlayerData.waitFor(player)
+		return if data then snapshot(data) else nil
+	end
+
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			meditationTick()
+		end
+	end)
+end
+
+-- Dipakai DebugCommands untuk memaksa tampilan menyegarkan diri setelah data diubah langsung.
+function Cultivation.refresh(player: Player)
+	local data = PlayerData.get(player)
+	if data then
+		publish(player, data)
+		PlayerData.replicate(player)
+	end
+end
+
+return Cultivation

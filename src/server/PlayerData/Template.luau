@@ -35,6 +35,7 @@ export type Data = {
 	lastBreakthroughAt: number, -- 0 = belum pernah
 	breakthroughReadyAt: number, -- terobosan tidak boleh dicoba sebelum waktu ini
 	firstBreakthroughDone: boolean,
+	starterPillGranted: boolean, -- Pil Terobosan pertama sudah diberikan (sekali seumur profil)
 
 	-- Ekonomi
 	spiritStones: number,
@@ -69,6 +70,7 @@ local Template: Data = {
 	lastBreakthroughAt = 0,
 	breakthroughReadyAt = 0,
 	firstBreakthroughDone = false,
+	starterPillGranted = false,
 
 	spiritStones = Config.StartingSpiritStones,
 

@@ -24,6 +24,12 @@ local Config = {
 	StartingPlots = 4,
 	TutorialGrowSeconds = 10, -- bibit pertama pemain baru
 
+	-- Kultivasi
+	MeditateQiFraction = 0.25, -- Qi meditasi = 25% dari laju Qi/jam yang diharapkan di tingkat itu
+	BreakthroughSceneSeconds = 7, -- lama adegan terobosan sebelum hasil keluar
+	BreakthroughBonusRadius = 40, -- pemain sedekat ini ikut dapat Qi saat terobosan berhasil
+	BreakthroughBonusFraction = 0.05, -- bonus = 5% biaya level pemain itu
+
 	-- Siklus dunia
 	NestResetSeconds = 5 * 60,
 	OfflineQiCapSeconds = 8 * 60 * 60,
