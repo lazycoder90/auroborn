@@ -21,4 +21,5 @@ rojo serve             # lalu sambungkan lewat plugin Rojo di Studio
 rojo build -o build.rbxl   # bangun place file
 stylua src                 # format
 selene src                 # lint
+lune run tools/test/run.luau   # uji logika (angka tingkat, data, util) tanpa Studio
 ```

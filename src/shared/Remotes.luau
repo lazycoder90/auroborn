@@ -1,0 +1,50 @@
+--!strict
+-- Satu pintu untuk semua RemoteEvent / RemoteFunction.
+-- Server membuatnya saat modul pertama kali di-require; klien menunggu sampai ada.
+-- Aturan: server SELALU memvalidasi semua yang datang dari klien.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local FOLDER_NAME = "Remotes"
+
+-- Tambahkan nama baru di sini; tidak ada remote yang dibuat di tempat lain.
+local EVENTS = {
+	"DataUpdated", -- server -> klien: snapshot data pemain
+}
+local FUNCTIONS = {
+	"GetData", -- klien -> server: minta snapshot data
+}
+
+local Remotes = {}
+
+local folder: Folder
+if RunService:IsServer() then
+	folder = Instance.new("Folder")
+	folder.Name = FOLDER_NAME
+	for _, name in EVENTS do
+		local remote = Instance.new("RemoteEvent")
+		remote.Name = name
+		remote.Parent = folder
+	end
+	for _, name in FUNCTIONS do
+		local remote = Instance.new("RemoteFunction")
+		remote.Name = name
+		remote.Parent = folder
+	end
+	folder.Parent = ReplicatedStorage
+else
+	folder = ReplicatedStorage:WaitForChild(FOLDER_NAME) :: Folder
+end
+
+function Remotes.event(name: string): RemoteEvent
+	assert(table.find(EVENTS, name), `Remotes.event: '{name}' belum didaftarkan`)
+	return folder:WaitForChild(name) :: RemoteEvent
+end
+
+function Remotes.func(name: string): RemoteFunction
+	assert(table.find(FUNCTIONS, name), `Remotes.func: '{name}' belum didaftarkan`)
+	return folder:WaitForChild(name) :: RemoteFunction
+end
+
+return Remotes

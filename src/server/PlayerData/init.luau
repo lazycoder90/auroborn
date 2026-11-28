@@ -1,0 +1,309 @@
+--!strict
+-- Penyimpanan data pemain: DataStore + kunci sesi + autosave.
+--
+-- Aturan pakai:
+--   * Data hanya diubah di server, langsung pada tabel yang dikembalikan `get`.
+--   * Setelah mengubah data yang perlu dilihat klien, panggil `replicate(player)`.
+--   * Kunci sesi mencegah dua server menulis profil yang sama (duplikasi item).
+--
+-- Di Studio tanpa akses API (place belum dipublikasikan), data hanya disimpan di memori
+-- dan tidak bertahan setelah sesi uji selesai. Di server sungguhan, kegagalan memuat
+-- berarti pemain di-kick dan tidak ada yang disimpan (agar data lama tidak tertimpa).
+
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local TableUtil = require(ReplicatedStorage.Shared.Util.TableUtil)
+local Template = require(script.Template)
+
+export type Data = Template.Data
+
+type Lock = { id: string, t: number }
+type Record = { data: Data?, lock: Lock? }
+
+type Session = {
+	data: Data,
+	persistent: boolean, -- false = hanya memori (Studio tanpa API)
+	saving: boolean,
+}
+
+local SESSION_ID = HttpService:GenerateGUID(false)
+local CURRENT_VERSION = Template.dataVersion
+
+local store: DataStore? = nil
+local storeOk, storeErr = pcall(function()
+	store = DataStoreService:GetDataStore(Config.DataStoreName)
+end)
+if not storeOk then
+	warn(`[PlayerData] DataStore tidak tersedia: {storeErr}`)
+end
+
+local sessions: { [Player]: Session } = {}
+local inFlightSaves = 0 -- jumlah penyimpanan yang sedang berjalan (ditunggu saat server mati)
+local loadedEvent = Instance.new("BindableEvent")
+
+local PlayerData = {}
+PlayerData.Loaded = loadedEvent.Event :: RBXScriptSignal -- (player: Player, data: Data)
+
+local function keyFor(player: Player): string
+	return `Player_{player.UserId}`
+end
+
+local function lockIsFresh(lock: Lock?): boolean
+	return lock ~= nil and (os.time() - lock.t) < Config.SessionLockTimeoutSeconds
+end
+
+-- Migrasi bertahap: tambahkan `if data.dataVersion < N then ... end` saat bentuk data berubah.
+local function migrate(data: Data)
+	-- Versi 1 adalah versi awal; belum ada migrasi.
+	data.dataVersion = CURRENT_VERSION
+end
+
+local function prepare(raw: Data?): Data
+	local data: Data
+	if raw == nil then
+		data = TableUtil.deepCopy(Template)
+		data.createdAt = os.time()
+	else
+		data = raw
+		TableUtil.reconcile(data :: any, Template :: any)
+		migrate(data)
+	end
+	return data
+end
+
+-- Mencoba memuat profil. Mengembalikan (status, data):
+--   "ok"      -> data siap (nil = pemain baru)
+--   "locked"  -> sesi lain masih memegang kunci
+--   "error"   -> DataStore gagal
+local function tryLoad(player: Player): ("ok" | "locked" | "error", Data?, string?)
+	local ds = store
+	if ds == nil then
+		return "error", nil, "DataStore tidak tersedia"
+	end
+
+	local status: "ok" | "locked" = "ok"
+	local loaded: Data? = nil
+	local success, err = pcall(function()
+		ds:UpdateAsync(keyFor(player), function(old: Record?)
+			if
+				old ~= nil
+				and old.lock ~= nil
+				and old.lock.id ~= SESSION_ID
+				and lockIsFresh(old.lock)
+			then
+				status = "locked"
+				return nil -- batalkan: jangan menulis apa pun
+			end
+			status = "ok"
+			loaded = if old then old.data else nil
+			return { data = loaded, lock = { id = SESSION_ID, t = os.time() } } :: Record
+		end)
+	end)
+
+	if not success then
+		return "error", nil, tostring(err)
+	end
+	return status, loaded, nil
+end
+
+-- Menyimpan profil. `release` = true saat pemain keluar (melepas kunci). Mengembalikan berhasil/tidak.
+local function save(player: Player, session: Session, release: boolean): boolean
+	if not session.persistent then
+		return true
+	end
+	if session.saving then
+		if not release then
+			return true -- autosave tidak perlu menumpuk
+		end
+		while session.saving do -- melepas kunci harus menunggu simpanan yang sedang berjalan
+			task.wait(0.1)
+		end
+	end
+	local ds = store
+	if ds == nil then
+		return false
+	end
+
+	session.saving = true
+	inFlightSaves += 1
+	session.data.lastSeen = os.time()
+	local snapshot = TableUtil.deepCopy(session.data)
+
+	local ownsLock = true
+	local success, err = pcall(function()
+		ds:UpdateAsync(keyFor(player), function(old: Record?)
+			if
+				old ~= nil
+				and old.lock ~= nil
+				and old.lock.id ~= SESSION_ID
+				and lockIsFresh(old.lock)
+			then
+				ownsLock = false
+				return nil -- kunci direbut sesi lain: jangan menimpa
+			end
+			return {
+				data = snapshot,
+				lock = if release then nil else { id = SESSION_ID, t = os.time() },
+			} :: Record
+		end)
+	end)
+	session.saving = false
+	inFlightSaves -= 1
+
+	if not success then
+		warn(`[PlayerData] gagal menyimpan {player.Name}: {err}`)
+		return false
+	end
+	if not ownsLock then
+		warn(`[PlayerData] kunci sesi {player.Name} hilang; penyimpanan dibatalkan`)
+		return false
+	end
+	return true
+end
+
+local function isNoApiAccess(message: string?): boolean
+	if message == nil then
+		return false
+	end
+	return string.find(message, "StudioAccessToApisNotAllowed", 1, true) ~= nil
+		or string.find(message, "Studio access to APIs is not allowed", 1, true) ~= nil
+		or string.find(message, "must publish this place", 1, true) ~= nil
+end
+
+local function onPlayerAdded(player: Player)
+	local data: Data? = nil
+	local persistent = true
+
+	for attempt = 1, Config.LoadRetries do
+		local status, loaded, err = tryLoad(player)
+		if status == "ok" then
+			data = prepare(loaded)
+			break
+		end
+
+		if status == "error" and RunService:IsStudio() and isNoApiAccess(err) then
+			warn(
+				`[PlayerData] Studio tanpa akses API: data {player.Name} hanya di memori (tidak tersimpan)`
+			)
+			data = prepare(nil)
+			persistent = false
+			break
+		end
+
+		warn(
+			`[PlayerData] memuat {player.Name} gagal ({status}, percobaan {attempt}/{Config.LoadRetries}): {err or ""}`
+		)
+		if not player.Parent then
+			return
+		end
+		task.wait(Config.LoadRetryDelaySeconds)
+		if not player.Parent then
+			return
+		end
+	end
+
+	if player.Parent == nil then
+		-- Pemain keluar saat memuat: lepaskan kunci bila sudah sempat dipegang.
+		if data ~= nil and persistent then
+			save(player, { data = data, persistent = true, saving = false }, true)
+		end
+		return
+	end
+
+	if data == nil then
+		player:Kick("Your data could not be loaded. Please rejoin in a moment.")
+		return
+	end
+
+	sessions[player] = { data = data, persistent = persistent, saving = false }
+	loadedEvent:Fire(player, data)
+	PlayerData.replicate(player)
+end
+
+local function onPlayerRemoving(player: Player)
+	local session = sessions[player]
+	if session == nil then
+		return
+	end
+	sessions[player] = nil
+	save(player, session, true)
+end
+
+-- Data pemain, atau nil bila belum selesai dimuat / sudah keluar.
+function PlayerData.get(player: Player): Data?
+	local session = sessions[player]
+	return if session then session.data else nil
+end
+
+-- Menunggu sampai data pemain siap. Mengembalikan nil bila pemain keluar sebelum itu.
+function PlayerData.waitFor(player: Player): Data?
+	while player.Parent ~= nil do
+		local session = sessions[player]
+		if session then
+			return session.data
+		end
+		task.wait(0.1)
+	end
+	return nil
+end
+
+-- Mengirim salinan data terbaru ke klien pemain itu.
+function PlayerData.replicate(player: Player)
+	local session = sessions[player]
+	if session then
+		Remotes.event("DataUpdated"):FireClient(player, TableUtil.deepCopy(session.data))
+	end
+end
+
+-- Menyimpan semua pemain segera (dipakai saat server mati).
+function PlayerData.saveAll(release: boolean)
+	local pending = 0
+	for player, session in sessions do
+		pending += 1
+		task.spawn(function()
+			save(player, session, release)
+			pending -= 1
+		end)
+	end
+	local deadline = os.clock() + 25
+	while (pending > 0 or inFlightSaves > 0) and os.clock() < deadline do
+		task.wait(0.1)
+	end
+end
+
+function PlayerData.start()
+	Remotes.func("GetData").OnServerInvoke = function(player: Player)
+		local data = PlayerData.waitFor(player)
+		return if data then TableUtil.deepCopy(data) else nil
+	end
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	-- Autosave berkala (juga memperbarui waktu kunci sesi).
+	task.spawn(function()
+		while true do
+			task.wait(Config.AutosaveSeconds)
+			for player, session in sessions do
+				task.spawn(save, player, session, false)
+			end
+		end
+	end)
+
+	game:BindToClose(function()
+		-- Pemain yang masih ada akan dilepas kuncinya sekali di sini.
+		PlayerData.saveAll(true)
+		table.clear(sessions)
+	end)
+end
+
+return PlayerData
