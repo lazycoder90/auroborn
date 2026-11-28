@@ -226,7 +226,8 @@ local function onLoaded(player: Player)
 	if not data.starterPillGranted then
 		data.starterPillGranted = true
 		local key = CultivationMath.BREAKTHROUGH_PILL
-		data.pills[key] = (data.pills[key] or 0) + 1
+		-- Maksimal 1 dipegang (profil lama bisa sudah memegang satu).
+		data.pills[key] = math.max(data.pills[key] or 0, 1)
 	end
 	player:SetAttribute("Meditating", false)
 	publish(player, data)

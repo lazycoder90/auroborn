@@ -4,6 +4,8 @@
 -- Mencegah data lama/rusak/diedit memuat angka sampah, dan mencegah NaN tersimpan.
 
 local Config = require(script.Parent.Config)
+local Furnace = require(script.Parent.Data.Furnace)
+local FurnaceMath = require(script.Parent.FurnaceMath)
 local Herbs = require(script.Parent.Data.Herbs)
 local ItemKey = require(script.Parent.ItemKey)
 local Mutations = require(script.Parent.Data.Mutations)
@@ -70,6 +72,20 @@ local function validPlot(plot: any): boolean
 	return true
 end
 
+local function validBrew(brew: any): boolean
+	if type(brew) ~= "table" or (brew.kind ~= "qi" and brew.kind ~= "breakthrough") then
+		return false
+	end
+	for _, field in { "startedAt", "readyAt" } do
+		local v = brew[field]
+		if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then
+			return false
+		end
+	end
+	local info = FurnaceMath.parsePillKey(brew.output)
+	return info ~= nil and info.kind == brew.kind
+end
+
 -- Memperbaiki `data` di tempat. Mengembalikan daftar perbaikan (kosong bila data sudah bersih).
 function InventorySanitize.repair(data: { [string]: any }): { string }
 	local repairs: { string } = {}
@@ -109,6 +125,39 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 		table.insert(repairs, "plots: bukan tabel, dikosongkan")
 	end
 	data.plots = plots
+
+	-- Pil: hanya kunci kanonik ("qi|N", "breakthrough"); Pil Terobosan maksimal 1.
+	data.pills = sanitizeCountMap(data.pills, function(k)
+		return FurnaceMath.parsePillKey(k) ~= nil
+	end, "pills", repairs)
+	if (data.pills[FurnaceMath.BREAKTHROUGH_KEY] or 0) > 1 then
+		data.pills[FurnaceMath.BREAKTHROUGH_KEY] = 1
+		table.insert(repairs, "pills.breakthrough: dibatasi 1")
+	end
+
+	-- Tungku: slot "1".."MaxSlots", seduhan lengkap dan konsisten.
+	local furnace: { [string]: any } = {}
+	if type(data.furnace) == "table" then
+		for key, brew in data.furnace :: { [any]: any } do
+			local index = tonumber(key)
+			if
+				type(key) == "string"
+				and index ~= nil
+				and index == math.floor(index)
+				and index >= 1
+				and index <= Furnace.MaxSlots
+				and key == tostring(index)
+				and validBrew(brew)
+			then
+				furnace[key] = brew
+			else
+				table.insert(repairs, `furnace.{tostring(key)}: seduhan tidak valid dibuang`)
+			end
+		end
+	elseif data.furnace ~= nil then
+		table.insert(repairs, "furnace: bukan tabel, dikosongkan")
+	end
+	data.furnace = furnace
 
 	return repairs
 end

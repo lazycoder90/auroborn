@@ -19,6 +19,10 @@ local EVENTS = {
 	"ShopBuy", -- klien -> server: (herbId: string, jumlah: number)
 	"PlotAction", -- klien -> server: (nomor petak 1-6 atau 0 = panen semua, herbId: string?) tanam/panen
 	"SellItems", -- klien -> server: (kunci item atau "all", jumlah: number?)
+	"FurnaceBrew", -- klien -> server: (slot: number, jenis: "qi" | "breakthrough", kunci herbal: string?)
+	"FurnaceCollect", -- klien -> server: (slot: number, 0 = ambil semua yang siap)
+	"UsePill", -- klien -> server: (kunci pil "qi|N", jumlah: number?)
+	"EatHerb", -- klien -> server: (kunci herbal, jumlah: number?) makan mentah, hanya tingkat awal
 	"ShopStock", -- server -> klien: snapshot stok toko untuk pemain itu
 	"ActionResult", -- server -> klien: {action, ok, reason?, ...} hasil aksi kebun/toko
 }

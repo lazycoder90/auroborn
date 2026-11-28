@@ -23,8 +23,12 @@ export type Island = {
 	model: Model,
 	spawn: SpawnLocation,
 	plots: { BasePart },
+	furnace: BasePart,
 	owner: Player?,
 }
+
+local Furnace = require(ReplicatedStorage.Shared.Data.Furnace)
+local FurnaceActions = require(ReplicatedStorage.Shared.FurnaceActions)
 
 local ISLAND_COUNT = Config.MaxPlayers
 local HUB_RADIUS = 35
@@ -218,6 +222,35 @@ local function buildIsland(index: number, folder: Folder): Island
 		TopSurface = Enum.SurfaceType.Smooth,
 	}, model)
 
+	-- Tungku pil: balok batu + cerobong; label, cahaya, dan prompt digambar klien dari atribut.
+	local furnace = block(
+		"Furnace",
+		Vector3.new(7, 5, 7),
+		frame * CFrame.new(-17, 2.5, 17),
+		Color3.fromRGB(70, 64, 86),
+		Enum.Material.Cobblestone,
+		model
+	)
+	furnace:SetAttribute("Kind", "Furnace")
+	furnace:SetAttribute("Slots", 0)
+	block(
+		"FurnaceChimney",
+		Vector3.new(2, 4, 2),
+		frame * CFrame.new(-17, 7, 17),
+		Color3.fromRGB(50, 46, 62),
+		Enum.Material.Cobblestone,
+		model
+	)
+	block(
+		"FurnaceMouth",
+		Vector3.new(3, 2, 0.4),
+		frame * CFrame.new(-17, 2, 13.3),
+		Color3.fromRGB(255, 110, 40),
+		Enum.Material.Neon,
+		model
+	).CanCollide =
+		false
+
 	buildSign(model, frame * CFrame.new(0, 3, 21)).Name = "SignText"
 	lamp(model, (frame * CFrame.new(-19, 0, -19)).Position)
 	lamp(model, (frame * CFrame.new(19, 0, -19)).Position)
@@ -237,7 +270,14 @@ local function buildIsland(index: number, folder: Folder): Island
 		folder
 	)
 
-	return { index = index, model = model, spawn = spawnPad, plots = plots, owner = nil }
+	return {
+		index = index,
+		model = model,
+		spawn = spawnPad,
+		plots = plots,
+		furnace = furnace,
+		owner = nil,
+	}
 end
 
 local function buildHub(folder: Folder)
@@ -393,6 +433,12 @@ local function release(player: Player)
 			plot:SetAttribute(name, nil)
 		end
 	end
+	island.furnace:SetAttribute("Slots", 0)
+	for slot = 1, Furnace.MaxSlots do
+		for _, suffix in { "Kind", "ReadyAt", "Output" } do
+			island.furnace:SetAttribute(`S{slot}{suffix}`, nil)
+		end
+	end
 end
 
 function World.start()
@@ -446,6 +492,30 @@ function World.isNear(player: Player, position: Vector3?, maxDistance: number): 
 		return false
 	end
 	return (root.Position - position).Magnitude <= maxDistance
+end
+
+function World.furnacePosition(player: Player): Vector3?
+	local island = islandOf[player]
+	return island and island.furnace.Position
+end
+
+-- Menyalin keadaan tungku ke atribut (dilihat semua klien): jumlah slot terbuka dan seduhan tiap slot.
+function World.syncFurnace(
+	player: Player,
+	brews: { [string]: FurnaceActions.Brew },
+	capacity: number
+)
+	local island = islandOf[player]
+	if not island then
+		return
+	end
+	island.furnace:SetAttribute("Slots", capacity)
+	for slot = 1, Furnace.MaxSlots do
+		local brew = brews[tostring(slot)]
+		island.furnace:SetAttribute(`S{slot}Kind`, if brew then brew.kind else nil)
+		island.furnace:SetAttribute(`S{slot}ReadyAt`, if brew then brew.readyAt else nil)
+		island.furnace:SetAttribute(`S{slot}Output`, if brew then brew.output else nil)
+	end
 end
 
 -- Menyalin keadaan petak dari data ke atribut (dilihat semua klien). `capacity` = petak terbuka.

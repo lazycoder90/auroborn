@@ -12,6 +12,8 @@
 --   /stones <jumlah>       atur Spirit Stone
 --   /seed <herbId> [n]     beri bibit (mis. /seed frost_lotus 3)
 --   /grow                  semua tanaman langsung siap panen
+--   /herb <herbId> [ukuran 1-6] [n]   beri herbal panen (mis. /herb jade_bamboo 3 3)
+--   /brewdone              semua seduhan tungku langsung siap
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -21,9 +23,11 @@ local ServerConfig = require(script.Parent.ServerConfig)
 local Config = require(Shared.Config)
 local CultivationMath = require(Shared.CultivationMath)
 local Herbs = require(Shared.Data.Herbs)
+local ItemKey = require(Shared.ItemKey)
 local Realms = require(Shared.Data.Realms)
 local Remotes = require(Shared.Remotes)
 local Cultivation = require(script.Parent.Cultivation)
+local Furnace = require(script.Parent.Furnace)
 local Garden = require(script.Parent.Garden)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -128,6 +132,40 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 		end
 		Garden.refresh(player)
 		return `{n} plant(s) ready`
+	end,
+
+	herb = function(player, data, args)
+		local herbId = args[1]
+		local sizeId = toNumber(args[2]) or 3
+		local count = toNumber(args[3]) or 1
+		if type(herbId) ~= "string" or Herbs.ById[herbId] == nil then
+			return "usage: /herb <herbId> [size 1-6] [count]"
+		end
+		if
+			sizeId < 1
+			or sizeId > 6
+			or sizeId ~= math.floor(sizeId)
+			or count < 1
+			or count > 100
+			or count ~= math.floor(count)
+		then
+			return "size must be 1-6, count 1-100"
+		end
+		local key = ItemKey.make(herbId, sizeId, nil)
+		data.herbs[key] = math.min(Config.MaxItemCount, (data.herbs[key] or 0) + count)
+		Garden.refresh(player)
+		return `+{count} {key}`
+	end,
+
+	brewdone = function(player, data, _args)
+		local now = os.time()
+		local n = 0
+		for _, brew in data.furnace do
+			brew.readyAt = now
+			n += 1
+		end
+		Furnace.refresh(player)
+		return `{n} brew(s) ready`
 	end,
 
 	resetme = function(player, data, _args)

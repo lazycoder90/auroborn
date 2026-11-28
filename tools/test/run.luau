@@ -1108,325 +1108,838 @@ check(
 )
 
 ------------------------------------------------------------------ Seed non-linear, kunci kanonik, aksi kebun
-print("Perbaikan audit M3")
-local SRnd = shared("Util/SeededRandom")
-local firsts = {}
-for slot = 0, 9 do
-	firsts[slot + 1] = SRnd.new(SM.seedForSlot(slot, nil))()
-end
--- Selisih dihitung secara melingkar (modulo 1): deret linear mengelilingi [0,1) dengan langkah tetap, sehingga
--- selisih mentahnya berubah hanya karena lompatan melewati 1 (itu yang membuat uji lama lolos padahal seharusnya gagal).
-local diffs, sawtooth = {}, true
-for i = 2, #firsts do
-	diffs[i - 1] = (firsts[i] - firsts[i - 1]) % 1
-end
-for i = 2, #diffs do
-	local gap = math.abs(diffs[i] - diffs[1])
-	if math.min(gap, 1 - gap) > 1e-6 then
-		sawtooth = false
-	end
-end
-check(not sawtooth, "undian pertama slot berurutan TIDAK berselisih tetap (tidak linear)")
-check(
-	SM.seedForSlot(123, nil) == SM.seedForSlot(123, nil)
-		and SM.seedForSlot(123, nil) ~= SM.seedForSlot(124, nil),
-	"seedForSlot deterministik dan berbeda antar-slot"
-)
-check(SM.seedForSlot(123, nil) ~= SM.seedForSlot(123, 1), "salt mengubah seed")
-check(
-	signature(SM.generateStock(77, 1)) == signature(SM.generateStock(77, 1)),
-	"stok dengan salt yang sama tetap deterministik"
-)
-
-for _, bad in
-	{
-		"moonleaf|0x3|none",
-		"moonleaf|3.0|none",
-		"moonleaf|3e0|none",
-		"moonleaf|+3|none",
-		"moonleaf|03|none",
-		"moonleaf| 3 |none",
-		"moonleaf|3|none ",
-	}
 do
-	check(ItemKey.parse(bad) == nil, `ItemKey menolak kunci non-kanonik '{bad}'`)
-end
-check(
-	ItemKey.parse("moonleaf|3|none") ~= nil and ItemKey.parse("frost_lotus|6|umbral") ~= nil,
-	"ItemKey tetap menerima kunci kanonik"
-)
-
-local canonical = {
-	spiritStones = 1,
-	seeds = {},
-	herbs = {},
-	plots = {
-		["1"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
-		["1.0"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
-		["0x2"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
-		[" 2 "] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
-		["02"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
-	},
-}
-IS.repair(canonical)
-local plotKeys = {}
-for k in canonical.plots do
-	table.insert(plotKeys, k)
-end
-check(
-	#plotKeys == 1 and plotKeys[1] == "1",
-	"sanitasi petak: hanya kunci kanonik yang bertahan ('1.0', '0x2', ' 2 ', '02' dibuang)"
-)
-
-local GA = shared("GardenActions")
-local function fresh()
-	return { spiritStones = 0, seeds = { moonleaf = 2 }, herbs = {}, plots = {} }
-end
-local d = fresh()
-local okP, whyP = GA.plant(d, 1, "moonleaf", 3, 1000, nil)
-check(
-	okP and d.seeds.moonleaf == 1 and d.plots["1"].readyAt == 1045,
-	"plant: memakai 1 bibit dan mengatur readyAt"
-)
-local okP2, whyP2 = GA.plant(d, 1, "moonleaf", 3, 1000, nil)
-check(
-	not okP2 and whyP2 == "occupied" and d.seeds.moonleaf == 1,
-	"plant di petak terisi: occupied, bibit tidak berkurang"
-)
-local okP3, whyP3 = GA.plant(d, 2, "dewgrass", 3, 1000, nil)
-check(
-	not okP3 and whyP3 == "no_seed" and d.plots["2"] == nil,
-	"plant tanpa bibit: no_seed, petak tetap kosong"
-)
-GA.plant(d, 2, "moonleaf", 1, 1000, nil)
-check(d.seeds.moonleaf == nil, "bibit terakhir dihapus dari tabel (bukan 0)")
-check(
-	GA.harvest(d, 1, 1044) == nil and d.plots["1"] ~= nil,
-	"harvest sebelum siap: tidak ada yang terjadi"
-)
-check(
-	GA.harvest(d, 1, 1045) == "moonleaf|3|none"
-		and d.plots["1"] == nil
-		and d.herbs["moonleaf|3|none"] == 1,
-	"harvest tepat di readyAt"
-)
-check(GA.harvest(d, 1, 9999) == nil, "harvest petak kosong: nil")
-check(
-	GA.harvestAll(d, 4, 9999) == 1 and d.herbs["moonleaf|1|none"] == 1,
-	"harvestAll memanen sisa petak siap"
-)
-check(GA.harvestAll(d, 4, 9999) == 0, "harvestAll tanpa yang siap: 0")
-local lockedPlot = fresh()
-GA.plant(lockedPlot, 5, "moonleaf", 3, 0, nil)
-check(
-	GA.harvestAll(lockedPlot, 4, 9999) == 0 and lockedPlot.plots["5"] ~= nil,
-	"harvestAll hanya sampai kapasitas (petak 5 di luar kapasitas 4 tidak dipanen)"
-)
-
-local s1 = {
-	spiritStones = 100,
-	seeds = {},
-	herbs = { ["moonleaf|1|none"] = 3, ["moonleaf|2|none"] = 2 },
-	plots = {},
-}
-local e1, n1 = GA.sell(s1, "moonleaf|1|none", 2)
-check(
-	e1 == 18 and n1 == 2 and s1.herbs["moonleaf|1|none"] == 1 and s1.spiritStones == 118,
-	"sell 2 Runt = 18, sisa 1"
-)
-local e2, n2 = GA.sell(s1, "moonleaf|1|none", 999999)
-check(
-	e2 == 9 and n2 == 1 and s1.herbs["moonleaf|1|none"] == nil,
-	"jumlah berlebih dijepit ke yang dimiliki (dibayar 9, bukan 9x999999)"
-)
-for _, badCount in { 0 / 0, -5, 0, math.huge * 0 } do
-	local before = s1.spiritStones
-	local ee, nn = GA.sell(s1, "moonleaf|2|none", badCount)
+	print("Perbaikan audit M3")
+	local SRnd = shared("Util/SeededRandom")
+	local firsts = {}
+	for slot = 0, 9 do
+		firsts[slot + 1] = SRnd.new(SM.seedForSlot(slot, nil))()
+	end
+	-- Selisih dihitung secara melingkar (modulo 1): deret linear mengelilingi [0,1) dengan langkah tetap, sehingga
+	-- selisih mentahnya berubah hanya karena lompatan melewati 1 (itu yang membuat uji lama lolos padahal seharusnya gagal).
+	local diffs, sawtooth = {}, true
+	for i = 2, #firsts do
+		diffs[i - 1] = (firsts[i] - firsts[i - 1]) % 1
+	end
+	for i = 2, #diffs do
+		local gap = math.abs(diffs[i] - diffs[1])
+		if math.min(gap, 1 - gap) > 1e-6 then
+			sawtooth = false
+		end
+	end
+	check(not sawtooth, "undian pertama slot berurutan TIDAK berselisih tetap (tidak linear)")
 	check(
-		ee == 0 and nn == 0 and s1.spiritStones == before,
-		`sell count {tostring(badCount)}: tidak ada yang terjadi`
+		SM.seedForSlot(123, nil) == SM.seedForSlot(123, nil)
+			and SM.seedForSlot(123, nil) ~= SM.seedForSlot(124, nil),
+		"seedForSlot deterministik dan berbeda antar-slot"
 	)
-end
-local eAll, nAll = GA.sellAll(s1)
-check(
-	eAll == 26 and nAll == 2 and next(s1.herbs) == nil,
-	"sellAll menjual semua (2 Small = 26) dan mengosongkan herbal"
-)
-check(select(2, GA.sellAll(s1)) == 0, "sellAll saat kosong: 0")
-local capData = {
-	spiritStones = Config.MaxStones - 5,
-	seeds = {},
-	herbs = { ["moonleaf|6|none"] = 10 },
-	plots = {},
-}
-GA.sell(capData, "moonleaf|6|none", 10)
-check(
-	capData.spiritStones == Config.MaxStones,
-	"uang dijepit di MaxStones (tidak melewati batas presisi)"
-)
+	check(SM.seedForSlot(123, nil) ~= SM.seedForSlot(123, 1), "salt mengubah seed")
+	check(
+		signature(SM.generateStock(77, 1)) == signature(SM.generateStock(77, 1)),
+		"stok dengan salt yang sama tetap deterministik"
+	)
 
--- Fuzz: urutan aksi acak (termasuk masukan aneh) tidak boleh melanggar invarian apa pun.
-math.randomseed(2027)
-local herbIds = {}
-for _, h in Herbs.List do
-	table.insert(herbIds, h.id)
-end
-local weirdCounts = { 0, 1, 2, 5, -1, 1.5, 0 / 0, math.huge, 1e300 }
-local fuzzOk, fuzzMsg = true, ""
-for trial = 1, 300 do
-	local fd = { spiritStones = math.random(0, 500), seeds = {}, herbs = {}, plots = {} }
-	local now = 1000
-	for _ = 1, 120 do
-		local op = math.random(1, 5)
-		if op == 1 then
-			fd.seeds[herbIds[math.random(#herbIds)]] = math.random(0, 3) -- bibit acak (termasuk 0)
-		elseif op == 2 then
-			GA.plant(
-				fd,
-				math.random(1, 6),
-				herbIds[math.random(#herbIds)],
-				math.random(1, 6),
-				now,
-				nil
-			)
-		elseif op == 3 then
-			now += math.random(0, 4000)
-			GA.harvestAll(fd, math.random(1, 6), now)
-		elseif op == 4 then
-			local keys = {}
-			for k in fd.herbs do
-				table.insert(keys, k)
+	for _, bad in
+		{
+			"moonleaf|0x3|none",
+			"moonleaf|3.0|none",
+			"moonleaf|3e0|none",
+			"moonleaf|+3|none",
+			"moonleaf|03|none",
+			"moonleaf| 3 |none",
+			"moonleaf|3|none ",
+		}
+	do
+		check(ItemKey.parse(bad) == nil, `ItemKey menolak kunci non-kanonik '{bad}'`)
+	end
+	check(
+		ItemKey.parse("moonleaf|3|none") ~= nil and ItemKey.parse("frost_lotus|6|umbral") ~= nil,
+		"ItemKey tetap menerima kunci kanonik"
+	)
+
+	local canonical = {
+		spiritStones = 1,
+		seeds = {},
+		herbs = {},
+		plots = {
+			["1"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
+			["1.0"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
+			["0x2"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
+			[" 2 "] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
+			["02"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
+		},
+	}
+	IS.repair(canonical)
+	local plotKeys = {}
+	for k in canonical.plots do
+		table.insert(plotKeys, k)
+	end
+	check(
+		#plotKeys == 1 and plotKeys[1] == "1",
+		"sanitasi petak: hanya kunci kanonik yang bertahan ('1.0', '0x2', ' 2 ', '02' dibuang)"
+	)
+
+	local GA = shared("GardenActions")
+	local function fresh()
+		return { spiritStones = 0, seeds = { moonleaf = 2 }, herbs = {}, plots = {} }
+	end
+	local d = fresh()
+	local okP, whyP = GA.plant(d, 1, "moonleaf", 3, 1000, nil)
+	check(
+		okP and d.seeds.moonleaf == 1 and d.plots["1"].readyAt == 1045,
+		"plant: memakai 1 bibit dan mengatur readyAt"
+	)
+	local okP2, whyP2 = GA.plant(d, 1, "moonleaf", 3, 1000, nil)
+	check(
+		not okP2 and whyP2 == "occupied" and d.seeds.moonleaf == 1,
+		"plant di petak terisi: occupied, bibit tidak berkurang"
+	)
+	local okP3, whyP3 = GA.plant(d, 2, "dewgrass", 3, 1000, nil)
+	check(
+		not okP3 and whyP3 == "no_seed" and d.plots["2"] == nil,
+		"plant tanpa bibit: no_seed, petak tetap kosong"
+	)
+	GA.plant(d, 2, "moonleaf", 1, 1000, nil)
+	check(d.seeds.moonleaf == nil, "bibit terakhir dihapus dari tabel (bukan 0)")
+	check(
+		GA.harvest(d, 1, 1044) == nil and d.plots["1"] ~= nil,
+		"harvest sebelum siap: tidak ada yang terjadi"
+	)
+	check(
+		GA.harvest(d, 1, 1045) == "moonleaf|3|none"
+			and d.plots["1"] == nil
+			and d.herbs["moonleaf|3|none"] == 1,
+		"harvest tepat di readyAt"
+	)
+	check(GA.harvest(d, 1, 9999) == nil, "harvest petak kosong: nil")
+	check(
+		GA.harvestAll(d, 4, 9999) == 1 and d.herbs["moonleaf|1|none"] == 1,
+		"harvestAll memanen sisa petak siap"
+	)
+	check(GA.harvestAll(d, 4, 9999) == 0, "harvestAll tanpa yang siap: 0")
+	local lockedPlot = fresh()
+	GA.plant(lockedPlot, 5, "moonleaf", 3, 0, nil)
+	check(
+		GA.harvestAll(lockedPlot, 4, 9999) == 0 and lockedPlot.plots["5"] ~= nil,
+		"harvestAll hanya sampai kapasitas (petak 5 di luar kapasitas 4 tidak dipanen)"
+	)
+
+	local s1 = {
+		spiritStones = 100,
+		seeds = {},
+		herbs = { ["moonleaf|1|none"] = 3, ["moonleaf|2|none"] = 2 },
+		plots = {},
+	}
+	local e1, n1 = GA.sell(s1, "moonleaf|1|none", 2)
+	check(
+		e1 == 18 and n1 == 2 and s1.herbs["moonleaf|1|none"] == 1 and s1.spiritStones == 118,
+		"sell 2 Runt = 18, sisa 1"
+	)
+	local e2, n2 = GA.sell(s1, "moonleaf|1|none", 999999)
+	check(
+		e2 == 9 and n2 == 1 and s1.herbs["moonleaf|1|none"] == nil,
+		"jumlah berlebih dijepit ke yang dimiliki (dibayar 9, bukan 9x999999)"
+	)
+	for _, badCount in { 0 / 0, -5, 0, math.huge * 0 } do
+		local before = s1.spiritStones
+		local ee, nn = GA.sell(s1, "moonleaf|2|none", badCount)
+		check(
+			ee == 0 and nn == 0 and s1.spiritStones == before,
+			`sell count {tostring(badCount)}: tidak ada yang terjadi`
+		)
+	end
+	local eAll, nAll = GA.sellAll(s1)
+	check(
+		eAll == 26 and nAll == 2 and next(s1.herbs) == nil,
+		"sellAll menjual semua (2 Small = 26) dan mengosongkan herbal"
+	)
+	check(select(2, GA.sellAll(s1)) == 0, "sellAll saat kosong: 0")
+	local capData = {
+		spiritStones = Config.MaxStones - 5,
+		seeds = {},
+		herbs = { ["moonleaf|6|none"] = 10 },
+		plots = {},
+	}
+	GA.sell(capData, "moonleaf|6|none", 10)
+	check(
+		capData.spiritStones == Config.MaxStones,
+		"uang dijepit di MaxStones (tidak melewati batas presisi)"
+	)
+
+	-- Fuzz: urutan aksi acak (termasuk masukan aneh) tidak boleh melanggar invarian apa pun.
+	math.randomseed(2027)
+	local herbIds = {}
+	for _, h in Herbs.List do
+		table.insert(herbIds, h.id)
+	end
+	local weirdCounts = { 0, 1, 2, 5, -1, 1.5, 0 / 0, math.huge, 1e300 }
+	local fuzzOk, fuzzMsg = true, ""
+	for trial = 1, 300 do
+		local fd = { spiritStones = math.random(0, 500), seeds = {}, herbs = {}, plots = {} }
+		local now = 1000
+		for _ = 1, 120 do
+			local op = math.random(1, 5)
+			if op == 1 then
+				fd.seeds[herbIds[math.random(#herbIds)]] = math.random(0, 3) -- bibit acak (termasuk 0)
+			elseif op == 2 then
+				GA.plant(
+					fd,
+					math.random(1, 6),
+					herbIds[math.random(#herbIds)],
+					math.random(1, 6),
+					now,
+					nil
+				)
+			elseif op == 3 then
+				now += math.random(0, 4000)
+				GA.harvestAll(fd, math.random(1, 6), now)
+			elseif op == 4 then
+				local keys = {}
+				for k in fd.herbs do
+					table.insert(keys, k)
+				end
+				if #keys > 0 then
+					GA.sell(fd, keys[math.random(#keys)], weirdCounts[math.random(#weirdCounts)])
+				end
+			else
+				GA.sellAll(fd)
 			end
-			if #keys > 0 then
-				GA.sell(fd, keys[math.random(#keys)], weirdCounts[math.random(#weirdCounts)])
+			-- invarian
+			local bad = nil
+			if
+				type(fd.spiritStones) ~= "number"
+				or fd.spiritStones ~= fd.spiritStones
+				or fd.spiritStones < 0
+				or fd.spiritStones > Config.MaxStones
+			then
+				bad = "stones"
 			end
-		else
-			GA.sellAll(fd)
-		end
-		-- invarian
-		local bad = nil
-		if
-			type(fd.spiritStones) ~= "number"
-			or fd.spiritStones ~= fd.spiritStones
-			or fd.spiritStones < 0
-			or fd.spiritStones > Config.MaxStones
-		then
-			bad = "stones"
-		end
-		for _, t in { fd.seeds, fd.herbs } do
-			for k, v in t do
-				if
-					type(v) ~= "number"
-					or v ~= v
-					or v ~= math.floor(v)
-					or v < 0
-					or v > Config.MaxItemCount
-				then
-					bad = "count " .. tostring(k) .. "=" .. tostring(v)
+			for _, t in { fd.seeds, fd.herbs } do
+				for k, v in t do
+					if
+						type(v) ~= "number"
+						or v ~= v
+						or v ~= math.floor(v)
+						or v < 0
+						or v > Config.MaxItemCount
+					then
+						bad = "count " .. tostring(k) .. "=" .. tostring(v)
+					end
 				end
 			end
-		end
-		for k in fd.herbs do
-			if ItemKey.parse(k) == nil then
-				bad = "bad herb key " .. k
+			for k in fd.herbs do
+				if ItemKey.parse(k) == nil then
+					bad = "bad herb key " .. k
+				end
+			end
+			for k in fd.plots do
+				if tonumber(k) == nil or k ~= tostring(tonumber(k)) then
+					bad = "bad plot key " .. k
+				end
+			end
+			if bad then
+				fuzzOk, fuzzMsg = false, `trial {trial}: {bad}`
+				break
 			end
 		end
-		for k in fd.plots do
-			if tonumber(k) == nil or k ~= tostring(tonumber(k)) then
-				bad = "bad plot key " .. k
-			end
-		end
-		if bad then
-			fuzzOk, fuzzMsg = false, `trial {trial}: {bad}`
+		if not fuzzOk then
 			break
 		end
 	end
-	if not fuzzOk then
-		break
+	check(fuzzOk, `fuzz 300x120 aksi acak: semua invarian terjaga {fuzzMsg}`)
+
+	-- Pembelian murni: pengecekan dan penerapan atomik
+	local pd = { spiritStones = 100, seeds = {} }
+	local pe = { herbId = "moonleaf", stock = 12, price = 10, perPlayerCap = 4 }
+	local okB, whyB, costB = SM.purchase(pd, pe, 12, 0, 3, Config.MaxItemCount)
+	check(
+		okB and costB == 30 and pd.spiritStones == 70 and pd.seeds.moonleaf == 3,
+		"purchase: biaya 30, saldo 70, bibit 3"
+	)
+	local okB2, whyB2, costB2 = SM.purchase(pd, pe, 12, 3, 2, Config.MaxItemCount)
+	check(
+		not okB2
+			and whyB2 == "cap_reached"
+			and costB2 == 0
+			and pd.spiritStones == 70
+			and pd.seeds.moonleaf == 3,
+		"purchase ditolak: data TIDAK berubah"
+	)
+	local broke = { spiritStones = 9, seeds = {} }
+	check(
+		not select(1, SM.purchase(broke, pe, 12, 0, 1, Config.MaxItemCount))
+			and broke.spiritStones == 9
+			and next(broke.seeds) == nil,
+		"purchase uang kurang: data tidak berubah"
+	)
+	local okEdge =
+		SM.purchase({ spiritStones = 1e6, seeds = {} }, pe, 12, 0, 10, Config.MaxItemCount)
+	check(not okEdge, "purchase qty 10 melebihi batas pribadi 4: ditolak")
+	local bigCap = { herbId = "moonleaf", stock = 99, price = 1, perPlayerCap = 99 }
+	check(
+		select(
+			1,
+			SM.purchase({ spiritStones = 1e6, seeds = {} }, bigCap, 99, 0, 10, Config.MaxItemCount)
+		),
+		"purchase qty = 10 persis (batas MaxBuyQuantity): diterima"
+	)
+	check(
+		not select(
+			1,
+			SM.purchase({ spiritStones = 1e6, seeds = {} }, bigCap, 99, 0, 11, Config.MaxItemCount)
+		),
+		"purchase qty 11: ditolak"
+	)
+	local nearMax = { spiritStones = 100, seeds = { moonleaf = Config.MaxItemCount - 1 } }
+	SM.purchase(nearMax, bigCap, 99, 0, 5, Config.MaxItemCount)
+	check(nearMax.seeds.moonleaf == Config.MaxItemCount, "jumlah bibit dijepit di MaxItemCount")
+
+	-- Pengurasan stok oleh banyak pemain berurutan: stok dan batas pribadi tidak pernah terlampaui.
+	local ds = SM.generateStock(drainSlot, nil)
+	local rem, bgt = {}, {}
+	for _, e in ds do
+		rem[e.herbId] = e.stock
 	end
-end
-check(fuzzOk, `fuzz 300x120 aksi acak: semua invarian terjaga {fuzzMsg}`)
-
--- Pembelian murni: pengecekan dan penerapan atomik
-local pd = { spiritStones = 100, seeds = {} }
-local pe = { herbId = "moonleaf", stock = 12, price = 10, perPlayerCap = 4 }
-local okB, whyB, costB = SM.purchase(pd, pe, 12, 0, 3, Config.MaxItemCount)
-check(
-	okB and costB == 30 and pd.spiritStones == 70 and pd.seeds.moonleaf == 3,
-	"purchase: biaya 30, saldo 70, bibit 3"
-)
-local okB2, whyB2, costB2 = SM.purchase(pd, pe, 12, 3, 2, Config.MaxItemCount)
-check(
-	not okB2
-		and whyB2 == "cap_reached"
-		and costB2 == 0
-		and pd.spiritStones == 70
-		and pd.seeds.moonleaf == 3,
-	"purchase ditolak: data TIDAK berubah"
-)
-local broke = { spiritStones = 9, seeds = {} }
-check(
-	not select(1, SM.purchase(broke, pe, 12, 0, 1, Config.MaxItemCount))
-		and broke.spiritStones == 9
-		and next(broke.seeds) == nil,
-	"purchase uang kurang: data tidak berubah"
-)
-local okEdge = SM.purchase({ spiritStones = 1e6, seeds = {} }, pe, 12, 0, 10, Config.MaxItemCount)
-check(not okEdge, "purchase qty 10 melebihi batas pribadi 4: ditolak")
-local bigCap = { herbId = "moonleaf", stock = 99, price = 1, perPlayerCap = 99 }
-check(
-	select(
-		1,
-		SM.purchase({ spiritStones = 1e6, seeds = {} }, bigCap, 99, 0, 10, Config.MaxItemCount)
-	),
-	"purchase qty = 10 persis (batas MaxBuyQuantity): diterima"
-)
-check(
-	not select(
-		1,
-		SM.purchase({ spiritStones = 1e6, seeds = {} }, bigCap, 99, 0, 11, Config.MaxItemCount)
-	),
-	"purchase qty 11: ditolak"
-)
-local nearMax = { spiritStones = 100, seeds = { moonleaf = Config.MaxItemCount - 1 } }
-SM.purchase(nearMax, bigCap, 99, 0, 5, Config.MaxItemCount)
-check(nearMax.seeds.moonleaf == Config.MaxItemCount, "jumlah bibit dijepit di MaxItemCount")
-
--- Pengurasan stok oleh banyak pemain berurutan: stok dan batas pribadi tidak pernah terlampaui.
-local ds = SM.generateStock(drainSlot, nil)
-local rem, bgt = {}, {}
-for _, e in ds do
-	rem[e.herbId] = e.stock
-end
-local invariantOk = true
-for round = 1, 3 do
-	for player = 1, 12 do
-		bgt[player] = bgt[player] or {}
-		for _, e in ds do
-			local pdata = { spiritStones = 1e9, seeds = {} }
-			local ok = SM.purchase(
-				pdata,
-				e,
-				rem[e.herbId],
-				bgt[player][e.herbId] or 0,
-				math.random(1, 3),
-				Config.MaxItemCount
-			)
-			if ok then
-				local q = pdata.seeds[e.herbId]
-				rem[e.herbId] -= q
-				bgt[player][e.herbId] = (bgt[player][e.herbId] or 0) + q
-			end
-			if rem[e.herbId] < 0 or (bgt[player][e.herbId] or 0) > e.perPlayerCap then
-				invariantOk = false
+	local invariantOk = true
+	for round = 1, 3 do
+		for player = 1, 12 do
+			bgt[player] = bgt[player] or {}
+			for _, e in ds do
+				local pdata = { spiritStones = 1e9, seeds = {} }
+				local ok = SM.purchase(
+					pdata,
+					e,
+					rem[e.herbId],
+					bgt[player][e.herbId] or 0,
+					math.random(1, 3),
+					Config.MaxItemCount
+				)
+				if ok then
+					local q = pdata.seeds[e.herbId]
+					rem[e.herbId] -= q
+					bgt[player][e.herbId] = (bgt[player][e.herbId] or 0) + q
+				end
+				if rem[e.herbId] < 0 or (bgt[player][e.herbId] or 0) > e.perPlayerCap then
+					invariantOk = false
+				end
 			end
 		end
 	end
+	check(
+		invariantOk,
+		"12 pemain x 3 putaran membeli acak: stok tidak pernah negatif dan batas pribadi tidak pernah terlampaui"
+	)
 end
-check(
-	invariantOk,
-	"12 pemain x 3 putaran membeli acak: stok tidak pernah negatif dan batas pribadi tidak pernah terlampaui"
-)
+
+------------------------------------------------------------------ M4: tungku, pil, makan mentah
+do
+	print("Tungku (M4)")
+	local FM = shared("FurnaceMath")
+	local FA = shared("FurnaceActions")
+	local FD = shared("Data/Furnace")
+
+	check(
+		FM.slotCapacity(1) == 0 and FM.slotCapacity(2) == 1 and FM.slotCapacity(3) == 1,
+		"slot tungku: 0 di Mortal, 1 di tingkat 2-3"
+	)
+	check(FM.slotCapacity(4) == 2 and FM.slotCapacity(8) == 2, "slot tungku: 2 mulai Golden Core")
+	check(FM.canEatRaw(1) and not FM.canEatRaw(2), "makan mentah hanya di tingkat 1")
+
+	check(
+		FM.qiPillValue("moonleaf", 3, nil) == 20 and FM.qiPillValue("moonleaf", 1, nil) == 12,
+		"nilai pil: moonleaf Normal 20, Runt 12"
+	)
+	check(FM.qiPillValue("moonleaf", 3, "dewy") == 30, "nilai pil dengan mutasi Dewy x1,5 = 30")
+	check(
+		FM.qiPillValue("void_peach", 6, "umbral") == 650000 * 5 * 6,
+		"nilai pil tertinggi = 19.500.000"
+	)
+	check(FM.rawQiValue("moonleaf", 3, nil) == 10, "makan mentah = 50% pil (10)")
+	check(FM.rawQiValue("moonleaf", 1, nil) >= 1, "makan mentah minimal 1")
+	check(
+		FM.brewSeconds("moonleaf", 3) == 27 and FM.brewSeconds("moonleaf", 6) == 67,
+		"waktu seduh moonleaf: Normal 27 dtk, Giant 67 dtk"
+	)
+	check(
+		FM.brewSeconds("moonleaf", 3, 0) == 27
+			and FM.brewSeconds("moonleaf", 3, 0 / 0) == 27
+			and FM.brewSeconds("moonleaf", 3, 1e9) == 1,
+		"kecepatan tidak sah dianggap 1; minimal 1 dtk"
+	)
+
+	check(
+		FM.parsePillKey("breakthrough").kind == "breakthrough" and FM.parsePillKey("qi|18").qi == 18,
+		"parsePillKey: bentuk kanonik"
+	)
+	for _, bad in
+		{
+			"",
+			"qi",
+			"qi|",
+			"qi|0",
+			"qi|-5",
+			"qi|018",
+			"qi|1.5",
+			"qi|0x10",
+			"qi| 5",
+			"qi|5 ",
+			"Qi|5",
+			"breakthrough ",
+			"pill",
+			string.rep("9", 40),
+		}
+	do
+		check(FM.parsePillKey(bad) == nil, `parsePillKey menolak '{string.sub(bad, 1, 20)}'`)
+	end
+	check(
+		FM.parsePillKey(nil) == nil and FM.parsePillKey(5) == nil and FM.parsePillKey({}) == nil,
+		"parsePillKey menolak non-string"
+	)
+
+	-- Seduh pil Qi
+	local function newData(tier)
+		return { tier = tier, level = 1, qi = 0, herbs = {}, pills = {}, furnace = {} }
+	end
+	local fd = newData(1)
+	fd.herbs["moonleaf|3|none"] = 2
+	local okF, whyF = FA.brewQi(fd, 1, "moonleaf|3|none", 100, nil)
+	check(
+		not okF and whyF == "locked" and fd.herbs["moonleaf|3|none"] == 2,
+		"tungku terkunci di tingkat 1: tidak ada yang berubah"
+	)
+	fd.tier = 2
+	check(
+		select(2, FA.brewQi(fd, 2, "moonleaf|3|none", 100, nil)) == "bad_slot",
+		"slot 2 belum terbuka di tingkat 2: bad_slot"
+	)
+	check(
+		select(2, FA.brewQi(fd, 0, "moonleaf|3|none", 100, nil)) == "bad_slot"
+			and select(2, FA.brewQi(fd, 1.5, "moonleaf|3|none", 100, nil)) == "bad_slot",
+		"slot 0 dan 1,5: bad_slot"
+	)
+	check(
+		select(2, FA.brewQi(fd, 1, "ghost|3|none", 100, nil)) == "no_herb"
+			and select(2, FA.brewQi(fd, 1, "dewgrass|3|none", 100, nil)) == "no_herb",
+		"herbal fiktif / tidak dimiliki: no_herb"
+	)
+	local okB1 = FA.brewQi(fd, 1, "moonleaf|3|none", 100, nil)
+	check(
+		okB1
+			and fd.herbs["moonleaf|3|none"] == 1
+			and fd.furnace["1"].readyAt == 127
+			and fd.furnace["1"].output == "qi|20",
+		"brewQi: 1 herbal terpakai, siap 27 dtk, output qi|20"
+	)
+	check(
+		select(2, FA.brewQi(fd, 1, "moonleaf|3|none", 100, nil)) == "occupied"
+			and fd.herbs["moonleaf|3|none"] == 1,
+		"slot terisi: occupied, herbal tidak berkurang"
+	)
+	check(
+		FA.collect(fd, 1, 126) == nil and fd.furnace["1"] ~= nil,
+		"collect sebelum siap: tidak ada yang terjadi"
+	)
+	check(
+		FA.collect(fd, 1, 127) == "qi|20" and fd.furnace["1"] == nil and fd.pills["qi|20"] == 1,
+		"collect tepat di readyAt: pil masuk, slot kosong"
+	)
+	check(FA.collect(fd, 1, 9999) == nil, "collect slot kosong: nil")
+
+	-- Pakai pil
+	check(
+		select(1, FA.usePill(fd, "qi|20", 1)) == 20 and fd.pills["qi|20"] == nil,
+		"usePill 1: +20 Qi, tabel dibersihkan"
+	)
+	fd.pills["qi|20"] = 5
+	local q1, n1 = FA.usePill(fd, "qi|20", 99)
+	check(
+		q1 == 100 and n1 == 5 and fd.pills["qi|20"] == nil,
+		"usePill jumlah berlebih dijepit ke yang dimiliki (5 x 20 = 100)"
+	)
+	fd.pills["qi|20"] = 5
+	for _, badCount in { 0, -1, 0 / 0, math.huge * 0 } do
+		local q, n = FA.usePill(fd, "qi|20", badCount)
+		check(
+			q == 0 and n == 0 and fd.pills["qi|20"] == 5,
+			`usePill count {tostring(badCount)}: tidak ada yang terjadi`
+		)
+	end
+	fd.pills.breakthrough = 1
+	check(
+		select(1, FA.usePill(fd, "breakthrough", 1)) == 0 and fd.pills.breakthrough == 1,
+		"Pil Terobosan tidak bisa dipakai sebagai Pil Qi"
+	)
+	check(select(1, FA.usePill(fd, "qi|999", 1)) == 0, "usePill pil yang tidak dimiliki: 0")
+	check(select(1, FA.usePill(fd, "qi|0x14", 1)) == 0, "usePill kunci non-kanonik ditolak")
+
+	-- Makan mentah
+	local rd = newData(1)
+	rd.herbs["moonleaf|3|none"] = 3
+	local rq, rn = FA.eatRaw(rd, "moonleaf|3|none", 2)
+	check(
+		rq == 20 and rn == 2 and rd.herbs["moonleaf|3|none"] == 1,
+		"eatRaw 2 moonleaf Normal = 20 Qi"
+	)
+	local rq2, rn2 = FA.eatRaw(rd, "moonleaf|3|none", 999)
+	check(
+		rq2 == 10 and rn2 == 1 and rd.herbs["moonleaf|3|none"] == nil,
+		"eatRaw jumlah berlebih dijepit (hanya sisa 1)"
+	)
+	rd.tier = 2
+	rd.herbs["moonleaf|3|none"] = 3
+	local _, _, whyRaw = FA.eatRaw(rd, "moonleaf|3|none", 1)
+	check(
+		whyRaw == "not_allowed" and rd.herbs["moonleaf|3|none"] == 3,
+		"eatRaw di tingkat 2: not_allowed, herbal tidak berkurang"
+	)
+	rd.tier = 1
+	-- Penjepitan: "Use all"/"Eat all" tidak boleh membuang Qi melewati batas level 10.
+	do
+		local Realms = require("../../src/shared/Data/Realms")
+		local fit =
+			{ tier = 1, level = 10, qi = 0, herbs = {}, pills = { ["qi|10"] = 50 }, furnace = {} }
+		local room = Realms.qiForLevel(1, 10) -- sisa ruang Qi (level 10, progres 0)
+		local gq, used = FA.usePill(fit, "qi|10", 50)
+		check(
+			used == math.ceil(room / 10) and gq == used * 10 and fit.pills["qi|10"] == 50 - used,
+			"usePill dijepit ke jumlah yang muat (sisa pil tetap di tas)"
+		)
+		check(used < 50, "uji penjepitan bermakna: tumpukan lebih besar dari yang muat")
+		local fit2 = {
+			tier = 1,
+			level = 10,
+			qi = room - 1,
+			herbs = { ["moonleaf|3|none"] = 9 },
+			pills = {},
+			furnace = {},
+		}
+		local _, eatN = FA.eatRaw(fit2, "moonleaf|3|none", 9)
+		check(
+			eatN == 1 and fit2.herbs["moonleaf|3|none"] == 8,
+			"eatRaw: hanya 1 herbal muat saat tinggal 1 Qi"
+		)
+	end
+	for _, badCount in { 0, -2, 0 / 0 } do
+		local q, n, why = FA.eatRaw(rd, "moonleaf|3|none", badCount)
+		check(
+			q == 0 and n == 0 and why == "bad_count" and rd.herbs["moonleaf|3|none"] == 3,
+			`eatRaw count {tostring(badCount)}: bad_count, tidak berubah`
+		)
+	end
+	check(
+		select(3, FA.eatRaw(rd, "ghost|3|none", 1)) == "bad_item"
+			and select(3, FA.eatRaw(rd, "dewgrass|3|none", 1)) == "no_herb",
+		"eatRaw item fiktif / tidak dimiliki"
+	)
+
+	-- Pil Terobosan
+	local bd = newData(2)
+	check(
+		select(2, FA.brewBreakthrough(bd, 1, 0)) == "not_enough_herbs",
+		"terobosan tanpa herbal: not_enough_herbs"
+	)
+	bd.herbs["jade_bamboo|1|none"] = 1 -- Runt uncommon
+	bd.herbs["jade_bamboo|3|none"] = 1
+	bd.herbs["ember_root|2|none"] = 1
+	bd.herbs["moonleaf|3|none"] = 9 -- common: tidak memenuhi resep tingkat 2 (butuh uncommon)
+	check(
+		FA.countHerbsOfRarity(bd, 2) == 3 and FA.countHerbsOfRarity(bd, 1) == 9,
+		"countHerbsOfRarity menghitung per kelangkaan"
+	)
+	local before = TableUtil.deepCopy(bd)
+	bd.herbs["ember_root|2|none"] = nil
+	check(
+		select(2, FA.brewBreakthrough(bd, 1, 0)) == "not_enough_herbs"
+			and bd.herbs["jade_bamboo|1|none"] == 1
+			and next(bd.furnace) == nil,
+		"herbal kurang (2 dari 3): ditolak dan TIDAK ada yang dikonsumsi"
+	)
+	bd.herbs["ember_root|2|none"] = 1
+	local okBT, whyBT = FA.brewBreakthrough(bd, 1, 1000)
+	check(
+		okBT
+			and bd.furnace["1"].kind == "breakthrough"
+			and bd.furnace["1"].readyAt == 1120
+			and bd.furnace["1"].output == "breakthrough",
+		"terobosan tingkat 2: seduh 120 dtk, output breakthrough"
+	)
+	check(
+		bd.herbs["jade_bamboo|1|none"] == nil
+			and bd.herbs["jade_bamboo|3|none"] == nil
+			and bd.herbs["ember_root|2|none"] == nil
+			and bd.herbs["moonleaf|3|none"] == 9,
+		"tepat 3 herbal uncommon terpakai (termurah dulu), common tidak tersentuh"
+	)
+	check(select(2, FA.brewBreakthrough(bd, 1, 1000)) == "occupied", "slot terisi: occupied")
+	bd.tier = 4 -- dua slot
+	bd.furnace = { ["1"] = bd.furnace["1"] }
+	bd.herbs["azure_orchid|3|none"] = 9
+	check(
+		select(2, FA.brewBreakthrough(bd, 2, 1000)) == "already_brewing",
+		"tidak bisa menyeduh Pil Terobosan kedua selagi satu diseduh"
+	)
+	check(
+		FA.collect(bd, 1, 1119) == nil
+			and FA.collect(bd, 1, 1120) == "breakthrough"
+			and bd.pills.breakthrough == 1,
+		"collect terobosan: pil masuk saat siap"
+	)
+	check(
+		select(2, FA.brewBreakthrough(bd, 1, 1200)) == "already_have",
+		"memegang 1 Pil Terobosan: tidak boleh menyeduh lagi (anti-timbun)"
+	)
+	bd.pills.breakthrough = nil
+	check(
+		select(1, FA.brewBreakthrough(bd, 1, 1200)),
+		"setelah pil dipakai, boleh menyeduh lagi (resep tingkat 4: epic)"
+	)
+	local nr = newData(8)
+	nr.herbs["void_peach|3|none"] = 9
+	check(select(2, FA.brewBreakthrough(nr, 1, 0)) == "no_recipe", "tingkat 8 (puncak): no_recipe")
+	check(
+		select(2, FA.brewBreakthrough(newData(1), 1, 0)) == "locked",
+		"tingkat 1: tungku terkunci (pakai pil awal)"
+	)
+
+	-- Resep dapat dicapai lewat toko (kelangkaan yang diminta harus benar-benar muncul)
+	print("        keterjangkauan resep Pil Terobosan lewat toko (dari 4000 rotasi):")
+	local rarityPresence = {}
+	for slot = 2000000, 2003999 do
+		local seenR = {}
+		for _, e in SM.generateStock(slot, nil) do
+			seenR[Herbs.ById[e.herbId].rarity] = true
+		end
+		for r in seenR do
+			rarityPresence[r] = (rarityPresence[r] or 0) + 1
+		end
+	end
+	local recipesReachable = true
+	for fromTier = 2, 7 do
+		local recipe = FD.BreakthroughRecipes[fromTier]
+		local presence = (rarityPresence[recipe.rarity] or 0) / 4000
+		print(
+			string.format(
+				"          tingkat %d -> %d: %d x kelangkaan %d, muncul di %.1f%% rotasi, seduh %d dtk",
+				fromTier,
+				fromTier + 1,
+				recipe.count,
+				recipe.rarity,
+				presence * 100,
+				recipe.brewSeconds
+			)
+		)
+		if presence < 0.03 then
+			recipesReachable = false
+		end
+	end
+	check(
+		recipesReachable,
+		"setiap resep Pil Terobosan memakai kelangkaan yang muncul di toko (>= 3% rotasi)"
+	)
+
+	-- Pacing: Qi/jam per slot tungku dekat target tingkat tempat kelangkaan itu relevan
+	print("        Qi/jam satu slot tungku (rata-rata ukuran) vs target tingkat:")
+	local timeMean = 0
+	for _, sz in Sizes.List do
+		timeMean += sz.weight / 100 * sz.timeMult
+	end
+	local rarityTier = { 2, 3, 4, 5, 6, 7 } -- kelangkaan 1..6 -> tingkat tempat ia mulai relevan
+	local pacingOk = true
+	for _, herb in Herbs.List do
+		local brew = herb.growSeconds * FD.QiBrewFactor * timeMean
+		local perHour = herb.pillQi * meanSize / brew * 3600
+		local tier = rarityTier[herb.rarity]
+		local target = Realms.expectedQiPerHour(tier)
+		local ratio = perHour / target
+		print(
+			string.format(
+				"          %-16s %9.0f Qi/jam  tingkat %d target %8.0f  rasio %.2fx",
+				herb.id,
+				perHour,
+				tier,
+				target,
+				ratio
+			)
+		)
+		if ratio < 0.6 or ratio > 1.6 then
+			pacingOk = false
+		end
+	end
+	check(
+		pacingOk,
+		"satu slot tungku menghasilkan 0,6x-1,6x target Qi/jam tingkat tempat kelangkaannya relevan"
+	)
+	local rawPerHour = FM.rawQiValue("moonleaf", 3, nil)
+		/ (Herbs.ById.moonleaf.growSeconds * timeMean)
+		* 3600
+		* 4
+	print(
+		string.format(
+			"        makan mentah di Mortal (4 petak moonleaf): ±%.0f Qi/jam vs target tingkat 1 %.0f",
+			rawPerHour,
+			Realms.expectedQiPerHour(1)
+		)
+	)
+	check(
+		Realms.Tiers[1].totalQi / rawPerHour * 60 <= 5,
+		"tingkat 1 (100 Qi) selesai dalam <= 5 menit dengan 4 petak moonleaf dimakan mentah"
+	)
+
+	-- Fuzz: urutan aksi tungku acak tidak boleh melanggar invarian
+	math.randomseed(4242)
+	local herbKeys = {}
+	for _, h in Herbs.List do
+		for sz = 1, 6 do
+			table.insert(herbKeys, ItemKey.make(h.id, sz, nil))
+		end
+	end
+	local weird = { 0, 1, 2, 5, -1, 1.5, 0 / 0, math.huge, 1e300 }
+	local fuzzOk2, fuzzMsg2 = true, ""
+	for trial = 1, 300 do
+		local d2 =
+			{ tier = math.random(1, 8), level = 1, qi = 0, herbs = {}, pills = {}, furnace = {} }
+		local now2 = 1000
+		for _ = 1, 150 do
+			local op = math.random(1, 7)
+			if op == 1 then
+				d2.herbs[herbKeys[math.random(#herbKeys)]] = math.random(0, 6)
+			elseif op == 2 then
+				FA.brewQi(d2, math.random(0, 3), herbKeys[math.random(#herbKeys)], now2, nil)
+			elseif op == 3 then
+				FA.brewBreakthrough(d2, math.random(0, 3), now2)
+			elseif op == 4 then
+				now2 += math.random(0, 20000)
+				FA.collectAll(d2, now2)
+			elseif op == 5 then
+				local pk = {}
+				for k in d2.pills do
+					table.insert(pk, k)
+				end
+				if #pk > 0 then
+					FA.usePill(d2, pk[math.random(#pk)], weird[math.random(#weird)])
+				end
+			elseif op == 6 then
+				FA.eatRaw(d2, herbKeys[math.random(#herbKeys)], weird[math.random(#weird)])
+			else
+				d2.tier = math.random(1, 8)
+			end
+			local bad = nil
+			for _, t in { d2.herbs, d2.pills } do
+				for k, v in t do
+					if
+						type(v) ~= "number"
+						or v ~= v
+						or v ~= math.floor(v)
+						or v < 0
+						or v > Config.MaxItemCount
+					then
+						bad = "count " .. tostring(k) .. "=" .. tostring(v)
+					end
+				end
+			end
+			for k in d2.herbs do
+				if ItemKey.parse(k) == nil then
+					bad = "herb key " .. k
+				end
+			end
+			for k in d2.pills do
+				if FM.parsePillKey(k) == nil then
+					bad = "pill key " .. k
+				end
+			end
+			if (d2.pills.breakthrough or 0) > 1 then
+				bad = "lebih dari 1 Pil Terobosan"
+			end
+			local brewingBT = 0
+			for k, b in d2.furnace do
+				if
+					tonumber(k) == nil
+					or k ~= tostring(tonumber(k))
+					or tonumber(k) < 1
+					or tonumber(k) > FD.MaxSlots
+				then
+					bad = "slot key " .. k
+				end
+				if b.kind == "breakthrough" then
+					brewingBT += 1
+				end
+			end
+			if brewingBT > 1 then
+				bad = "lebih dari 1 Pil Terobosan diseduh"
+			end
+			if bad then
+				fuzzOk2, fuzzMsg2 = false, `trial {trial}: {bad}`
+				break
+			end
+		end
+		if not fuzzOk2 then
+			break
+		end
+	end
+	check(fuzzOk2, `fuzz tungku 300x150 aksi acak: semua invarian terjaga {fuzzMsg2}`)
+
+	-- Sanitasi pil dan tungku
+	local sd = {
+		spiritStones = 1,
+		seeds = {},
+		herbs = {},
+		plots = {},
+		pills = {
+			breakthrough = 7,
+			["qi|20"] = 3,
+			["qi|018"] = 2,
+			["qi|-4"] = 1,
+			ghost = 4,
+			["qi|5"] = -2,
+			["qi|6"] = 0 / 0,
+		},
+		furnace = {
+			["1"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" },
+			["2"] = { kind = "breakthrough", startedAt = 1, readyAt = 2, output = "qi|20" }, -- kind tidak cocok dengan output
+			["3"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" }, -- slot di luar MaxSlots
+			["1.0"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" },
+			["x"] = "bukan tabel",
+		},
+	}
+	local repS = IS.repair(sd)
+	check(sd.pills.breakthrough == 1, "sanitasi: Pil Terobosan dibatasi 1")
+	check(
+		sd.pills["qi|20"] == 3
+			and sd.pills["qi|018"] == nil
+			and sd.pills["qi|-4"] == nil
+			and sd.pills.ghost == nil
+			and sd.pills["qi|5"] == nil
+			and sd.pills["qi|6"] == nil,
+		"sanitasi pil: hanya kunci kanonik dengan jumlah positif"
+	)
+	local furnaceKeys = {}
+	for k in sd.furnace do
+		table.insert(furnaceKeys, k)
+	end
+	check(
+		#furnaceKeys == 1 and furnaceKeys[1] == "1",
+		"sanitasi tungku: hanya seduhan valid di slot kanonik yang bertahan"
+	)
+	check(#repS > 0, "sanitasi melaporkan perbaikan")
+	local clean2 = {
+		spiritStones = 1,
+		seeds = {},
+		herbs = {},
+		plots = {},
+		pills = { breakthrough = 1 },
+		furnace = {},
+	}
+	check(
+		#IS.repair(clean2) == 0 and clean2.pills.breakthrough == 1,
+		"data bersih (pil awal) tidak berubah dan tidak dilaporkan"
+	)
+	local oldProfile = { spiritStones = 5, seeds = {}, herbs = {}, plots = {} }
+	IS.repair(oldProfile)
+	check(
+		type(oldProfile.pills) == "table" and type(oldProfile.furnace) == "table",
+		"profil lama tanpa pills/furnace: dibuat kosong"
+	)
+end
 
 print("")
 if failures > 0 then

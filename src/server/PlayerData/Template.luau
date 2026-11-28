@@ -5,9 +5,11 @@
 
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
+local FurnaceActions = require(Shared.FurnaceActions)
 local GardenMath = require(Shared.GardenMath)
 
 export type Plot = GardenMath.Plot
+export type Brew = FurnaceActions.Brew
 
 export type EggItem = {
 	beastId: string,
@@ -45,6 +47,7 @@ export type Data = {
 
 	-- Dunia pemain
 	plots: { [string]: Plot }, -- kunci "1".."6" (nomor petak); tidak ada kunci = petak kosong
+	furnace: { [string]: Brew }, -- kunci "1".."2" (slot tungku); tidak ada kunci = slot kosong
 	beasts: { BeastItem },
 
 	-- Waktu
@@ -78,6 +81,7 @@ local Template: Data = {
 	eggs = {},
 
 	plots = {},
+	furnace = {},
 	beasts = {},
 
 	createdAt = 0,

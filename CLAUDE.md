@@ -6,7 +6,7 @@ A monthly "Cultivation King" is crowned with a statue in the hub. Robux buys tim
 
 The approved milestone plan (M0-M12), pacing targets, and decisions live outside the repo at
 `~/.claude/plans/pasted-content-id-69ad-berikan-saya-reactive-whisper.md`. Read it before starting a milestone.
-Status at the time of writing: M0-M2 done (M2 visuals not yet verified in Studio); M3 (islands, garden, shop) is next.
+Status at the time of writing: M0-M4 done (M3 garden/shop and M4 furnace/pills verified in Studio); M5 (nests, guardians, hatching) is next.
 
 ## Technology Stack
 

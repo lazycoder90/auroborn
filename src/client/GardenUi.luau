@@ -12,6 +12,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = Shared:WaitForChild("Data")
 local GardenMath = require(Shared:WaitForChild("GardenMath"))
 local Herbs = require(Data:WaitForChild("Herbs"))
+local CultivationMath = require(Shared:WaitForChild("CultivationMath"))
+local FurnaceMath = require(Shared:WaitForChild("FurnaceMath"))
 local ItemKey = require(Shared:WaitForChild("ItemKey"))
 local Mutations = require(Data:WaitForChild("Mutations"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
@@ -27,11 +29,6 @@ local GardenUi = {}
 
 local localPlayer = Players.LocalPlayer
 
-local PANEL_BG = Color3.fromRGB(18, 18, 30)
-local PANEL_STROKE = Color3.fromRGB(120, 110, 180)
-local TEXT = Color3.fromRGB(240, 235, 255)
-local MUTED = Color3.fromRGB(180, 178, 205)
-
 local REASONS: { [string]: string } = {
 	too_far = "Move closer.",
 	not_enough_stones = "Not enough Spirit Stones.",
@@ -42,192 +39,36 @@ local REASONS: { [string]: string } = {
 	not_in_stock = "That seed is no longer in stock.",
 	no_data = "Data is still loading.",
 	no_island = "You have no island.",
-	locked = "That plot is locked.",
+	locked = "That is locked.",
 	not_ready = "Not ready yet.",
-	nothing_ready = "Nothing is ready to harvest.",
+	nothing_ready = "Nothing is ready yet.",
 	no_seed_selected = "Select a seed in your Bag (B) first.",
 	no_seed = "You do not have that seed.",
 	unknown_herb = "Unknown seed.",
 	nothing_to_sell = "Nothing to sell.",
 	bad_item = "Invalid item.",
+	-- Tungku dan pil
+	locked_furnace = "Your furnace is not unlocked yet.",
+	bad_slot = "That furnace slot is not available.",
+	occupied = "That furnace slot is busy.",
+	no_herb = "You do not have that herb.",
+	no_recipe = "No recipe at your current tier.",
+	already_have = "You already hold a Breakthrough Pill.",
+	already_brewing = "A Breakthrough Pill is already brewing.",
+	not_enough_herbs = "Not enough herbs of the required rarity.",
+	no_pill = "You do not have that pill.",
+	not_usable = "That pill cannot be used this way.",
+	qi_full = "Your Qi is full. Break through first.",
+	not_allowed = "You can only eat raw herbs at the Mortal tier.",
+	bad_count = "Invalid amount.",
 }
 
-local function create(className: string, props: { [string]: any }, parent: Instance?): any
-	local instance = Instance.new(className)
-	for key, value in props do
-		(instance :: any)[key] = value
-	end
-	instance.Parent = parent
-	return instance
-end
-
-local function panelFrame(
-	gui: ScreenGui,
-	name: string,
-	size: Vector2,
-	title: string
-): (Frame, ScrollingFrame, TextLabel, TextLabel)
-	local frame = create("Frame", {
-		Name = name,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.45),
-		Size = UDim2.fromOffset(size.X, size.Y),
-		BackgroundColor3 = PANEL_BG,
-		BackgroundTransparency = 0.05,
-		Visible = false,
-		ZIndex = 5,
-	}, gui)
-	create("UICorner", { CornerRadius = UDim.new(0, 12) }, frame)
-	create("UIStroke", { Color = PANEL_STROKE, Thickness = 1.5 }, frame)
-
-	local titleLabel = create("TextLabel", {
-		Position = UDim2.fromOffset(16, 10),
-		Size = UDim2.new(1, -90, 0, 26),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
-		TextSize = 20,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = TEXT,
-		Text = title,
-		ZIndex = 6,
-	}, frame)
-	local subtitle = create("TextLabel", {
-		Position = UDim2.fromOffset(16, 38),
-		Size = UDim2.new(1, -32, 0, 18),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.Gotham,
-		TextSize = 13,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = MUTED,
-		Text = "",
-		ZIndex = 6,
-	}, frame)
-	local close = create("TextButton", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 10),
-		Size = UDim2.fromOffset(60, 26),
-		BackgroundColor3 = Color3.fromRGB(70, 50, 90),
-		Font = Enum.Font.GothamBold,
-		TextSize = 13,
-		TextColor3 = TEXT,
-		Text = "Close",
-		ZIndex = 6,
-	}, frame)
-	create("UICorner", { CornerRadius = UDim.new(0, 8) }, close)
-	close.Activated:Connect(function()
-		frame.Visible = false
-	end)
-
-	local list = create("ScrollingFrame", {
-		Position = UDim2.fromOffset(12, 62),
-		Size = UDim2.new(1, -24, 1, -74),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 5,
-		CanvasSize = UDim2.fromOffset(0, 0),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ZIndex = 6,
-	}, frame)
-	create(
-		"UIListLayout",
-		{ Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder },
-		list
-	)
-	return frame, list, titleLabel, subtitle
-end
-
-local function clearList(list: ScrollingFrame)
-	for _, child in list:GetChildren() do
-		if not child:IsA("UIListLayout") then
-			child:Destroy()
-		end
-	end
-end
-
-local function sectionHeader(list: ScrollingFrame, text: string, order: number)
-	create("TextLabel", {
-		Size = UDim2.new(1, -8, 0, 22),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
-		TextSize = 15,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromRGB(190, 170, 255),
-		Text = text,
-		LayoutOrder = order,
-		ZIndex = 7,
-	}, list)
-end
-
-local function row(list: ScrollingFrame, order: number, accent: Color3): Frame
-	local frame = create("Frame", {
-		Size = UDim2.new(1, -8, 0, 46),
-		BackgroundColor3 = Color3.fromRGB(32, 30, 50),
-		LayoutOrder = order,
-		ZIndex = 7,
-	}, list)
-	create("UICorner", { CornerRadius = UDim.new(0, 8) }, frame)
-	create(
-		"Frame",
-		{ Size = UDim2.new(0, 5, 1, 0), BackgroundColor3 = accent, BorderSizePixel = 0, ZIndex = 8 },
-		frame
-	)
-	return frame
-end
-
-local function label(
-	parent: Instance,
-	text: string,
-	position: UDim2,
-	size: UDim2,
-	textSize: number,
-	color: Color3,
-	bold: boolean?
-): TextLabel
-	return create("TextLabel", {
-		Position = position,
-		Size = size,
-		BackgroundTransparency = 1,
-		Font = if bold then Enum.Font.GothamBold else Enum.Font.Gotham,
-		TextSize = textSize,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = color,
-		Text = text,
-		ZIndex = 8,
-	}, parent)
-end
-
-local function button(
-	parent: Instance,
-	text: string,
-	position: UDim2,
-	size: UDim2,
-	color: Color3,
-	enabled: boolean,
-	onClick: () -> ()
-): TextButton
-	local b = create("TextButton", {
-		Position = position,
-		Size = size,
-		BackgroundColor3 = color,
-		BackgroundTransparency = if enabled then 0 else 0.6,
-		AutoButtonColor = enabled,
-		Active = enabled,
-		Font = Enum.Font.GothamBold,
-		TextSize = 13,
-		TextColor3 = TEXT,
-		Text = text,
-		ZIndex = 9,
-	}, parent)
-	create("UICorner", { CornerRadius = UDim.new(0, 7) }, b)
-	if enabled then
-		b.Activated:Connect(onClick)
-	end
-	return b
-end
-
-local function rarityColor(herbId: string): Color3
-	return Color3.fromHex(Rarities.get(Herbs.get(herbId).rarity).color)
-end
+local UiKit = require(script.Parent.UiKit)
+local PANEL_BG, PANEL_STROKE, TEXT, MUTED =
+	UiKit.PANEL_BG, UiKit.PANEL_STROKE, UiKit.TEXT, UiKit.MUTED
+local create, panelFrame, clearList, sectionHeader =
+	UiKit.create, UiKit.panelFrame, UiKit.clearList, UiKit.sectionHeader
+local row, label, button, rarityColor = UiKit.row, UiKit.label, UiKit.button, UiKit.rarityColor
 
 local function describeItem(key: string): (string, number)
 	local parsed = ItemKey.parse(key)
@@ -338,6 +179,7 @@ function GardenUi.start()
 		if data == nil then
 			return
 		end
+		local qiFull = CultivationMath.isReady(data)
 		local signature = {}
 		for k, v in data.seeds do
 			table.insert(signature, `s:{k}={v}`)
@@ -345,6 +187,11 @@ function GardenUi.start()
 		for k, v in data.herbs do
 			table.insert(signature, `h:{k}={v}`)
 		end
+		for k, v in data.pills do
+			table.insert(signature, `p:{k}={v}`)
+		end
+		table.insert(signature, `t:{data.tier}`)
+		table.insert(signature, `f:{CultivationMath.isReady(data)}`)
 		table.sort(signature)
 		local bagSignature = `{GardenState.selectedSeed}|{table.concat(signature, ",")}`
 		if bagSignature == lastBagSignature then
@@ -421,12 +268,14 @@ function GardenUi.start()
 			if parsed and count > 0 then
 				anyHerb = true
 				local title, value = describeItem(key)
+				local canEat = FurnaceMath.canEatRaw(data.tier)
+				local textWidth = if canEat then -350 else -190
 				local r = row(bagList, order, rarityColor(parsed.herbId))
 				label(
 					r,
 					`{title}  x{count}`,
 					UDim2.fromOffset(16, 4),
-					UDim2.new(1, -190, 0, 20),
+					UDim2.new(1, textWidth, 0, 20),
 					14,
 					TEXT,
 					true
@@ -435,11 +284,38 @@ function GardenUi.start()
 					r,
 					`{NumberFormat.compact(value)} each`,
 					UDim2.fromOffset(16, 24),
-					UDim2.new(1, -190, 0, 18),
+					UDim2.new(1, textWidth, 0, 18),
 					12,
 					MUTED,
 					false
 				)
+				if canEat then
+					-- Hanya di tingkat awal: makan herbal mentah untuk Qi (50% nilai pil).
+					local raw =
+						FurnaceMath.rawQiValue(parsed.herbId, parsed.sizeId, parsed.mutationId)
+					button(
+						r,
+						`Eat 1 (+{raw})`,
+						UDim2.new(1, -348, 0.5, -14),
+						UDim2.fromOffset(94, 28),
+						Color3.fromRGB(70, 130, 110),
+						not qiFull,
+						function()
+							Remotes.event("EatHerb"):FireServer(key, 1)
+						end
+					)
+					button(
+						r,
+						"Eat all",
+						UDim2.new(1, -250, 0.5, -14),
+						UDim2.fromOffset(70, 28),
+						Color3.fromRGB(60, 110, 100),
+						not qiFull,
+						function()
+							Remotes.event("EatHerb"):FireServer(key, count)
+						end
+					)
+				end
 				button(
 					r,
 					"Sell 1",
@@ -495,6 +371,99 @@ function GardenUi.start()
 					Remotes.event("SellItems"):FireServer("all", nil)
 				end
 			)
+		end
+
+		-- Pil: Pil Qi dipakai manual; Pil Terobosan dipakai otomatis saat terobosan.
+		sectionHeader(bagList, "Pills", order)
+		order += 1
+		local pillKeys: { string } = {}
+		for key, n in data.pills do
+			if n > 0 and FurnaceMath.parsePillKey(key) then
+				table.insert(pillKeys, key)
+			end
+		end
+		table.sort(pillKeys, function(a, b)
+			local ia, ib = FurnaceMath.parsePillKey(a), FurnaceMath.parsePillKey(b)
+			local qa = if ia and ia.qi then ia.qi else math.huge
+			local qb = if ib and ib.qi then ib.qi else math.huge
+			if qa ~= qb then
+				return qa > qb
+			end
+			return a < b
+		end)
+		for _, key in pillKeys do
+			local n = data.pills[key]
+			local info = FurnaceMath.parsePillKey(key)
+			if info and info.kind == "qi" and info.qi then
+				local qi = info.qi
+				local r = row(bagList, order, Color3.fromRGB(150, 100, 230))
+				label(
+					r,
+					`Qi Pill (+{NumberFormat.compact(qi)} Qi)  x{n}`,
+					UDim2.fromOffset(16, 0),
+					UDim2.new(1, -190, 1, 0),
+					14,
+					TEXT,
+					true
+				)
+				button(
+					r,
+					"Use 1",
+					UDim2.new(1, -170, 0.5, -14),
+					UDim2.fromOffset(70, 28),
+					Color3.fromRGB(110, 80, 170),
+					not qiFull,
+					function()
+						Remotes.event("UsePill"):FireServer(key, 1)
+					end
+				)
+				button(
+					r,
+					"Use all",
+					UDim2.new(1, -92, 0.5, -14),
+					UDim2.fromOffset(80, 28),
+					Color3.fromRGB(95, 65, 150),
+					not qiFull,
+					function()
+						Remotes.event("UsePill"):FireServer(key, n)
+					end
+				)
+				order += 1
+			elseif info and info.kind == "breakthrough" then
+				local r = row(bagList, order, Color3.fromRGB(255, 190, 80))
+				label(
+					r,
+					`Breakthrough Pill  x{n}`,
+					UDim2.fromOffset(16, 4),
+					UDim2.new(1, -24, 0, 20),
+					14,
+					TEXT,
+					true
+				)
+				label(
+					r,
+					"Used automatically when you break through.",
+					UDim2.fromOffset(16, 24),
+					UDim2.new(1, -24, 0, 18),
+					12,
+					MUTED,
+					false
+				)
+				order += 1
+			end
+		end
+		if #pillKeys == 0 then
+			label(
+				bagList,
+				"No pills. Brew them at your Alchemy Furnace (unlocks at Qi Gathering).",
+				UDim2.new(),
+				UDim2.new(1, -8, 0, 22),
+				13,
+				MUTED,
+				false
+			).LayoutOrder =
+				order
+			order += 1
 		end
 	end
 
@@ -620,8 +589,16 @@ function GardenUi.start()
 		end
 	end
 
+	local function hideFurnacePanel()
+		local furnacePanel = gui:FindFirstChild("Furnace")
+		if furnacePanel and furnacePanel:IsA("Frame") then
+			furnacePanel.Visible = false
+		end
+	end
+
 	local function togglePanel(frame: Frame, other: Frame, rebuild: () -> ())
 		other.Visible = false
+		hideFurnacePanel()
 		frame.Visible = not frame.Visible
 		if frame.Visible then
 			rebuild()
@@ -650,11 +627,13 @@ function GardenUi.start()
 	PlotVisuals.handlers.Shop = function()
 		shopFrame.Visible = true
 		bagFrame.Visible = false
+		hideFurnacePanel()
 		rebuildShop()
 	end
 	PlotVisuals.handlers.Sell = function()
 		bagFrame.Visible = true
 		shopFrame.Visible = false
+		hideFurnacePanel()
 		rebuildBag()
 	end
 
@@ -677,6 +656,14 @@ function GardenUi.start()
 				say(`Sold {result.count} for {NumberFormat.compact(result.earned)} Spirit Stones`)
 			elseif result.action == "relief" then
 				say("A kind elder gifts you a seed.")
+			elseif result.action == "brew" then
+				say(`Brewing started ({NumberFormat.clock(result.seconds)})`)
+			elseif result.action == "collect" then
+				say(`Collected {result.count} from the furnace`)
+			elseif result.action == "usepill" then
+				say(`Used {result.count} pill(s): +{NumberFormat.compact(result.qi)} Qi`)
+			elseif result.action == "eat" then
+				say(`Ate {result.count} herb(s): +{NumberFormat.compact(result.qi)} Qi`)
 			end
 		else
 			local text = REASONS[result.reason] or "That did not work."

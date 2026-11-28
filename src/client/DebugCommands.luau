@@ -10,7 +10,19 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("R
 
 local DebugCommands = {}
 
-local COMMANDS = { "qi", "tier", "ready", "pill", "cooldown", "resetme", "stones", "seed", "grow" }
+local COMMANDS = {
+	"qi",
+	"tier",
+	"ready",
+	"pill",
+	"cooldown",
+	"resetme",
+	"stones",
+	"seed",
+	"grow",
+	"herb",
+	"brewdone",
+}
 
 function DebugCommands.start()
 	local container = TextChatService:FindFirstChild("TextChatCommands")
