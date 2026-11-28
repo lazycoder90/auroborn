@@ -7,7 +7,7 @@ local Config = {
 	MaxPlayers = 8, -- 7 pemain + 1 admin (batas sebenarnya diatur di Place Settings)
 
 	-- Admin ("Elder"): isi dengan UserId. Admin tidak ikut peringkat King.
-	AdminUserIds = {} :: { number },
+	AdminUserIds = { 8440305291 } :: { number },
 
 	-- Penyimpanan data
 	DataStoreName = "PlayerData_v1",
