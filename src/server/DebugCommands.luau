@@ -9,16 +9,22 @@
 --   /pill [jumlah]         beri Pil Terobosan
 --   /cooldown              hapus jeda terobosan
 --   /resetme               kembalikan kultivasi ke awal
+--   /stones <jumlah>       atur Spirit Stone
+--   /seed <herbId> [n]     beri bibit (mis. /seed frost_lotus 3)
+--   /grow                  semua tanaman langsung siap panen
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local ServerConfig = require(script.Parent.ServerConfig)
+local Config = require(Shared.Config)
 local CultivationMath = require(Shared.CultivationMath)
+local Herbs = require(Shared.Data.Herbs)
 local Realms = require(Shared.Data.Realms)
 local Remotes = require(Shared.Remotes)
 local Cultivation = require(script.Parent.Cultivation)
+local Garden = require(script.Parent.Garden)
 local PlayerData = require(script.Parent.PlayerData)
 
 local DebugCommands = {}
@@ -87,6 +93,41 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 		data.lastBreakthroughAt = 0
 		Cultivation.refresh(player)
 		return "breakthrough cooldowns cleared"
+	end,
+
+	stones = function(player, data, args)
+		local amount = toNumber(args[1])
+		if amount == nil or amount < 0 then
+			return "usage: /stones <amount>"
+		end
+		data.spiritStones = math.min(Config.MaxStones, math.floor(amount))
+		Garden.refresh(player)
+		return `Spirit Stones = {data.spiritStones}`
+	end,
+
+	seed = function(player, data, args)
+		local herbId = args[1]
+		local count = toNumber(args[2]) or 1
+		if type(herbId) ~= "string" or Herbs.ById[herbId] == nil then
+			return "usage: /seed <herbId> [count]  (e.g. moonleaf, frost_lotus)"
+		end
+		if count < 1 or count > 100 or count ~= math.floor(count) then
+			return "count must be 1-100"
+		end
+		data.seeds[herbId] = (data.seeds[herbId] or 0) + count
+		Garden.refresh(player)
+		return `+{count} {herbId} seed(s)`
+	end,
+
+	grow = function(player, data, _args)
+		local now = os.time()
+		local n = 0
+		for _, plot in data.plots do
+			plot.readyAt = now
+			n += 1
+		end
+		Garden.refresh(player)
+		return `{n} plant(s) ready`
 	end,
 
 	resetme = function(player, data, _args)

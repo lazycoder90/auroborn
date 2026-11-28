@@ -22,7 +22,10 @@ Status at the time of writing: M0-M2 done (M2 visuals not yet verified in Studio
 - `src/server` -> ServerScriptService.Server, `src/client` -> StarterPlayerScripts.Client,
   `src/shared` -> ReplicatedStorage.Shared.
 - Tunable game data lives in `src/shared/Data/` as Luau tables, never inline in logic.
-- Pure logic (no Roblox services) goes in modules that `tools/test/run.luau` can load, with tests.
+- Pure logic (no Roblox services) goes in modules that `tools/test/run.luau` can load, with tests. Keep remote handlers
+  thin: all data mutation (buy, plant, harvest, sell) lives in `src/shared/` pure functions (`ShopMath.purchase`,
+  `GardenActions`) so the economy is testable without Studio. A test that cannot fail proves nothing: mutate the code
+  under test once and confirm the test goes red.
 - `tools/test/` holds the Lune tests, `tools/typecheck.sh` the full type check.
 
 ## Verification (run all before calling work done)

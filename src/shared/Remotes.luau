@@ -16,11 +16,17 @@ local EVENTS = {
 	"BreakthroughResult", -- server -> semua klien: {userId, name, success, tier, ...}
 	"SetMeditating", -- klien -> server: boolean
 	"DebugCommand", -- klien -> server: (nama, argumen...) khusus admin / Studio
+	"ShopBuy", -- klien -> server: (herbId: string, jumlah: number)
+	"PlotAction", -- klien -> server: (nomor petak 1-6 atau 0 = panen semua, herbId: string?) tanam/panen
+	"SellItems", -- klien -> server: (kunci item atau "all", jumlah: number?)
+	"ShopStock", -- server -> klien: snapshot stok toko untuk pemain itu
+	"ActionResult", -- server -> klien: {action, ok, reason?, ...} hasil aksi kebun/toko
 }
 local FUNCTIONS = {
 	"GetData", -- klien -> server: minta snapshot data
 	"AttemptBreakthrough", -- klien -> server: (berhasil dimulai, alasan)
 	"GetCultivation", -- klien -> server: ringkasan kultivasi awal (menunggu data siap)
+	"GetShopStock", -- klien -> server: snapshot stok toko awal
 }
 
 local Remotes = {}

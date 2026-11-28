@@ -497,6 +497,937 @@ check(
 	`tidak ada 'AdminUserIds' di src/shared (ditemukan di: {table.concat(leaked, ", ")})`
 )
 
+------------------------------------------------------------------ ItemKey
+print("ItemKey")
+local ItemKey = shared("ItemKey")
+local key = ItemKey.make("moonleaf", 3, nil)
+check(key == "moonleaf|3|none", "make: tanpa mutasi memakai 'none'")
+local parsed = ItemKey.parse(key)
+check(
+	parsed ~= nil
+		and parsed.herbId == "moonleaf"
+		and parsed.sizeId == 3
+		and parsed.mutationId == nil,
+	"parse: kembali ke asal"
+)
+local parsed2 = ItemKey.parse(ItemKey.make("frost_lotus", 6, "umbral"))
+check(
+	parsed2 ~= nil and parsed2.mutationId == "umbral" and parsed2.sizeId == 6,
+	"parse: dengan mutasi"
+)
+for _, bad in
+	{
+		"",
+		"moonleaf",
+		"moonleaf|3",
+		"moonleaf|3|none|x",
+		"nope|3|none",
+		"moonleaf|0|none",
+		"moonleaf|7|none",
+		"moonleaf|3.5|none",
+		"moonleaf|abc|none",
+		"moonleaf|3|nomut",
+		string.rep("a", 100),
+	}
+do
+	check(ItemKey.parse(bad) == nil, `parse menolak '{string.sub(bad, 1, 24)}'`)
+end
+check(
+	ItemKey.parse(nil) == nil and ItemKey.parse(42) == nil and ItemKey.parse({}) == nil,
+	"parse menolak non-string"
+)
+
+------------------------------------------------------------------ SeededRandom
+print("SeededRandom")
+local SeededRandom = shared("Util/SeededRandom")
+local r1, r2, r3 = SeededRandom.new(42), SeededRandom.new(42), SeededRandom.new(43)
+local same, differs = true, false
+for _ = 1, 100 do
+	local a, b, c = r1(), r2(), r3()
+	if a ~= b then
+		same = false
+	end
+	if a ~= c then
+		differs = true
+	end
+end
+check(same, "seed sama menghasilkan deret sama")
+check(differs, "seed berbeda menghasilkan deret berbeda")
+local rr = SeededRandom.new(7)
+local lo, hi, sum = 1, 0, 0
+for _ = 1, 100000 do
+	local v = rr()
+	lo, hi, sum = math.min(lo, v), math.max(hi, v), sum + v
+end
+check(
+	lo > 0 and hi < 1,
+	`hasil selalu di (0,1) ({string.format("%.6f", lo)}..{string.format("%.6f", hi)})`
+)
+check(
+	math.abs(sum / 100000 - 0.5) < 0.01,
+	`rata-rata ±0,5 ({string.format("%.4f", sum / 100000)})`
+)
+check(
+	SeededRandom.new(0)() > 0 and SeededRandom.new(-5)() > 0 and SeededRandom.new(2147483646)() > 0,
+	"seed 0/negatif/batas tidak menghasilkan 0"
+)
+
+------------------------------------------------------------------ GardenMath
+print("GardenMath")
+local GM = shared("GardenMath")
+local Config = shared("Config")
+check(GM.plotCapacity(1) == 4 and GM.plotCapacity(3) == 4, "kapasitas petak tingkat 1-3 = 4")
+check(GM.plotCapacity(4) == 6 and GM.plotCapacity(8) == 6, "kapasitas petak tingkat 4+ = 6")
+check(GM.plotCapacity(8) <= Config.PlotsPerIsland, "kapasitas tidak melebihi petak fisik pulau")
+
+check(GM.growSeconds("moonleaf", 3) == 45, "moonleaf Normal = 45 dtk")
+check(GM.growSeconds("moonleaf", 1) == 36, "moonleaf Runt = 36 dtk")
+check(GM.growSeconds("moonleaf", 6) == 112, "moonleaf Giant = 112 dtk (dibulatkan turun)")
+check(GM.growSeconds("moonleaf", 3, 1.25) == 36, "percepat 25% = 36 dtk")
+check(
+	GM.growSeconds("moonleaf", 3, 0) == 45
+		and GM.growSeconds("moonleaf", 3, 0 / 0) == 45
+		and GM.growSeconds("moonleaf", 3, -2) == 45,
+	"kecepatan 0/NaN/negatif dianggap 1"
+)
+check(GM.growSeconds("moonleaf", 3, 1e9) == 1, "lama tumbuh minimal 1 dtk")
+
+local plot = GM.makePlot("moonleaf", 3, 1000)
+check(plot.plantedAt == 1000 and plot.readyAt == 1045, "makePlot: readyAt = tanam + lama")
+check(
+	not GM.isReady(plot, 1044) and GM.isReady(plot, 1045) and GM.isReady(plot, 9999),
+	"isReady tepat di batas readyAt"
+)
+check(
+	GM.remainingSeconds(plot, 1000) == 45
+		and GM.remainingSeconds(plot, 1030) == 15
+		and GM.remainingSeconds(plot, 5000) == 0,
+	"sisa waktu"
+)
+check(
+	GM.progress(plot, 1000) == 0
+		and approx(GM.progress(plot, 1022.5), 0.5, 0.0001)
+		and GM.progress(plot, 2000) == 1,
+	"kemajuan 0..1"
+)
+check(GM.progress(plot, 500) == 0, "kemajuan tidak negatif bila jam mundur")
+
+check(GM.sellValue("moonleaf", 3, nil) == 16, "nilai moonleaf Normal = 16")
+check(GM.sellValue("moonleaf", 1, nil) == 9, "nilai moonleaf Runt = 9 (di bawah harga bibit 10)")
+check(GM.sellValue("moonleaf", 6, nil) == 80, "nilai moonleaf Giant = 80")
+check(GM.sellValue("moonleaf", 3, "dewy") == 24, "mutasi Dewy x1,5 = 24")
+check(GM.sellValue("void_peach", 6, "umbral") == 430000 * 5 * 6, "nilai tertinggi = 12.900.000")
+
+local odds = GM.sizeOddsPercent()
+local oddsSum, oddsMatches = 0, true
+for i, o in odds do
+	oddsSum += o.percent
+	if not approx(o.percent, Sizes.List[i].weight, 0.0001) then
+		oddsMatches = false
+	end
+end
+check(approx(oddsSum, 100, 0.0001), "peluang ukuran berjumlah 100%")
+check(oddsMatches, "peluang ukuran = bobot di Sizes (satu sumber)")
+local luckOdds = GM.sizeOddsPercent(2)
+check(
+	luckOdds[6].percent > odds[6].percent and luckOdds[1].percent < odds[1].percent,
+	"luck 2x menaikkan ukuran besar dan menurunkan kecil"
+)
+math.randomseed(2026)
+local rolled, N = {}, 100000
+for _ = 1, N do
+	local id = GM.rollSize(math.random, nil)
+	rolled[id] = (rolled[id] or 0) + 1
+end
+local rollOk = true
+for i, o in odds do
+	local observed = (rolled[i] or 0) / N * 100
+	if math.abs(observed - o.percent) > math.max(0.2, o.percent * 0.08) then
+		rollOk = false
+	end
+end
+check(rollOk, "undian ukuran sesuai peluang yang ditampilkan")
+
+local cheapest = GM.cheapestSeedPrice()
+check(cheapest == 10, "bibit termurah = 10")
+local function state(stones, seeds, herbs, plots)
+	return { spiritStones = stones, seeds = seeds, herbs = herbs, plots = plots }
+end
+check(GM.isStuck(state(9, {}, {}, {}), cheapest), "buntu: 9 batu, tanpa apa pun")
+check(not GM.isStuck(state(10, {}, {}, {}), cheapest), "tidak buntu: mampu beli bibit termurah")
+check(not GM.isStuck(state(0, { moonleaf = 1 }, {}, {}), cheapest), "tidak buntu: punya bibit")
+check(
+	not GM.isStuck(state(0, {}, { ["moonleaf|3|none"] = 1 }, {}), cheapest),
+	"tidak buntu: punya herbal untuk dijual"
+)
+check(not GM.isStuck(state(0, {}, {}, { ["1"] = {} }), cheapest), "tidak buntu: ada tanaman tumbuh")
+
+------------------------------------------------------------------ Simulasi ekonomi: jebakan Runt
+print("Simulasi ekonomi")
+-- Pemain serakah: beli bibit termurah bila mampu, tanam, panen, jual. Satu "siklus" = satu bibit.
+-- Mengembalikan (batu akhir, jumlah bantuan diberikan, jumlah siklus buntu tanpa penyelesaian,
+-- apakah SETIAP bantuan menghasilkan pemain yang tidak lagi buntu dan benar-benar maju).
+local function simulate(startStones, cycles, useRelief)
+	local st = { spiritStones = startStones, seeds = {}, herbs = {}, plots = {} }
+	local reliefs, unresolved = 0, 0
+	local reliefAlwaysWorks = true
+	for _ = 1, cycles do
+		if st.spiritStones >= 10 then
+			st.spiritStones -= 10
+			st.seeds.moonleaf = (st.seeds.moonleaf or 0) + 1
+		end
+		if GM.isStuck(st, GM.cheapestSeedPrice()) then
+			if not useRelief then
+				unresolved += 1
+				break
+			end
+			reliefs += 1
+			st.seeds.moonleaf = (st.seeds.moonleaf or 0) + 1
+			-- Properti yang diuji: setelah bantuan, pemain TIDAK lagi buntu...
+			if GM.isStuck(st, GM.cheapestSeedPrice()) then
+				reliefAlwaysWorks = false
+			end
+		end
+		if (st.seeds.moonleaf or 0) > 0 then
+			local before = st.spiritStones
+			st.seeds.moonleaf -= 1
+			local size = GM.rollSize(math.random, nil)
+			st.spiritStones += GM.sellValue("moonleaf", size, nil)
+			-- ...dan satu siklus penuh menambah uang (benar-benar maju, bukan berputar di tempat).
+			if st.spiritStones <= before then
+				reliefAlwaysWorks = false
+			end
+		end
+	end
+	return st.spiritStones, reliefs, unresolved, reliefAlwaysWorks
+end
+math.randomseed(99)
+local stuckWithout, reliefTotal, alwaysWorks, minFinal = 0, 0, true, math.huge
+local TRIALS = 2000
+for _ = 1, TRIALS do
+	local _, _, u0 = simulate(10, 200, false)
+	if u0 > 0 then
+		stuckWithout += 1
+	end
+	local stones, reliefs, _, works = simulate(10, 200, true)
+	reliefTotal += reliefs
+	if not works then
+		alwaysWorks = false
+	end
+	minFinal = math.min(minFinal, stones)
+end
+print(
+	`        tanpa bantuan: {stuckWithout}/{TRIALS} pemain (mulai 10 batu) terjebak; dengan bantuan: {reliefTotal} bantuan diberikan total`
+)
+check(stuckWithout > 0, "TANPA aturan bantuan, pemain miskin memang bisa terjebak (bug nyata)")
+check(reliefTotal > 0, "aturan bantuan benar-benar terpakai dalam simulasi")
+check(alwaysWorks, "setelah SETIAP bantuan pemain tidak lagi buntu dan satu siklus menambah uang")
+check(
+	minFinal >= 10,
+	`dengan bantuan semua pemain berakhir mampu beli bibit (terendah: {minFinal} batu)`
+)
+
+-- Skenario nyata: tujuh pemain menguras bibit common, pemain baru datang dengan 50 batu dan tanpa apa pun.
+local SMs = shared("ShopMath")
+local drainSlot
+for slot = 1000000, 1001000 do
+	local ids = {}
+	for _, e in SMs.generateStock(slot, nil) do
+		ids[e.herbId] = true
+	end
+	if ids.moonleaf and ids.dewgrass then
+		drainSlot = slot
+		break
+	end
+end
+local stock = SMs.generateStock(drainSlot, nil)
+local remaining, bought = {}, {}
+for _, e in stock do
+	remaining[e.herbId] = e.stock
+end
+local totalBought = 0
+for player = 1, 6 do
+	bought[player] = {}
+	local data = { spiritStones = 5000, seeds = {} }
+	for _, e in stock do
+		if e.herbId == "moonleaf" or e.herbId == "dewgrass" then
+			local ok, _, cost = SMs.purchase(
+				data,
+				e,
+				remaining[e.herbId],
+				bought[player][e.herbId] or 0,
+				4,
+				Config.MaxItemCount
+			)
+			if ok then
+				remaining[e.herbId] -= 4
+				bought[player][e.herbId] = 4
+				totalBought += 4
+			end
+		end
+	end
+end
+check(
+	remaining.moonleaf == 0 and remaining.dewgrass == 0,
+	`6 pemain menghabiskan kedua bibit common (sisa {remaining.moonleaf}/{remaining.dewgrass})`
+)
+local newcomer = { spiritStones = 50, seeds = {}, herbs = {}, plots = {} }
+local cheapestNow = SMs.cheapestAvailable(stock, remaining, nil)
+print(
+	`        bibit termurah yang tersedia bagi pemain baru: {cheapestNow} (termurah global: {GM.cheapestSeedPrice()})`
+)
+check(cheapestNow > 50, "pemain baru dengan 50 batu tidak mampu membeli apa pun yang tersedia")
+check(
+	not GM.isStuck(newcomer, GM.cheapestSeedPrice()),
+	"ATURAN LAMA (harga termurah global) menganggapnya TIDAK buntu: celah yang dilaporkan audit"
+)
+check(
+	GM.isStuck(newcomer, cheapestNow),
+	"ATURAN BARU (termurah yang tersedia) menganggapnya buntu, jadi bantuan diberikan"
+)
+newcomer.seeds.moonleaf = 1
+check(not GM.isStuck(newcomer, cheapestNow), "setelah diberi bibit, pemain tidak buntu lagi")
+check(
+	SMs.cheapestAvailable(stock, remaining, nil) == cheapestNow,
+	"cheapestAvailable murni (tidak mengubah stok)"
+)
+-- Batas pribadi juga dihitung: pemain yang sudah mencapai batas common tidak bisa membeli common lagi.
+local capped = { moonleaf = 4, dewgrass = 4 }
+local freshRemaining = {}
+for _, e in stock do
+	freshRemaining[e.herbId] = e.stock
+end
+check(
+	SMs.cheapestAvailable(stock, freshRemaining, capped) > 15,
+	"pemain yang sudah mencapai batas common: termurah tersedia > harga common"
+)
+check(
+	SMs.cheapestAvailable({}, {}, nil) == math.huge,
+	"stok kosong: tidak ada yang tersedia (tak hingga)"
+)
+
+-- Pacing: untung per detik per petak naik seiring kelangkaan
+local meanSize = 0
+for _, sz in Sizes.List do
+	meanSize += sz.weight / 100 * sz.valueMult
+end
+local bestByRarity = {}
+print("        untung rata-rata per detik per petak:")
+for _, herb in Herbs.List do
+	local profitPerSec = (herb.sellValue * meanSize - herb.seedPrice) / herb.growSeconds
+	bestByRarity[herb.rarity] = math.max(bestByRarity[herb.rarity] or 0, profitPerSec)
+	print(
+		string.format(
+			"          %-16s kelangkaan %d  %7.3f batu/dtk",
+			herb.id,
+			herb.rarity,
+			profitPerSec
+		)
+	)
+end
+local monotonic = true
+for r = 2, 6 do
+	if bestByRarity[r] <= bestByRarity[r - 1] then
+		monotonic = false
+	end
+end
+check(monotonic, "untung per detik terbaik naik tiap kelangkaan (ada alasan naik tingkat bibit)")
+
+------------------------------------------------------------------ ShopMath
+print("ShopMath")
+local SM = shared("ShopMath")
+local ShopData = shared("Data/Shop")
+check(
+	SM.slotIndex(0, 300) == 0 and SM.slotIndex(299, 300) == 0 and SM.slotIndex(300, 300) == 1,
+	"slotIndex berganti tepat tiap 300 dtk"
+)
+check(SM.slotEndsAt(0, 300) == 300 and SM.slotEndsAt(5, 300) == 1800, "slotEndsAt")
+
+local function signature(stock)
+	local ids = {}
+	for _, e in stock do
+		table.insert(ids, e.herbId)
+	end
+	table.sort(ids)
+	return table.concat(ids, ",")
+end
+local a1, a2 = SM.generateStock(5900000, nil), SM.generateStock(5900000, nil)
+check(signature(a1) == signature(a2), "slot sama = stok sama (deterministik)")
+local distinctSignatures, seen = 0, {}
+for slot = 5900000, 5900199 do
+	local sig = signature(SM.generateStock(slot, nil))
+	if not seen[sig] then
+		seen[sig] = true
+		distinctSignatures += 1
+	end
+end
+-- Keragaman: bobot kelangkaan membuat stok memang mirip antar-rotasi (common/uncommon hampir selalu ada),
+-- jadi ukurannya bukan angka mutlak, melainkan PRNG tidak boleh jauh di bawah acak sungguhan.
+math.randomseed(31337)
+local baselineDistinct, baselineSeen = 0, {}
+for _ = 1, 200 do
+	local sig = signature(SM.generateStockWith(math.random))
+	if not baselineSeen[sig] then
+		baselineSeen[sig] = true
+		baselineDistinct += 1
+	end
+end
+print(
+	`        keragaman 200 rotasi: PRNG deterministik {distinctSignatures} himpunan vs acak sungguhan {baselineDistinct}`
+)
+check(
+	distinctSignatures >= baselineDistinct * 0.75,
+	"PRNG deterministik tidak jauh kurang beragam dari acak sungguhan (>= 75%)"
+)
+check(
+	distinctSignatures >= 20,
+	"stok tidak membeku pada beberapa himpunan saja (>= 20 himpunan berbeda dari 200 rotasi)"
+)
+-- Tidak ada pola periodik pendek: stok slot n dan n+1 jarang identik.
+local consecutiveSame = 0
+for slot = 5900000, 5900998 do
+	if signature(SM.generateStock(slot, nil)) == signature(SM.generateStock(slot + 1, nil)) then
+		consecutiveSame += 1
+	end
+end
+print(`        rotasi berurutan dengan himpunan identik: {consecutiveSame}/999`)
+check(consecutiveSame < 200, "rotasi berurutan jarang identik (< 20%)")
+check(
+	signature(SM.generateStock(5900000, 1)) ~= signature(a1)
+		or signature(SM.generateStock(5900000, 2)) ~= signature(a1),
+	"salt isi-ulang menghasilkan stok lain"
+)
+
+local allSixDistinct, alwaysCommon, sortedByPrice, qtyOk = true, true, true, true
+local herbCount, SLOTS_TESTED = {}, 4000
+for slot = 1000000, 1000000 + SLOTS_TESTED - 1 do
+	local stock = SM.generateStock(slot, nil)
+	if #stock ~= ShopData.Slots then
+		allSixDistinct = false
+	end
+	local ids, hasCommon = {}, false
+	for i, e in stock do
+		if ids[e.herbId] then
+			allSixDistinct = false
+		end
+		ids[e.herbId] = true
+		herbCount[e.herbId] = (herbCount[e.herbId] or 0) + 1
+		local herb = Herbs.ById[e.herbId]
+		if herb.rarity == 1 then
+			hasCommon = true
+		end
+		local rule = ShopData.ByRarity[herb.rarity]
+		if
+			e.stock ~= rule.stock
+			or e.perPlayerCap ~= rule.perPlayerCap
+			or e.price ~= herb.seedPrice
+		then
+			qtyOk = false
+		end
+		if i > 1 and stock[i - 1].price > e.price then
+			sortedByPrice = false
+		end
+	end
+	if not hasCommon then
+		alwaysCommon = false
+	end
+end
+check(allSixDistinct, `{SLOTS_TESTED} slot: selalu {ShopData.Slots} herbal berbeda`)
+check(alwaysCommon, `{SLOTS_TESTED} slot: SELALU ada bibit common (pemula tidak pernah buntu)`)
+check(qtyOk, "jumlah stok, batas per pemain, dan harga sesuai aturan kelangkaan")
+check(sortedByPrice, "stok terurut dari termurah")
+print("        frekuensi muncul per herbal (dari 4000 rotasi):")
+local mythicMax, commonMin = 0, 1
+for _, herb in Herbs.List do
+	local f = (herbCount[herb.id] or 0) / SLOTS_TESTED
+	print(string.format("          %-16s kelangkaan %d  %5.1f%%", herb.id, herb.rarity, f * 100))
+	if herb.rarity == 6 then
+		mythicMax = math.max(mythicMax, f)
+	end
+	if herb.rarity == 1 then
+		commonMin = math.min(commonMin, f)
+	end
+end
+check(
+	mythicMax < 0.15,
+	`tiap herbal mythic muncul di <15% rotasi (maks {string.format("%.1f", mythicMax * 100)}%)`
+)
+check(
+	commonMin > 0.6,
+	`tiap herbal common muncul di >60% rotasi (min {string.format("%.1f", commonMin * 100)}%)`
+)
+
+local entry = { herbId = "moonleaf", stock = 12, price = 10, perPlayerCap = 4 }
+local function buy(remaining, bought, qty, stones)
+	return SM.checkPurchase(entry, remaining, bought, qty, stones)
+end
+local ok1 = buy(12, 0, 1, 10)
+check(ok1, "beli 1 bibit dengan uang pas: boleh")
+for _, bad in { 0, -1, 1.5, 11, 0 / 0, math.huge } do
+	local ok, reason = buy(12, 0, bad, 1e9)
+	check(not ok and reason == "bad_quantity", `jumlah {tostring(bad)} ditolak: bad_quantity`)
+end
+local ok2, r2 = buy(2, 0, 3, 1e9)
+check(not ok2 and r2 == "sold_out", "stok kurang: sold_out")
+local ok3, r3 = buy(12, 3, 2, 1e9)
+check(not ok3 and r3 == "cap_reached", "melebihi batas per pemain: cap_reached")
+local ok4, r4 = buy(12, 4, 1, 1e9)
+check(not ok4 and r4 == "cap_reached", "batas per pemain sudah tercapai: cap_reached")
+local ok5, r5 = buy(12, 0, 2, 19)
+check(not ok5 and r5 == "not_enough_stones", "uang kurang: not_enough_stones")
+check(select(1, buy(12, 2, 2, 20)), "tepat mencapai batas per pemain: boleh")
+
+------------------------------------------------------------------ InventorySanitize
+print("InventorySanitize")
+local IS = shared("InventorySanitize")
+check(
+	IS.amount(5.9, 100) == 5 and IS.amount(-3, 100) == 0 and IS.amount(0 / 0, 100) == 0,
+	"amount: pecahan dibulatkan turun, negatif/NaN = 0"
+)
+check(
+	IS.amount(math.huge, 100) == 0
+		and IS.amount(-math.huge, 100) == 0
+		and IS.amount("12", 100) == 0
+		and IS.amount(nil, 100) == 0,
+	"amount: tak hingga/non-angka = 0"
+)
+check(IS.amount(1e30, 1000) == 1000, "amount: dibatasi maksimum")
+
+local clean = {
+	spiritStones = 50,
+	seeds = { moonleaf = 2 },
+	herbs = { ["moonleaf|3|none"] = 4 },
+	plots = { ["1"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 } },
+}
+local copy = TableUtil.deepCopy(clean)
+local repairsClean = IS.repair(copy)
+check(#repairsClean == 0, "data bersih: tidak ada perbaikan")
+check(
+	copy.spiritStones == 50
+		and copy.seeds.moonleaf == 2
+		and copy.herbs["moonleaf|3|none"] == 4
+		and copy.plots["1"] ~= nil,
+	"data bersih: isi tidak berubah"
+)
+
+local dirty = {
+	spiritStones = 0 / 0,
+	seeds = { moonleaf = -5, ghost_herb = 3, dewgrass = 2.7, jade_bamboo = math.huge },
+	herbs = {
+		["moonleaf|3|none"] = 4,
+		["bad key"] = 2,
+		["moonleaf|9|none"] = 1,
+		["dewgrass|2|dewy"] = -1,
+	},
+	plots = {
+		["1"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
+		["2"] = { herbId = "ghost", plantedAt = 100, readyAt = 145, sizeId = 3 },
+		["3"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 0 / 0, sizeId = 3 },
+		["7"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
+		["x"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
+		["4"] = "bukan tabel",
+	},
+}
+local repairsDirty = IS.repair(dirty)
+check(#repairsDirty > 0, `data rusak: ada perbaikan ({#repairsDirty})`)
+check(dirty.spiritStones == 0, "NaN di spiritStones menjadi 0")
+check(
+	dirty.seeds.moonleaf == nil and dirty.seeds.ghost_herb == nil and dirty.seeds.jade_bamboo == nil,
+	"bibit negatif/asing/tak hingga dibuang"
+)
+check(dirty.seeds.dewgrass == 2, "bibit pecahan dibulatkan turun")
+check(
+	dirty.herbs["moonleaf|3|none"] == 4
+		and dirty.herbs["bad key"] == nil
+		and dirty.herbs["moonleaf|9|none"] == nil
+		and dirty.herbs["dewgrass|2|dewy"] == nil,
+	"herbal: hanya kunci valid dengan jumlah positif yang tersisa"
+)
+check(
+	dirty.plots["1"] ~= nil
+		and dirty.plots["2"] == nil
+		and dirty.plots["3"] == nil
+		and dirty.plots["7"] == nil
+		and dirty.plots["x"] == nil
+		and dirty.plots["4"] == nil,
+	"petak: hanya yang valid (indeks 1..6, data lengkap) yang tersisa"
+)
+local survivors = 0
+for _ in dirty.plots do
+	survivors += 1
+end
+check(survivors == 1, "tepat 1 petak valid bertahan")
+local nilData = { spiritStones = 5 }
+IS.repair(nilData)
+check(
+	type(nilData.seeds) == "table"
+		and type(nilData.herbs) == "table"
+		and type(nilData.plots) == "table",
+	"tabel yang hilang dibuat kosong"
+)
+local weird = { spiritStones = 1, seeds = "x", herbs = 5, plots = true }
+local rw = IS.repair(weird)
+check(
+	type(weird.seeds) == "table"
+		and type(weird.herbs) == "table"
+		and type(weird.plots) == "table"
+		and #rw >= 3,
+	"tipe salah diganti tabel kosong dan dilaporkan"
+)
+
+------------------------------------------------------------------ NumberFormat
+print("NumberFormat")
+local NF = shared("Util/NumberFormat")
+check(
+	NF.compact(0) == "0" and NF.compact(999) == "999" and NF.compact(12.7) == "12",
+	"angka < 1000 bulat turun"
+)
+check(NF.compact(1000) == "1.0K" and NF.compact(1500) == "1.5K", "K")
+check(NF.compact(999949) == "999.9K", "999.949 belum naik akhiran")
+check(NF.compact(999950) == "1.0M", "999.950 naik ke 1.0M (bukan 1000.0K)")
+check(NF.compact(999999) == "1.0M", "999.999 -> 1.0M")
+check(NF.compact(999999999) == "1.0B", "akhiran B")
+check(NF.compact(2.5e6, 2) == "2.50M", "desimal 2")
+check(NF.compact(1234567, 0) == "1M", "desimal 0")
+check(
+	NF.compact(1.5e18) == "1.5Qi" or NF.compact(1.5e18) == "1500.0Qa",
+	"melewati akhiran terakhir tidak galat"
+)
+check(NF.compact(-1500) == "-1.5K" and NF.compact(-0.4) == "0", "negatif")
+check(NF.compact(0 / 0) == "0" and NF.compact(math.huge) == "∞", "NaN dan tak hingga tidak galat")
+check(
+	NF.clock(0) == "0:00"
+		and NF.clock(59) == "0:59"
+		and NF.clock(60) == "1:00"
+		and NF.clock(3725) == "1:02:05",
+	"clock m:ss dan h:mm:ss"
+)
+check(
+	NF.clock(0.2) == "0:01" and NF.clock(-5) == "0:00",
+	"clock membulatkan ke atas, tidak negatif"
+)
+
+------------------------------------------------------------------ Seed non-linear, kunci kanonik, aksi kebun
+print("Perbaikan audit M3")
+local SRnd = shared("Util/SeededRandom")
+local firsts = {}
+for slot = 0, 9 do
+	firsts[slot + 1] = SRnd.new(SM.seedForSlot(slot, nil))()
+end
+-- Selisih dihitung secara melingkar (modulo 1): deret linear mengelilingi [0,1) dengan langkah tetap, sehingga
+-- selisih mentahnya berubah hanya karena lompatan melewati 1 (itu yang membuat uji lama lolos padahal seharusnya gagal).
+local diffs, sawtooth = {}, true
+for i = 2, #firsts do
+	diffs[i - 1] = (firsts[i] - firsts[i - 1]) % 1
+end
+for i = 2, #diffs do
+	local gap = math.abs(diffs[i] - diffs[1])
+	if math.min(gap, 1 - gap) > 1e-6 then
+		sawtooth = false
+	end
+end
+check(not sawtooth, "undian pertama slot berurutan TIDAK berselisih tetap (tidak linear)")
+check(
+	SM.seedForSlot(123, nil) == SM.seedForSlot(123, nil)
+		and SM.seedForSlot(123, nil) ~= SM.seedForSlot(124, nil),
+	"seedForSlot deterministik dan berbeda antar-slot"
+)
+check(SM.seedForSlot(123, nil) ~= SM.seedForSlot(123, 1), "salt mengubah seed")
+check(
+	signature(SM.generateStock(77, 1)) == signature(SM.generateStock(77, 1)),
+	"stok dengan salt yang sama tetap deterministik"
+)
+
+for _, bad in
+	{
+		"moonleaf|0x3|none",
+		"moonleaf|3.0|none",
+		"moonleaf|3e0|none",
+		"moonleaf|+3|none",
+		"moonleaf|03|none",
+		"moonleaf| 3 |none",
+		"moonleaf|3|none ",
+	}
+do
+	check(ItemKey.parse(bad) == nil, `ItemKey menolak kunci non-kanonik '{bad}'`)
+end
+check(
+	ItemKey.parse("moonleaf|3|none") ~= nil and ItemKey.parse("frost_lotus|6|umbral") ~= nil,
+	"ItemKey tetap menerima kunci kanonik"
+)
+
+local canonical = {
+	spiritStones = 1,
+	seeds = {},
+	herbs = {},
+	plots = {
+		["1"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
+		["1.0"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
+		["0x2"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
+		[" 2 "] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
+		["02"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 },
+	},
+}
+IS.repair(canonical)
+local plotKeys = {}
+for k in canonical.plots do
+	table.insert(plotKeys, k)
+end
+check(
+	#plotKeys == 1 and plotKeys[1] == "1",
+	"sanitasi petak: hanya kunci kanonik yang bertahan ('1.0', '0x2', ' 2 ', '02' dibuang)"
+)
+
+local GA = shared("GardenActions")
+local function fresh()
+	return { spiritStones = 0, seeds = { moonleaf = 2 }, herbs = {}, plots = {} }
+end
+local d = fresh()
+local okP, whyP = GA.plant(d, 1, "moonleaf", 3, 1000, nil)
+check(
+	okP and d.seeds.moonleaf == 1 and d.plots["1"].readyAt == 1045,
+	"plant: memakai 1 bibit dan mengatur readyAt"
+)
+local okP2, whyP2 = GA.plant(d, 1, "moonleaf", 3, 1000, nil)
+check(
+	not okP2 and whyP2 == "occupied" and d.seeds.moonleaf == 1,
+	"plant di petak terisi: occupied, bibit tidak berkurang"
+)
+local okP3, whyP3 = GA.plant(d, 2, "dewgrass", 3, 1000, nil)
+check(
+	not okP3 and whyP3 == "no_seed" and d.plots["2"] == nil,
+	"plant tanpa bibit: no_seed, petak tetap kosong"
+)
+GA.plant(d, 2, "moonleaf", 1, 1000, nil)
+check(d.seeds.moonleaf == nil, "bibit terakhir dihapus dari tabel (bukan 0)")
+check(
+	GA.harvest(d, 1, 1044) == nil and d.plots["1"] ~= nil,
+	"harvest sebelum siap: tidak ada yang terjadi"
+)
+check(
+	GA.harvest(d, 1, 1045) == "moonleaf|3|none"
+		and d.plots["1"] == nil
+		and d.herbs["moonleaf|3|none"] == 1,
+	"harvest tepat di readyAt"
+)
+check(GA.harvest(d, 1, 9999) == nil, "harvest petak kosong: nil")
+check(
+	GA.harvestAll(d, 4, 9999) == 1 and d.herbs["moonleaf|1|none"] == 1,
+	"harvestAll memanen sisa petak siap"
+)
+check(GA.harvestAll(d, 4, 9999) == 0, "harvestAll tanpa yang siap: 0")
+local lockedPlot = fresh()
+GA.plant(lockedPlot, 5, "moonleaf", 3, 0, nil)
+check(
+	GA.harvestAll(lockedPlot, 4, 9999) == 0 and lockedPlot.plots["5"] ~= nil,
+	"harvestAll hanya sampai kapasitas (petak 5 di luar kapasitas 4 tidak dipanen)"
+)
+
+local s1 = {
+	spiritStones = 100,
+	seeds = {},
+	herbs = { ["moonleaf|1|none"] = 3, ["moonleaf|2|none"] = 2 },
+	plots = {},
+}
+local e1, n1 = GA.sell(s1, "moonleaf|1|none", 2)
+check(
+	e1 == 18 and n1 == 2 and s1.herbs["moonleaf|1|none"] == 1 and s1.spiritStones == 118,
+	"sell 2 Runt = 18, sisa 1"
+)
+local e2, n2 = GA.sell(s1, "moonleaf|1|none", 999999)
+check(
+	e2 == 9 and n2 == 1 and s1.herbs["moonleaf|1|none"] == nil,
+	"jumlah berlebih dijepit ke yang dimiliki (dibayar 9, bukan 9x999999)"
+)
+for _, badCount in { 0 / 0, -5, 0, math.huge * 0 } do
+	local before = s1.spiritStones
+	local ee, nn = GA.sell(s1, "moonleaf|2|none", badCount)
+	check(
+		ee == 0 and nn == 0 and s1.spiritStones == before,
+		`sell count {tostring(badCount)}: tidak ada yang terjadi`
+	)
+end
+local eAll, nAll = GA.sellAll(s1)
+check(
+	eAll == 26 and nAll == 2 and next(s1.herbs) == nil,
+	"sellAll menjual semua (2 Small = 26) dan mengosongkan herbal"
+)
+check(select(2, GA.sellAll(s1)) == 0, "sellAll saat kosong: 0")
+local capData = {
+	spiritStones = Config.MaxStones - 5,
+	seeds = {},
+	herbs = { ["moonleaf|6|none"] = 10 },
+	plots = {},
+}
+GA.sell(capData, "moonleaf|6|none", 10)
+check(
+	capData.spiritStones == Config.MaxStones,
+	"uang dijepit di MaxStones (tidak melewati batas presisi)"
+)
+
+-- Fuzz: urutan aksi acak (termasuk masukan aneh) tidak boleh melanggar invarian apa pun.
+math.randomseed(2027)
+local herbIds = {}
+for _, h in Herbs.List do
+	table.insert(herbIds, h.id)
+end
+local weirdCounts = { 0, 1, 2, 5, -1, 1.5, 0 / 0, math.huge, 1e300 }
+local fuzzOk, fuzzMsg = true, ""
+for trial = 1, 300 do
+	local fd = { spiritStones = math.random(0, 500), seeds = {}, herbs = {}, plots = {} }
+	local now = 1000
+	for _ = 1, 120 do
+		local op = math.random(1, 5)
+		if op == 1 then
+			fd.seeds[herbIds[math.random(#herbIds)]] = math.random(0, 3) -- bibit acak (termasuk 0)
+		elseif op == 2 then
+			GA.plant(
+				fd,
+				math.random(1, 6),
+				herbIds[math.random(#herbIds)],
+				math.random(1, 6),
+				now,
+				nil
+			)
+		elseif op == 3 then
+			now += math.random(0, 4000)
+			GA.harvestAll(fd, math.random(1, 6), now)
+		elseif op == 4 then
+			local keys = {}
+			for k in fd.herbs do
+				table.insert(keys, k)
+			end
+			if #keys > 0 then
+				GA.sell(fd, keys[math.random(#keys)], weirdCounts[math.random(#weirdCounts)])
+			end
+		else
+			GA.sellAll(fd)
+		end
+		-- invarian
+		local bad = nil
+		if
+			type(fd.spiritStones) ~= "number"
+			or fd.spiritStones ~= fd.spiritStones
+			or fd.spiritStones < 0
+			or fd.spiritStones > Config.MaxStones
+		then
+			bad = "stones"
+		end
+		for _, t in { fd.seeds, fd.herbs } do
+			for k, v in t do
+				if
+					type(v) ~= "number"
+					or v ~= v
+					or v ~= math.floor(v)
+					or v < 0
+					or v > Config.MaxItemCount
+				then
+					bad = "count " .. tostring(k) .. "=" .. tostring(v)
+				end
+			end
+		end
+		for k in fd.herbs do
+			if ItemKey.parse(k) == nil then
+				bad = "bad herb key " .. k
+			end
+		end
+		for k in fd.plots do
+			if tonumber(k) == nil or k ~= tostring(tonumber(k)) then
+				bad = "bad plot key " .. k
+			end
+		end
+		if bad then
+			fuzzOk, fuzzMsg = false, `trial {trial}: {bad}`
+			break
+		end
+	end
+	if not fuzzOk then
+		break
+	end
+end
+check(fuzzOk, `fuzz 300x120 aksi acak: semua invarian terjaga {fuzzMsg}`)
+
+-- Pembelian murni: pengecekan dan penerapan atomik
+local pd = { spiritStones = 100, seeds = {} }
+local pe = { herbId = "moonleaf", stock = 12, price = 10, perPlayerCap = 4 }
+local okB, whyB, costB = SM.purchase(pd, pe, 12, 0, 3, Config.MaxItemCount)
+check(
+	okB and costB == 30 and pd.spiritStones == 70 and pd.seeds.moonleaf == 3,
+	"purchase: biaya 30, saldo 70, bibit 3"
+)
+local okB2, whyB2, costB2 = SM.purchase(pd, pe, 12, 3, 2, Config.MaxItemCount)
+check(
+	not okB2
+		and whyB2 == "cap_reached"
+		and costB2 == 0
+		and pd.spiritStones == 70
+		and pd.seeds.moonleaf == 3,
+	"purchase ditolak: data TIDAK berubah"
+)
+local broke = { spiritStones = 9, seeds = {} }
+check(
+	not select(1, SM.purchase(broke, pe, 12, 0, 1, Config.MaxItemCount))
+		and broke.spiritStones == 9
+		and next(broke.seeds) == nil,
+	"purchase uang kurang: data tidak berubah"
+)
+local okEdge = SM.purchase({ spiritStones = 1e6, seeds = {} }, pe, 12, 0, 10, Config.MaxItemCount)
+check(not okEdge, "purchase qty 10 melebihi batas pribadi 4: ditolak")
+local bigCap = { herbId = "moonleaf", stock = 99, price = 1, perPlayerCap = 99 }
+check(
+	select(
+		1,
+		SM.purchase({ spiritStones = 1e6, seeds = {} }, bigCap, 99, 0, 10, Config.MaxItemCount)
+	),
+	"purchase qty = 10 persis (batas MaxBuyQuantity): diterima"
+)
+check(
+	not select(
+		1,
+		SM.purchase({ spiritStones = 1e6, seeds = {} }, bigCap, 99, 0, 11, Config.MaxItemCount)
+	),
+	"purchase qty 11: ditolak"
+)
+local nearMax = { spiritStones = 100, seeds = { moonleaf = Config.MaxItemCount - 1 } }
+SM.purchase(nearMax, bigCap, 99, 0, 5, Config.MaxItemCount)
+check(nearMax.seeds.moonleaf == Config.MaxItemCount, "jumlah bibit dijepit di MaxItemCount")
+
+-- Pengurasan stok oleh banyak pemain berurutan: stok dan batas pribadi tidak pernah terlampaui.
+local ds = SM.generateStock(drainSlot, nil)
+local rem, bgt = {}, {}
+for _, e in ds do
+	rem[e.herbId] = e.stock
+end
+local invariantOk = true
+for round = 1, 3 do
+	for player = 1, 12 do
+		bgt[player] = bgt[player] or {}
+		for _, e in ds do
+			local pdata = { spiritStones = 1e9, seeds = {} }
+			local ok = SM.purchase(
+				pdata,
+				e,
+				rem[e.herbId],
+				bgt[player][e.herbId] or 0,
+				math.random(1, 3),
+				Config.MaxItemCount
+			)
+			if ok then
+				local q = pdata.seeds[e.herbId]
+				rem[e.herbId] -= q
+				bgt[player][e.herbId] = (bgt[player][e.herbId] or 0) + q
+			end
+			if rem[e.herbId] < 0 or (bgt[player][e.herbId] or 0) > e.perPlayerCap then
+				invariantOk = false
+			end
+		end
+	end
+end
+check(
+	invariantOk,
+	"12 pemain x 3 putaran membeli acak: stok tidak pernah negatif dan batas pribadi tidak pernah terlampaui"
+)
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

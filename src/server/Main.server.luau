@@ -4,10 +4,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Cultivation = require(script.Parent.Cultivation)
 local DebugCommands = require(script.Parent.DebugCommands)
+local Garden = require(script.Parent.Garden)
 local PlayerData = require(script.Parent.PlayerData)
+local Shop = require(script.Parent.Shop)
+local World = require(script.Parent.World)
 
+-- Urutan penting: dunia (pulau) harus ada sebelum pemain pertama masuk dan datanya dimuat.
+World.start()
 PlayerData.start()
 Cultivation.start()
+Shop.start()
+Garden.start()
 DebugCommands.start()
 
 print(`[{Config.GameName}] server started (max {Config.MaxPlayers} players)`)

@@ -29,6 +29,17 @@ local Config = {
 	BreakthroughBonusRadius = 40, -- pemain sedekat ini ikut dapat Qi saat terobosan berhasil
 	BreakthroughBonusFraction = 0.05, -- bonus = 5% biaya level pemain itu
 
+	-- Toko & kebun (M3)
+	ShopRotationSeconds = 5 * 60, -- stok toko berganti tiap 5 menit (selaras dengan reset sarang)
+	PlotsPerIsland = 6, -- petak fisik per pulau; yang terbuka tergantung tingkat
+	ExtraPlotsTier = 4, -- tingkat (Golden Core) yang membuka petak tambahan
+	ExtraPlots = 2,
+	PlotInteractDistance = 16, -- jarak maksimum pemain ke petak (diperiksa di server)
+	ShopInteractDistance = 28, -- jarak maksimum ke kios toko / lapak jual
+	MaxStones = 9e15, -- batas aman presisi angka (2^53 ~ 9,007e15)
+	MaxItemCount = 1e6,
+	ReliefSeedHerbId = "moonleaf", -- bibit bantuan bila pemain buntu (tanpa uang, bibit, herbal, atau tanaman)
+
 	-- Siklus dunia
 	NestResetSeconds = 5 * 60,
 	OfflineQiCapSeconds = 8 * 60 * 60,

@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local InventorySanitize = require(ReplicatedStorage.Shared.InventorySanitize)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TableUtil = require(ReplicatedStorage.Shared.Util.TableUtil)
 local Template = require(script.Template)
@@ -78,6 +79,18 @@ local function prepare(raw: Data?): Data
 		data = raw
 		TableUtil.reconcile(data :: any, Template :: any)
 		migrate(data)
+	end
+	-- Perbaiki angka sampah / ID asing; tidak pernah melempar galat. NaN tidak boleh sampai tersimpan.
+	local repairs = InventorySanitize.repair(data :: any)
+	if #repairs > 0 then
+		warn(
+			`[PlayerData] {#repairs} perbaikan data saat dimuat: {table.concat(
+				repairs,
+				"; ",
+				1,
+				math.min(#repairs, 5)
+			)}`
+		)
 	end
 	return data
 end

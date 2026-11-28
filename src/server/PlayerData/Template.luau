@@ -3,14 +3,11 @@
 -- (TableUtil.reconcile). Mengubah makna/bentuk kunci yang sudah ada butuh migrasi, jadi
 -- naikkan `dataVersion` dan tulis migrasinya di PlayerData/init.luau.
 
-local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
+local GardenMath = require(Shared.GardenMath)
 
-export type Plot = {
-	herbId: string,
-	plantedAt: number, -- os.time()
-	sizeId: number,
-	mutationId: string?,
-}
+export type Plot = GardenMath.Plot
 
 export type EggItem = {
 	beastId: string,
@@ -41,12 +38,13 @@ export type Data = {
 	spiritStones: number,
 
 	-- Barang
-	herbs: { [string]: number }, -- herbId -> jumlah (varian ukuran/mutasi menyusul di M3)
+	seeds: { [string]: number }, -- herbId -> jumlah bibit
+	herbs: { [string]: number }, -- kunci item "herbId|sizeId|mutationId" (lihat ItemKey) -> jumlah
 	pills: { [string]: number },
 	eggs: { EggItem },
 
 	-- Dunia pemain
-	plots: { Plot },
+	plots: { [string]: Plot }, -- kunci "1".."6" (nomor petak); tidak ada kunci = petak kosong
 	beasts: { BeastItem },
 
 	-- Waktu
@@ -74,6 +72,7 @@ local Template: Data = {
 
 	spiritStones = Config.StartingSpiritStones,
 
+	seeds = {},
 	herbs = {},
 	pills = {},
 	eggs = {},
