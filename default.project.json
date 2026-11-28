@@ -1,5 +1,6 @@
 {
   "name": "auroborn",
+  "servePort": 34900,
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
