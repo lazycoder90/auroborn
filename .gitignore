@@ -1,0 +1,15 @@
+# Build output
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+
+# Wally packages
+/Packages/
+/ServerPackages/
+sourcemap.json
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
