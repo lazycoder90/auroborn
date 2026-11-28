@@ -461,6 +461,24 @@ check(
 )
 check(Auras.orbitCount(Auras.Tiers[3].layers[1], 1) == 12, "Foundation: 12 garis putus-putus")
 
+------------------------------------------------------------------ Tekstur partikel
+print("Tekstur partikel")
+-- Ekstensi .dna sudah tidak dimuat klien Roblox (status Failure di Studio); yang berlaku .dds.
+-- Uji ini hanya menangkap regresi ekstensi; ketersediaan aset tetap harus dibuktikan di Studio.
+local legacyTextures = {}
+for path in files do
+	if string.sub(path, -5) == ".luau" then
+		local text = fs.readFile(path)
+		if string.find(text, "rbxasset://textures/particles/[%w_]+%.dna") then
+			table.insert(legacyTextures, path)
+		end
+	end
+end
+check(
+	#legacyTextures == 0,
+	`tidak ada tekstur partikel berekstensi .dna (ditemukan di: {table.concat(legacyTextures, ", ")})`
+)
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

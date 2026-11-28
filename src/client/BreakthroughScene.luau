@@ -250,7 +250,7 @@ local function onResult(info: any)
 			burst(
 				position,
 				Color3.fromRGB(255, 215, 110),
-				"rbxasset://textures/particles/sparkles_main.dna",
+				"rbxasset://textures/particles/sparkles_main.dds",
 				80
 			)
 		end
@@ -261,7 +261,7 @@ local function onResult(info: any)
 			burst(
 				position,
 				Color3.fromRGB(80, 60, 80),
-				"rbxasset://textures/particles/smoke_main.dna",
+				"rbxasset://textures/particles/smoke_main.dds",
 				40
 			)
 		end

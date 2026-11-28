@@ -163,7 +163,7 @@ local function buildRig(player: Player)
 	local gatherAttachment = Instance.new("Attachment")
 	gatherAttachment.Parent = root
 	local gather = Instance.new("ParticleEmitter")
-	gather.Texture = "rbxasset://textures/particles/sparkles_main.dna"
+	gather.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 	gather.Color = ColorSequence.new(Color3.fromRGB(190, 225, 255), Color3.fromRGB(255, 255, 255))
 	gather.Rate = 18
 	gather.Lifetime = NumberRange.new(1.2, 2)
