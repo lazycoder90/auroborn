@@ -6,8 +6,7 @@ local Config = {
 	GameName = "Auroborn", -- nama kerja, nama final menyusul
 	MaxPlayers = 8, -- 7 pemain + 1 admin (batas sebenarnya diatur di Place Settings)
 
-	-- Admin ("Elder"): isi dengan UserId. Admin tidak ikut peringkat King.
-	AdminUserIds = { 8440305291 } :: { number },
+	-- Catatan: daftar admin ada di src/server/ServerConfig.luau (server saja); modul ini terbaca klien.
 
 	-- Penyimpanan data
 	DataStoreName = "PlayerData_v1",

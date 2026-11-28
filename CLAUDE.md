@@ -48,6 +48,10 @@ server if connected. Never claim something works that you only type-checked.
   server. `BindableEvent` copies tables: never pass player data through one.
 - Robux products live in `src/shared/Data/Products.luau` with `robloxId = 0` until created in the Creator Dashboard.
   A cultivation tier is never sold. Paid random outcomes must show their odds and respect `PolicyService`.
+- **Anything a player must not read** (admin UserIds, keys, internal limits) goes in `src/server/ServerConfig.luau`,
+  never in `src/shared/` (ReplicatedStorage is readable by every client). A Lune test fails if `AdminUserIds` appears in
+  `src/shared`. The admin check lives on the server (`DebugCommands`); in Studio everyone is allowed, so the admin gate
+  is only proven once the place runs on a real server.
 - Pacing targets (days to finish each tier) are fixed in `src/shared/Data/Realms.luau` and guarded by tests; change them
   only with the user's approval.
 - Visuals are data-driven (`Data/Auras.luau`): art is replaced, code is not.

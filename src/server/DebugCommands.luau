@@ -1,5 +1,5 @@
 --!strict
--- Perintah uji. Hanya admin (Config.AdminUserIds) yang boleh memakainya di game sungguhan;
+-- Perintah uji. Hanya admin (ServerConfig.AdminUserIds) yang boleh memakainya di game sungguhan;
 -- di Studio semua pemain boleh agar mudah menguji.
 --
 -- Perintah (diketik di chat):
@@ -14,7 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
-local Config = require(Shared.Config)
+local ServerConfig = require(script.Parent.ServerConfig)
 local CultivationMath = require(Shared.CultivationMath)
 local Realms = require(Shared.Data.Realms)
 local Remotes = require(Shared.Remotes)
@@ -24,7 +24,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local DebugCommands = {}
 
 local function isAllowed(player: Player): boolean
-	return RunService:IsStudio() or table.find(Config.AdminUserIds, player.UserId) ~= nil
+	return RunService:IsStudio() or table.find(ServerConfig.AdminUserIds, player.UserId) ~= nil
 end
 
 local function toNumber(value: unknown): number?

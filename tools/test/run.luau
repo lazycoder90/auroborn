@@ -479,6 +479,24 @@ check(
 	`tidak ada tekstur partikel berekstensi .dna (ditemukan di: {table.concat(legacyTextures, ", ")})`
 )
 
+------------------------------------------------------------------ Rahasia tidak di modul shared
+print("Rahasia")
+-- Isi ReplicatedStorage terbaca semua klien. Daftar admin hanya boleh ada di src/server.
+local sharedConfig = shared("Config")
+check(sharedConfig.AdminUserIds == nil, "shared/Config tidak memuat AdminUserIds")
+local leaked = {}
+for path in files do
+	if string.sub(path, 1, 11) == "src/shared/" and string.sub(path, -5) == ".luau" then
+		if string.find(fs.readFile(path), "AdminUserIds", 1, true) then
+			table.insert(leaked, path)
+		end
+	end
+end
+check(
+	#leaked == 0,
+	`tidak ada 'AdminUserIds' di src/shared (ditemukan di: {table.concat(leaked, ", ")})`
+)
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)
