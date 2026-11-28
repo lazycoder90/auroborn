@@ -45,6 +45,8 @@ end
 
 local sessions: { [Player]: Session } = {}
 local inFlightSaves = 0 -- jumlah penyimpanan yang sedang berjalan (ditunggu saat server mati)
+local releasing: { [number]: boolean } = {} -- UserId yang kuncinya sedang dilepas (tahan load ulang)
+local removing: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- sudah lewat PlayerRemoving
 local loadedEvent = Instance.new("BindableEvent")
 
 local PlayerData = {}
@@ -61,7 +63,8 @@ end
 -- Migrasi bertahap: tambahkan `if data.dataVersion < N then ... end` saat bentuk data berubah.
 local function migrate(data: Data)
 	-- Versi 1 adalah versi awal; belum ada migrasi.
-	data.dataVersion = CURRENT_VERSION
+	-- Jangan menurunkan versi bila data ditulis server yang lebih baru (rollback).
+	data.dataVersion = math.max(data.dataVersion, CURRENT_VERSION)
 end
 
 local function prepare(raw: Data?): Data
@@ -135,24 +138,37 @@ local function save(player: Player, session: Session, release: boolean): boolean
 	session.data.lastSeen = os.time()
 	local snapshot = TableUtil.deepCopy(session.data)
 
+	-- Penyimpanan saat keluar adalah kesempatan terakhir, jadi diulang bila gagal.
+	local attempts = if release then Config.ReleaseSaveRetries else 1
 	local ownsLock = true
-	local success, err = pcall(function()
-		ds:UpdateAsync(keyFor(player), function(old: Record?)
-			if
-				old ~= nil
-				and old.lock ~= nil
-				and old.lock.id ~= SESSION_ID
-				and lockIsFresh(old.lock)
-			then
-				ownsLock = false
-				return nil -- kunci direbut sesi lain: jangan menimpa
-			end
-			return {
-				data = snapshot,
-				lock = if release then nil else { id = SESSION_ID, t = os.time() },
-			} :: Record
+	local success, err = false, nil :: any
+	for attempt = 1, attempts do
+		ownsLock = true
+		success, err = pcall(function()
+			ds:UpdateAsync(keyFor(player), function(old: Record?)
+				if
+					old ~= nil
+					and old.lock ~= nil
+					and old.lock.id ~= SESSION_ID
+					and lockIsFresh(old.lock)
+				then
+					ownsLock = false
+					return nil -- kunci direbut sesi lain: jangan menimpa
+				end
+				return {
+					data = snapshot,
+					lock = if release then nil else { id = SESSION_ID, t = os.time() },
+				} :: Record
+			end)
 		end)
-	end)
+		if success then
+			break
+		end
+		warn(`[PlayerData] simpan {player.Name} gagal (percobaan {attempt}/{attempts}): {err}`)
+		if attempt < attempts then
+			task.wait(Config.ReleaseSaveRetryDelaySeconds)
+		end
+	end
 	session.saving = false
 	inFlightSaves -= 1
 
@@ -167,16 +183,13 @@ local function save(player: Player, session: Session, release: boolean): boolean
 	return true
 end
 
-local function isNoApiAccess(message: string?): boolean
-	if message == nil then
-		return false
-	end
-	return string.find(message, "StudioAccessToApisNotAllowed", 1, true) ~= nil
-		or string.find(message, "Studio access to APIs is not allowed", 1, true) ~= nil
-		or string.find(message, "must publish this place", 1, true) ~= nil
-end
-
 local function onPlayerAdded(player: Player)
+	-- Pemain yang keluar lalu masuk lagi ke server yang sama: tunggu penyimpanan terakhirnya
+	-- selesai, kalau tidak data lama yang dimuat dan data baru tertimpa.
+	while releasing[player.UserId] do
+		task.wait(0.1)
+	end
+
 	local data: Data? = nil
 	local persistent = true
 
@@ -184,15 +197,6 @@ local function onPlayerAdded(player: Player)
 		local status, loaded, err = tryLoad(player)
 		if status == "ok" then
 			data = prepare(loaded)
-			break
-		end
-
-		if status == "error" and RunService:IsStudio() and isNoApiAccess(err) then
-			warn(
-				`[PlayerData] Studio tanpa akses API: data {player.Name} hanya di memori (tidak tersimpan)`
-			)
-			data = prepare(nil)
-			persistent = false
 			break
 		end
 
@@ -208,7 +212,16 @@ local function onPlayerAdded(player: Player)
 		end
 	end
 
-	if player.Parent == nil then
+	-- Di Studio, kegagalan memuat (tanpa akses API, place belum dipublikasikan, atau kunci sisa
+	-- dari sesi uji yang dihentikan paksa) tidak boleh menghalangi pengujian: pakai data memori.
+	-- Data ini tidak pernah ditulis ke DataStore, jadi tidak bisa menimpa data sungguhan.
+	if data == nil and RunService:IsStudio() and player.Parent ~= nil then
+		warn(`[PlayerData] Studio: data {player.Name} hanya di memori (tidak tersimpan)`)
+		data = prepare(nil)
+		persistent = false
+	end
+
+	if player.Parent == nil or removing[player] then
 		-- Pemain keluar saat memuat: lepaskan kunci bila sudah sempat dipegang.
 		if data ~= nil and persistent then
 			save(player, { data = data, persistent = true, saving = false }, true)
@@ -227,12 +240,15 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	removing[player] = true
 	local session = sessions[player]
 	if session == nil then
 		return
 	end
 	sessions[player] = nil
+	releasing[player.UserId] = true
 	save(player, session, true)
+	releasing[player.UserId] = nil
 end
 
 -- Data pemain, atau nil bila belum selesai dimuat / sudah keluar.
@@ -278,7 +294,13 @@ function PlayerData.saveAll(release: boolean)
 end
 
 function PlayerData.start()
+	local lastGetData: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
 	Remotes.func("GetData").OnServerInvoke = function(player: Player)
+		local now = os.clock()
+		if now - (lastGetData[player] or -math.huge) < Config.GetDataCooldownSeconds then
+			return nil -- batasi spam dari klien
+		end
+		lastGetData[player] = now
 		local data = PlayerData.waitFor(player)
 		return if data then TableUtil.deepCopy(data) else nil
 	end

@@ -15,6 +15,9 @@ local Config = {
 	SessionLockTimeoutSeconds = 180, -- kunci sesi dianggap basi bila tidak diperbarui selama ini
 	LoadRetries = 5,
 	LoadRetryDelaySeconds = 2,
+	ReleaseSaveRetries = 4, -- penyimpanan saat pemain keluar / server mati
+	ReleaseSaveRetryDelaySeconds = 1.5,
+	GetDataCooldownSeconds = 0.5,
 
 	-- Awal permainan
 	StartingSpiritStones = 50,

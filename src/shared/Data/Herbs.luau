@@ -21,7 +21,7 @@ Herbs.List = {
 		rarity = 1,
 		seedPrice = 10,
 		growSeconds = 45,
-		sellValue = 12,
+		sellValue = 16,
 		pillQi = 20,
 	},
 	{
@@ -30,7 +30,7 @@ Herbs.List = {
 		rarity = 1,
 		seedPrice = 15,
 		growSeconds = 60,
-		sellValue = 18,
+		sellValue = 24,
 		pillQi = 30,
 	},
 	{
@@ -39,7 +39,7 @@ Herbs.List = {
 		rarity = 2,
 		seedPrice = 60,
 		growSeconds = 180,
-		sellValue = 80,
+		sellValue = 100,
 		pillQi = 130,
 	},
 	{
@@ -48,7 +48,7 @@ Herbs.List = {
 		rarity = 2,
 		seedPrice = 90,
 		growSeconds = 240,
-		sellValue = 120,
+		sellValue = 145,
 		pillQi = 200,
 	},
 	{
@@ -57,7 +57,7 @@ Herbs.List = {
 		rarity = 3,
 		seedPrice = 400,
 		growSeconds = 600,
-		sellValue = 600,
+		sellValue = 650,
 		pillQi = 900,
 	},
 	{
@@ -66,7 +66,7 @@ Herbs.List = {
 		rarity = 3,
 		seedPrice = 600,
 		growSeconds = 900,
-		sellValue = 900,
+		sellValue = 960,
 		pillQi = 1400,
 	},
 	{
@@ -75,7 +75,7 @@ Herbs.List = {
 		rarity = 4,
 		seedPrice = 2500,
 		growSeconds = 1800,
-		sellValue = 3800,
+		sellValue = 4000,
 		pillQi = 5500,
 	},
 	{
@@ -84,7 +84,7 @@ Herbs.List = {
 		rarity = 4,
 		seedPrice = 4000,
 		growSeconds = 2700,
-		sellValue = 6000,
+		sellValue = 6400,
 		pillQi = 9000,
 	},
 	{

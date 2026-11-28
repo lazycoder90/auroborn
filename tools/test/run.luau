@@ -106,7 +106,19 @@ check(
 	approx(cumulativeDays, 73.2, 0.01),
 	`kumulatif sampai Immortal selesai ±73 hari ({string.format("%.1f", cumulativeDays)})`
 )
+local expectedDays = { 5 / 1440, 25 / 1440, 2 / 24, 3, 7, 14, 21, 28 }
+for i, days in expectedDays do
+	check(
+		approx(Realms.Tiers[i].targetDays, days, 0.0001),
+		`{Realms.Tiers[i].name}: targetDays sesuai spesifikasi`
+	)
+end
 check(Realms.Tiers[1].breakthroughChance == 1, "terobosan pertama dijamin")
+check(Realms.Tiers[8].breakthroughChance == 0, "tingkat tertinggi tidak punya terobosan")
+for i = 1, Realms.TierCount - 1 do
+	local c = Realms.Tiers[i].breakthroughChance
+	check(c > 0 and c <= 1, `{Realms.Tiers[i].name}: peluang terobosan di (0,1]`)
+end
 check(Realms.isMaxTier(8) and not Realms.isMaxTier(7), "isMaxTier")
 
 ------------------------------------------------------------------ Data
@@ -120,11 +132,13 @@ local Phenomena = shared("Data/Phenomena")
 local Products = shared("Data/Products")
 
 check(#Rarities.List == 6, "6 kelangkaan")
+local raritiesOrdered = true
 for i, r in Rarities.List do
 	if r.id ~= i then
-		check(false, `kelangkaan {r.key}: id harus sama dengan urutan`)
+		raritiesOrdered = false
 	end
 end
+check(raritiesOrdered, "id kelangkaan sama dengan urutan")
 check(#Herbs.List == 12, "12 herbal")
 for rarityId = 1, 6 do
 	check(#Herbs.byRarity(rarityId) == 2, `kelangkaan {rarityId}: tepat 2 herbal`)
@@ -141,6 +155,32 @@ for _, herb in Herbs.List do
 end
 check(pricesIncrease, "harga bibit naik mengikuti urutan")
 
+-- Nilai jual rata-rata (menimbang ukuran) harus jelas lebih besar dari harga bibit.
+local meanSizeMult = 0
+for _, s in Sizes.List do
+	meanSizeMult += s.weight / 100 * s.valueMult
+end
+for _, herb in Herbs.List do
+	local ev = herb.sellValue * meanSizeMult
+	check(
+		ev >= herb.seedPrice * 1.3,
+		`{herb.id}: nilai jual rata-rata {string.format("%.1f", ev)} >= 1,3 x bibit {herb.seedPrice}`
+	)
+end
+
+-- Binatang: satu binatang Common/Normal tidak boleh melampaui 15% laju tingkat tempat ia terbuka.
+for _, beast in Beasts.List do
+	local perHour = beast.baseQiPerSecond * 3600
+	local tierRate = Realms.expectedQiPerHour(beast.unlockTier)
+	check(
+		perHour <= tierRate * 0.15,
+		`{beast.id}: {perHour} Qi/jam <= 15% laju tingkat {beast.unlockTier} ({string.format(
+			"%.0f",
+			tierRate * 0.15
+		)})`
+	)
+end
+
 local sizeWeight = 0
 for _, s in Sizes.List do
 	sizeWeight += s.weight
@@ -156,6 +196,32 @@ for _, phenomenon in Phenomena.List do
 	end
 end
 check(Products.isEnabled("DoubleQi") == false, "produk belum punya id Roblox (nonaktif)")
+local sellsProgress = false
+for _, product in Products.List do
+	local text = string.lower(product.key .. " " .. product.name .. " " .. product.description)
+	if
+		string.find(text, "tier")
+		or string.find(text, "realm")
+		or string.find(text, "level up")
+		or string.find(text, "rank up")
+	then
+		sellsProgress = true
+		print(`        produk mencurigakan: {product.key}`)
+	end
+end
+check(not sellsProgress, "tidak ada produk yang menjual kenaikan tingkat kultivasi")
+
+local seenIds = {}
+local idsUnique = true
+for _, product in Products.List do
+	if product.robloxId ~= 0 then
+		if seenIds[product.robloxId] then
+			idsUnique = false
+		end
+		seenIds[product.robloxId] = true
+	end
+end
+check(idsUnique, "id Roblox produk tidak ganda")
 
 ------------------------------------------------------------------ TableUtil
 print("TableUtil")
