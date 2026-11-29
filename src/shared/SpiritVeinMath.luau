@@ -1,0 +1,68 @@
+--!strict
+-- Logika murni Urat Roh: titik aktif per slot (deterministik) dan siapa yang mendapat bonus (rebutan kapasitas).
+
+local SeededRandom = require(script.Parent.Util.SeededRandom)
+local ShopMath = require(script.Parent.ShopMath)
+local SpiritVein = require(script.Parent.Data.SpiritVein)
+
+local SpiritVeinMath = {}
+
+local SALT = 11
+
+function SpiritVeinMath.slotOf(now: number): number
+	return ShopMath.slotIndex(now, SpiritVein.SlotSeconds)
+end
+
+function SpiritVeinMath.slotEndsAt(slot: number): number
+	return ShopMath.slotEndsAt(slot, SpiritVein.SlotSeconds)
+end
+
+-- Indeks titik aktif pada slot (1..jumlah titik). Slot genap memakai titik bernomor genap dan slot ganjil titik
+-- bernomor ganjil, jadi slot berurutan TIDAK PERNAH sama (urat benar-benar "berpindah") tanpa perlu riwayat.
+-- Pilihan dalam setiap himpunan diundi deterministik, sama di semua server.
+function SpiritVeinMath.spotForSlot(slot: number): number
+	local count = #SpiritVein.AnglesDegrees
+	assert(count % 2 == 0, "SpiritVein.AnglesDegrees harus berjumlah genap")
+	local rng = SeededRandom.new(ShopMath.seedForSlot(slot, SALT))
+	local pick = math.floor(rng() * (count / 2)) -- 0 .. count/2 - 1
+	return pick * 2 + 1 + slot % 2
+end
+
+-- Posisi titik relatif pusat hub (x, z), dari indeks titik.
+function SpiritVeinMath.position(spot: number): (number, number)
+	local degrees = SpiritVein.AnglesDegrees[spot]
+	assert(degrees, `SpiritVeinMath.position: titik {spot} tidak ada`)
+	local radians = math.rad(degrees)
+	return math.sin(radians) * SpiritVein.HubRadius, math.cos(radians) * SpiritVein.HubRadius
+end
+
+export type Claim = { id: number, since: number, tie: number? }
+
+-- Kunci pemecah seri deterministik per (slot, pemain): saat banyak pemain menunggu di titik berikutnya dan
+-- terstempel waktu yang sama ketika urat pindah, pemenangnya diundi secara adil (bukan urutan daftar pemain).
+function SpiritVeinMath.tieBreak(userId: number, slot: number): number
+	return ShopMath.seedForSlot(slot, userId % 1000003)
+end
+
+-- Dari semua pemain yang sedang bermeditasi di titik, `capacity` pertama (menurut waktu masuk, lalu id)
+-- yang mendapat bonus. Mengembalikan himpunan id.
+function SpiritVeinMath.winners(claims: { Claim }, capacity: number): { [number]: boolean }
+	local sorted = table.clone(claims)
+	table.sort(sorted, function(a, b)
+		if a.since ~= b.since then
+			return a.since < b.since
+		end
+		local ta, tb = a.tie or a.id, b.tie or b.id
+		if ta ~= tb then
+			return ta < tb
+		end
+		return a.id < b.id
+	end)
+	local result: { [number]: boolean } = {}
+	for i = 1, math.min(capacity, #sorted) do
+		result[sorted[i].id] = true
+	end
+	return result
+end
+
+return SpiritVeinMath

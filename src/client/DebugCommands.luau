@@ -25,6 +25,7 @@ local COMMANDS = {
 	"egg",
 	"hatchdone",
 	"nestrefill",
+	"phenomenon",
 }
 
 function DebugCommands.start()

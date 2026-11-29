@@ -39,6 +39,9 @@ local Config = {
 	MaxStones = 9e15, -- batas aman presisi angka (2^53 ~ 9,007e15)
 	MaxItemCount = 1e6,
 
+	-- Fenomena langit & Urat Roh (M6)
+	PhenomenonSlotSeconds = 5 * 60, -- fenomena berganti per slot ini (deterministik, sama di semua server)
+
 	-- Sarang & telur (M5)
 	NestInteractDistance = 14, -- jarak maksimum ke sarang untuk mengambil telur
 	AltarInteractDistance = 22, -- jarak maksimum ke altar tetas di pulau sendiri

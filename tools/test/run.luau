@@ -2252,6 +2252,240 @@ do
 	check(BeastsData.ById.spirit_chicken ~= nil, "data binatang ada")
 end
 
+-- M6: fenomena langit, mutasi, Urat Roh
+do
+	print("M6 fenomena dan urat roh")
+	local PM = shared("PhenomenonMath")
+	local SVM = shared("SpiritVeinMath")
+	local PhenData = shared("Data/Phenomena")
+	local MutData = shared("Data/Mutations")
+	local VeinData = shared("Data/SpiritVein")
+	local ConfigM6 = shared("Config")
+	local SLOT = ConfigM6.PhenomenonSlotSeconds
+
+	-- Integritas data
+	for _, ph in PhenData.List do
+		check(
+			ph.mutationId == nil or MutData.ById[ph.mutationId] ~= nil,
+			`fenomena {ph.id}: mutasinya ada di Data/Mutations`
+		)
+		check(
+			ph.durationSeconds > 0 and ph.durationSeconds <= SLOT,
+			`fenomena {ph.id}: durasi muat dalam 1 slot`
+		)
+		check(ph.mutationChance >= 0 and ph.mutationChance <= 1, `fenomena {ph.id}: peluang valid`)
+		check(ph.tintAmount >= 0 and ph.tintAmount <= 1, `fenomena {ph.id}: kekuatan warna valid`)
+	end
+	local usedMutations = {}
+	for _, ph in PhenData.List do
+		if ph.mutationId then
+			usedMutations[ph.mutationId] = (usedMutations[ph.mutationId] or 0) + 1
+		end
+	end
+	for _, m in MutData.List do
+		check(usedMutations[m.id] == 1, `mutasi {m.id} dipicu tepat satu fenomena`)
+	end
+
+	-- Deterministik dan sebaran mengikuti bobot
+	local counts = {}
+	local total = 0
+	for slot = 100000, 100000 + 29999 do
+		local id = PM.idForSlot(slot)
+		counts[id] = (counts[id] or 0) + 1
+		total += 1
+	end
+	local weightSum = 0
+	for _, ph in PhenData.List do
+		weightSum += ph.weight
+	end
+	for _, ph in PhenData.List do
+		local expected = ph.weight / weightSum
+		check(
+			approx((counts[ph.id] or 0) / total, expected, expected * 0.12),
+			`sebaran {ph.id}: {string.format("%.3f", (counts[ph.id] or 0) / total)} ~ {string.format(
+				"%.3f",
+				expected
+			)}`
+		)
+	end
+	-- Nilai emas: urutan fenomena tidak boleh berubah diam-diam (server berbeda versi akan tidak sepakat)
+	local golden = {}
+	for slot2 = 5000, 5011 do
+		table.insert(golden, PM.idForSlot(slot2))
+	end
+	check(
+		table.concat(golden, ",")
+			== "spirit_rain,clear,spirit_rain,spirit_rain,spirit_rain,clear,blood_moon,aurora,aurora,clear,clear,spirit_rain",
+		"urutan fenomena slot 5000-5011 sesuai nilai emas: " .. table.concat(golden, ",")
+	)
+
+	-- current(): batas durasi
+	local slot = 4242
+	local id = PM.idForSlot(slot)
+	local start = slot * SLOT
+	local c0 = PM.current(start)
+	check(
+		c0.id == id and c0.startedAt == start and c0.slot == slot,
+		"current di awal slot = fenomena slot"
+	)
+	local dur = PhenData.get(id).durationSeconds
+	check(PM.current(start + dur - 1).id == id, "satu detik sebelum durasi habis: masih aktif")
+	local after = PM.current(start + dur)
+	check(
+		(dur == SLOT and after.slot == slot + 1)
+			or (after.id == "clear" and after.endsAt == start + SLOT),
+		"tepat saat durasi habis: clear sampai akhir slot (atau slot berikutnya bila durasi = slot)"
+	)
+	local nextSlot = PM.current(start + SLOT)
+	check(
+		nextSlot.slot == slot + 1 and nextSlot.id == PM.idForSlot(slot + 1)
+			or nextSlot.id == "clear",
+		"slot berikutnya berganti"
+	)
+	check(PM.current(start + SLOT - 1).endsAt <= start + SLOT, "endsAt tidak melewati akhir slot")
+
+	-- Cabang "clear setelah durasi habis" dipaksa dengan slot yang fenomenanya berdurasi < 1 slot (thunderstorm/eclipse)
+	do
+		local shortSlot, shortId
+		for candidate = 1, 5000 do
+			local cid = PM.idForSlot(candidate)
+			if PhenData.get(cid).durationSeconds < SLOT then
+				shortSlot, shortId = candidate, cid
+				break
+			end
+		end
+		check(shortSlot ~= nil, "ada slot dengan fenomena berdurasi pendek untuk diuji")
+		local sStart = (shortSlot :: number) * SLOT
+		local sDur = PhenData.get(shortId :: string).durationSeconds
+		check(
+			PM.current(sStart + sDur - 1).id == shortId,
+			"fenomena pendek: aktif sampai detik terakhir durasi"
+		)
+		local cleared = PM.current(sStart + sDur)
+		check(
+			cleared.id == "clear"
+				and cleared.startedAt == sStart + sDur
+				and cleared.endsAt == sStart + SLOT,
+			"fenomena pendek: tepat setelah durasi menjadi clear sampai akhir slot"
+		)
+		check(
+			PM.current(sStart + SLOT).slot == (shortSlot :: number) + 1,
+			"slot berikutnya dimulai tepat di batas slot"
+		)
+	end
+
+	-- Mutasi: hanya petak tumbuh & belum bermutasi; peluang sesuai data
+	local function growing()
+		return { mutationId = nil, readyAt = 1000 }
+	end
+	check(not PM.rollPlot(growing(), "clear", 0, function()
+		return 0
+	end), "clear tidak pernah memutasi")
+	check(not PM.rollPlot(growing(), "tidak_ada", 0, function()
+		return 0
+	end), "fenomena asing tidak memutasi")
+	check(
+		PM.rollPlot(growing(), "spirit_rain", 0, function()
+			return 0
+		end),
+		"rng 0 pada spirit_rain: bermutasi"
+	)
+	check(not PM.rollPlot(growing(), "spirit_rain", 0, function()
+		return 0.9999
+	end), "rng tinggi: tidak bermutasi")
+	local p1 = growing()
+	PM.rollPlot(p1, "spirit_rain", 0, function()
+		return 0
+	end)
+	check(p1.mutationId == "dewy", "mutasi spirit_rain = dewy")
+	check(not PM.rollPlot(p1, "blood_moon", 0, function()
+		return 0
+	end) and p1.mutationId == "dewy", "petak yang sudah bermutasi tidak ditimpa")
+	check(not PM.rollPlot({ mutationId = nil, readyAt = 500 }, "spirit_rain", 500, function()
+		return 0
+	end), "petak yang sudah siap panen tidak bermutasi")
+	local hits = 0
+	local seedState = 99
+	local function lcg()
+		seedState = (seedState * 48271) % 2147483647
+		return seedState / 2147483647
+	end
+	for _ = 1, 20000 do
+		if PM.rollPlot(growing(), "spirit_rain", 0, lcg) then
+			hits += 1
+		end
+	end
+	check(
+		approx(hits / 20000, 0.12, 0.01),
+		`peluang mutasi spirit_rain ~12% ({string.format("%.3f", hits / 20000)})`
+	)
+	local plots =
+		{ ["1"] = growing(), ["2"] = growing(), ["3"] = { mutationId = "umbral", readyAt = 1000 } }
+	check(PM.rollAll(plots, "aurora", 0, function()
+		return 0
+	end) == 2, "rollAll hanya menghitung petak yang bermutasi sekarang")
+
+	-- Urat roh
+	for spot = 1, #VeinData.AnglesDegrees do
+		local x, z = SVM.position(spot)
+		check(
+			approx(math.sqrt(x * x + z * z), VeinData.HubRadius, 1e-6),
+			`titik {spot} tepat di radius hub`
+		)
+	end
+	check(not pcall(SVM.position, 99), "titik tidak ada: galat jelas")
+	local repeated, distinct = false, {}
+	for slot2 = 7000, 7999 do
+		if SVM.spotForSlot(slot2) == SVM.spotForSlot(slot2 - 1) then
+			repeated = true
+		end
+		distinct[SVM.spotForSlot(slot2)] = true
+	end
+	local distinctCount = 0
+	for _ in distinct do
+		distinctCount += 1
+	end
+	check(not repeated, "urat tidak pernah tetap di titik yang sama antar-slot")
+	check(distinctCount == #VeinData.AnglesDegrees, "semua titik pernah dipakai dalam 1000 slot")
+	check(SVM.slotEndsAt(SVM.slotOf(1000)) > 1000, "slotEndsAt di masa depan")
+	-- Rebutan
+	local w = SVM.winners({
+		{ id = 5, since = 10 },
+		{ id = 1, since = 12 },
+		{ id = 9, since = 10 },
+		{ id = 2, since = 11 },
+	}, 3)
+	check(
+		w[5] and w[9] and w[2] and not w[1],
+		"3 pertama menurut waktu masuk menang; yang terakhir tidak"
+	)
+	local tie = SVM.winners({ { id = 8, since = 5 }, { id = 3, since = 5 } }, 1)
+	check(tie[3] and not tie[8], "seri waktu: id lebih kecil menang (deterministik)")
+	-- Seri waktu diundi adil lewat tieBreak: bukan selalu id terkecil
+	do
+		local smallWins, trials = 0, 400
+		for slotT = 1, trials do
+			local claimsT = {}
+			for _, uid in { 11, 22, 33, 44 } do
+				table.insert(claimsT, { id = uid, since = 5, tie = SVM.tieBreak(uid, slotT) })
+			end
+			if SVM.winners(claimsT, 1)[11] then
+				smallWins += 1
+			end
+		end
+		check(
+			smallWins > trials * 0.15 and smallWins < trials * 0.35,
+			`seri 4 pemain: id kecil menang ~25% ({smallWins}/{trials})`
+		)
+		check(SVM.tieBreak(7, 123) == SVM.tieBreak(7, 123), "tieBreak deterministik")
+	end
+	check(next(SVM.winners({}, 3)) == nil, "tanpa penuntut: tidak ada pemenang")
+	check(next(SVM.winners({ { id = 1, since = 0 } }, 0)) == nil, "kapasitas 0: tidak ada pemenang")
+	local claims = { { id = 1, since = 1 }, { id = 2, since = 2 } }
+	SVM.winners(claims, 1)
+	check(claims[1].id == 1 and claims[2].id == 2, "winners tidak mengubah daftar masukan")
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

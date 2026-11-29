@@ -11,6 +11,8 @@ export type Phenomenon = {
 	durationSeconds: number,
 	mutationId: string?, -- nil = tanpa mutasi
 	mutationChance: number, -- peluang per herbal yang sedang tumbuh saat fenomena dimulai
+	tint: string, -- warna suasana (hex), dipakai klien
+	tintAmount: number, -- 0..1, seberapa kuat warna menimpa suasana
 }
 
 Phenomena.List = {
@@ -21,6 +23,8 @@ Phenomena.List = {
 		durationSeconds = 300,
 		mutationId = nil,
 		mutationChance = 0,
+		tint = "#FFFFFF",
+		tintAmount = 0,
 	},
 	{
 		id = "spirit_rain",
@@ -29,6 +33,8 @@ Phenomena.List = {
 		durationSeconds = 300,
 		mutationId = "dewy",
 		mutationChance = 0.12,
+		tint = "#7FB8FF",
+		tintAmount = 0.25,
 	},
 	{
 		id = "blood_moon",
@@ -37,6 +43,8 @@ Phenomena.List = {
 		durationSeconds = 300,
 		mutationId = "crimson",
 		mutationChance = 0.10,
+		tint = "#FF4A4A",
+		tintAmount = 0.35,
 	},
 	{
 		id = "aurora",
@@ -45,6 +53,8 @@ Phenomena.List = {
 		durationSeconds = 300,
 		mutationId = "prismatic",
 		mutationChance = 0.08,
+		tint = "#9CFFD0",
+		tintAmount = 0.25,
 	},
 	{
 		id = "thunderstorm",
@@ -53,6 +63,8 @@ Phenomena.List = {
 		durationSeconds = 240,
 		mutationId = "stormcharged",
 		mutationChance = 0.08,
+		tint = "#6C6CC8",
+		tintAmount = 0.35,
 	},
 	{
 		id = "eclipse",
@@ -61,6 +73,8 @@ Phenomena.List = {
 		durationSeconds = 180,
 		mutationId = "umbral",
 		mutationChance = 0.05,
+		tint = "#5A2A8A",
+		tintAmount = 0.45,
 	},
 } :: { Phenomenon }
 

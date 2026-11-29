@@ -22,6 +22,7 @@ local ItemKey = require(Shared.ItemKey)
 local Remotes = require(Shared.Remotes)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local Phenomenon = require(script.Parent.Phenomenon)
 local Shop = require(script.Parent.Shop)
 local World = require(script.Parent.World)
 
@@ -154,9 +155,18 @@ local function onPlotAction(player: Player, plotIndex: unknown, herbId: unknown)
 	if not ok then
 		return fail(reason or "denied")
 	end
+	-- Fenomena aktif: satu undian mutasi untuk tanaman baru ini.
+	local planted = data.plots[tostring(index)]
+	local mutated = Phenomenon.rollNewPlot(planted, now)
 	sync(player, data)
 	PlayerData.replicate(player)
-	notify(player, { action = "plant", ok = true, herbId = id, sizeId = sizeId })
+	notify(player, {
+		action = "plant",
+		ok = true,
+		herbId = id,
+		sizeId = sizeId,
+		mutationId = if mutated then planted.mutationId else nil,
+	})
 end
 
 local function onSell(player: Player, key: unknown, count: unknown)

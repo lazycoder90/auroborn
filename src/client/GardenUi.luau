@@ -659,13 +659,18 @@ function GardenUi.start()
 					)})`
 				)
 			elseif result.action == "plant" then
-				say(`Planted {Herbs.get(result.herbId).name} ({Sizes.get(result.sizeId).name})`)
+				local suffix = if result.mutationId then " - MUTATED by the sky!" else ""
+				say(
+					`Planted {Herbs.get(result.herbId).name} ({Sizes.get(result.sizeId).name}){suffix}`
+				)
 			elseif result.action == "harvest" then
 				say(`Harvested {result.count}`)
 			elseif result.action == "sell" then
 				say(`Sold {result.count} for {NumberFormat.compact(result.earned)} Spirit Stones`)
 			elseif result.action == "relief" then
 				say("A kind elder gifts you a seed.")
+			elseif result.action == "mutation" then
+				say(`The sky mutated {result.count} of your growing herb(s)!`)
 			elseif result.action == "nest_take" then
 				say("Egg stolen! Run to your island before the guardian catches you!")
 			elseif result.action == "egg_deliver" then

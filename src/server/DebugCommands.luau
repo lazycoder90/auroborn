@@ -17,6 +17,7 @@
 --   /egg [beastId] [rarity 1-6] [size 1-6]   beri telur ke tas (mis. /egg spirit_wolf 3 4)
 --   /hatchdone             semua telur di altar langsung menetas
 --   /nestrefill            isi ulang semua sarang sekarang
+--   /phenomenon <id>       paksa fenomena (clear|spirit_rain|blood_moon|aurora|thunderstorm|eclipse)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -36,6 +37,7 @@ local EggMath = require(Shared.EggMath)
 local Garden = require(script.Parent.Garden)
 local Hatch = require(script.Parent.Hatch)
 local Nest = require(script.Parent.Nest)
+local Phenomenon = require(script.Parent.Phenomenon)
 local PlayerData = require(script.Parent.PlayerData)
 
 local DebugCommands = {}
@@ -203,6 +205,14 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 	nestrefill = function(_player, _data, _args)
 		Nest.forceRefill()
 		return "nests refilled"
+	end,
+
+	phenomenon = function(_player, _data, args)
+		local id = args[1]
+		if type(id) ~= "string" or not Phenomenon.force(id) then
+			return "usage: /phenomenon <clear|spirit_rain|blood_moon|aurora|thunderstorm|eclipse>"
+		end
+		return `phenomenon {id} started`
 	end,
 
 	resetme = function(player, data, _args)

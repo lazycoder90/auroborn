@@ -14,6 +14,7 @@ local CultivationMath = require(Shared.CultivationMath)
 local Realms = require(Shared.Data.Realms)
 local Remotes = require(Shared.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
+local SpiritVein = require(script.Parent.SpiritVein)
 
 local Cultivation = {}
 
@@ -108,7 +109,11 @@ local function meditationTick()
 		if data == nil or breakingThrough[player] or not isStill(player) then
 			setMeditating(player, false)
 		else
-			Cultivation.grantQi(player, meditationQiPerSecond(data.tier), "meditation")
+			Cultivation.grantQi(
+				player,
+				meditationQiPerSecond(data.tier) * SpiritVein.multiplier(player),
+				"meditation"
+			)
 		end
 	end
 end

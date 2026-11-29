@@ -1,0 +1,138 @@
+--!strict
+-- Tampilan peristiwa dunia, digambar LOKAL dari atribut yang diatur server:
+--  * fenomena langit: warna suasana (ColorCorrection, halus) + spanduk di atas layar dengan sisa waktu;
+--  * Urat Roh: label di titik aktif (jumlah penghuni, sisa waktu pindah).
+-- Hanya tampilan; undian mutasi dan bonus Qi diputuskan server.
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Phenomena = require(Shared:WaitForChild("Data"):WaitForChild("Phenomena"))
+local Mutations = require(Shared:WaitForChild("Data"):WaitForChild("Mutations"))
+local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
+local SpiritVein = require(Shared:WaitForChild("Data"):WaitForChild("SpiritVein"))
+
+local WorldEvents = {}
+
+local localPlayer = Players.LocalPlayer
+
+function WorldEvents.start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "WorldEventsGui"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 10
+	gui.Parent = localPlayer:WaitForChild("PlayerGui")
+
+	local banner = Instance.new("TextLabel")
+	banner.AnchorPoint = Vector2.new(0.5, 0)
+	banner.Position = UDim2.new(0.5, 0, 0, 8)
+	banner.Size = UDim2.fromOffset(460, 50)
+	banner.BackgroundColor3 = Color3.fromRGB(18, 18, 30)
+	banner.BackgroundTransparency = 0.25
+	banner.Font = Enum.Font.GothamBold
+	banner.TextSize = 16
+	banner.TextColor3 = Color3.fromRGB(240, 235, 255)
+	banner.TextWrapped = true
+	banner.Visible = false
+	banner.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = banner
+
+	local tint = Lighting:FindFirstChild("PhenomenonTint") :: ColorCorrectionEffect?
+	if tint == nil then
+		local created = Instance.new("ColorCorrectionEffect")
+		created.Name = "PhenomenonTint"
+		created.Parent = Lighting
+		tint = created
+	end
+	local tintEffect = tint :: ColorCorrectionEffect
+	local appliedId = ""
+
+	local function applyTint(id: string)
+		local data = Phenomena.ById[id] or Phenomena.get("clear")
+		local target = Color3.new(1, 1, 1):Lerp(Color3.fromHex(data.tint), data.tintAmount)
+		TweenService:Create(tintEffect, TweenInfo.new(2.5), { TintColor = target }):Play()
+	end
+
+	-- Label Urat Roh
+	local veinLabel: TextLabel? = nil
+	local veinPart: BasePart? = nil
+	local function ensureVein()
+		local world = workspace:FindFirstChild("World")
+		local found = world and world:FindFirstChild("SpiritVein")
+		if found and found:IsA("BasePart") and found ~= veinPart then
+			veinPart = found
+			local board = Instance.new("BillboardGui")
+			board.Name = "VeinLabel"
+			board.Size = UDim2.fromOffset(240, 56)
+			board.StudsOffset = Vector3.new(0, 7, 0)
+			board.MaxDistance = 140
+			board.AlwaysOnTop = false
+			board.Adornee = found
+			board.Parent = found
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.fromScale(1, 1)
+			text.BackgroundTransparency = 1
+			text.Font = Enum.Font.GothamBold
+			text.TextSize = 15
+			text.TextColor3 = Color3.fromRGB(170, 235, 255)
+			text.TextStrokeTransparency = 0.4
+			text.TextWrapped = true
+			text.Parent = board
+			veinLabel = text
+		end
+	end
+
+	local accumulator = 0
+	RunService.Heartbeat:Connect(function(dt)
+		accumulator += dt
+		if accumulator < 0.5 then
+			return
+		end
+		accumulator = 0
+		local now = workspace:GetServerTimeNow()
+
+		local id = workspace:GetAttribute("Phenomenon")
+		local endsAt = workspace:GetAttribute("PhenomenonEndsAt")
+		if type(id) == "string" and Phenomena.ById[id] ~= nil then
+			if id ~= appliedId then
+				appliedId = id
+				applyTint(id)
+			end
+			local data = Phenomena.get(id)
+			if data.mutationId ~= nil and type(endsAt) == "number" and endsAt > now then
+				banner.Visible = true
+				local chance = math.round(data.mutationChance * 100)
+				banner.Text =
+					`{data.name} - {Mutations.get(data.mutationId).name} herbs may appear ({chance}% chance for each growing or newly planted herb)\n{NumberFormat.clock(
+						math.ceil(endsAt - now)
+					)} left`
+			else
+				banner.Visible = false
+			end
+		end
+
+		ensureVein()
+		local vein, label = veinPart, veinLabel
+		if vein and label and vein.Parent then
+			local occupied = vein:GetAttribute("Occupied")
+			local veinEnds = vein:GetAttribute("EndsAt")
+			local left = if type(veinEnds) == "number" then math.max(0, veinEnds - now) else 0
+			label.Text =
+				`Spirit Vein - sit still and meditate here for {SpiritVein.QiMultiplier}x Qi\n{if type(
+						occupied
+					) == "number"
+					then occupied
+					else 0}/{SpiritVein.Capacity} taken - moves in {NumberFormat.clock(
+					math.ceil(left)
+				)}`
+		end
+	end)
+end
+
+return WorldEvents
