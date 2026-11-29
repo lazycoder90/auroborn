@@ -26,6 +26,8 @@ Catatan model: sim mengasumsikan pemain mengerjakan 3 misi harian dan 3 mingguan
 - `simulate_avg.sh`: `SEEDS=N` dan galat baku.
 Tidak diubah: UIScale tanpa pembungkus (tangkapan layar skala 0,55 di Studio menunjukkan panel bawah-tengah dan dipusatkan tetap benar, jadi dugaan pergeseran anchor tidak terbukti); `BreakthroughBanner` tidak diskalakan (tidak rusak, hanya tidak konsisten); sambungan sinyal kamera lama tidak diputus; Qi misi tetap dihitung dalam skor King (keputusan King belum diambil).
 
+**Keputusan pemilik (2026-11-29): Qi misi dibiarkan** (harian 6-8%, mingguan 12-15% biaya level saat misi dipilih). Skor King: opsi b (lihat `king.md`).
+
 ## Tidak dikerjakan (butuh keputusan/aset/perangkat)
 - Ekonomi tingkat 6-8 lanjutan (kebijakan terobosan, penyerap Stone), skor King, akun ganda Urat Roh.
 - Uji di perangkat sungguhan (skala nyaman di layar kecil belum dinilai manusia); tombol sentuh khusus untuk aksi papan-ketik-saja (semua panel sudah punya tombol layar; E lewat ProximityPrompt).
