@@ -26,3 +26,5 @@ Tidak dikerjakan: tes dan simulasi keseimbangan Stone musim terhadap ekonomi (pa
 
 ## Musim kedua (M15)
 Kosmetik premium kini per musim (`Data/Season.List[i].cosmetics`, tingkat 10/20/30; `Season.rewardFor(season, track, tier)`): Season 1 Frost Lotus = Embergold (10), Season One Vanguard (20), Moonstone Halo (30); **Season 2 "Season of the Ember Court" = Sunforge Glow (10), Ember Court Knight (20), Ashveil Halo (30)**. Jalur gratis dan Stone sama tiap musim. Musim bergilir menurut daftar (ganjil Season 1, genap Season 2); klaim otomatis saat pergantian memakai hadiah musim yang berakhir. Tes: kosmetik berbeda per musim, klaim dan rollover memakai musim yang benar.
+
+**Catatan penambahan konten (audit M15)**: jendela dipetakan `(no-1) % jumlah daftar + 1`. Menambah entri ke daftar saat sudah ada pemain mengubah isi jendela yang sedang berjalan (dan hadiah klaim musim berjalan). Tambahkan hanya sebelum epoch rilis atau saat pergantian jendela, dan jangan mengubah urutan entri yang ada.

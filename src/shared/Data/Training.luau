@@ -10,8 +10,8 @@ Training.StartAngleDegrees = 30
 Training.PassRadius = 5.5 -- jarak datar ke checkpoint agar dianggap lewat
 Training.StartDistance = 10 -- jarak maksimum ke garis start untuk memulai
 Training.MaxRunSeconds = 40 -- lewat ini lari dibatalkan
-Training.MinRunSeconds = 5 -- lebih cepat dari ini mustahil (anti-teleport), ditolak
-Training.SpeedCapFactor = 1.6 -- toleransi kecepatan maksimum terhadap WalkSpeed untuk validasi per ruas
+Training.MinRunSeconds = 5.5 -- lebih cepat dari ini mustahil (anti-teleport), ditolak; harus <= lari sah tercepat (tes)
+Training.SpeedCapFactor = 1.3 -- toleransi kecepatan maksimum terhadap WalkSpeed untuk validasi per ruas
 Training.AgilityPerRank = 0.02
 Training.MaxRank = 5
 

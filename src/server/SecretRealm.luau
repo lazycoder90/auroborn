@@ -194,7 +194,13 @@ local function buildZone(window: SecretRealmMath.Window)
 		CFrame = CFrame.new(c.X, c.Y - 1, c.Z) * CFrame.Angles(0, 0, math.rad(90)),
 		Anchored = true,
 		Color = color(theme.ground),
-		Material = (Enum.Material :: any)[theme.material or "Ice"] or Enum.Material.Ice,
+		Material = (function(): Enum.Material
+			-- Nama material tidak valid di data tidak boleh menggagalkan pembangunan zona (audit M15).
+			local ok, material = pcall(function()
+				return (Enum.Material :: any)[theme.material or "Ice"]
+			end)
+			return if ok and material then material else Enum.Material.Ice
+		end)(),
 	}, f)
 	make("Part", {
 		Name = "ZoneRim",

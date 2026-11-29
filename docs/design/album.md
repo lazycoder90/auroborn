@@ -18,7 +18,9 @@
 Remote: `not_reached`, `bad_request` (id angka), `unknown` ditolak; tanam dan panen moonleaf -> Herbs 1/72 ("Moonleaf - Normal"); panel J terbuka dengan tiga tab, tonggak, dan 72 baris (tangkapan layar diperiksa). Tes Lune: katalog (72/15/12), pencatatan lewat aksi nyata, panen belum siap tidak tercatat, id palsu diabaikan, klaim sekali, Collector (Stone + gelar), Stone dijepit, sanitasi (palsu dibuang, profil lama terisi); dibuktikan dengan mutasi (klaim tidak ditandai, filter Collector). Tes menemukan satu bug nyata: sanitasi awalnya membuang semua entri.
 
 ## Belum terbukti
-Klaim sukses lewat remote di server Studio (hanya penolakan; jalur sukses terbukti di Lune pada fungsi yang sama), tab Beasts dan Cosmetics terisi di klien, 2+ pemain, ponsel, DataStore. Jumlah Stone tonggak adalah angka awal; total semua tonggak = 9.900 Stone dan belum diperiksa terhadap ekonomi tingkat 6-8 (keputusan terbuka: sink Stone).
+Klaim sukses lewat remote di server Studio (hanya penolakan; jalur sukses terbukti di Lune pada fungsi yang sama), tab Beasts dan Cosmetics terisi di klien, 2+ pemain, ponsel, DataStore. Jumlah Stone tonggak adalah angka awal; total semua tonggak = 9.500 Stone (3.300 Herbs + 3.300 Beasts + 1.900 Cosmetics + 1.000 Collector) dan belum diperiksa terhadap ekonomi tingkat 6-8 (keputusan terbuka: sink Stone).
+
+**Terbuka (audit M15)**: 6 dari 12 entri Cosmetics (ember, moonstone, sunforge, ashveil, season_vanguard, season_ember_knight) adalah hadiah jalur premium Season = game pass Robux. Akibatnya tonggak `cosmetics_100` (1.500 Stone) butuh game pass Season, dan `cosmetics_50` (syarat Collector) tanpa Robux butuh keenam hadiah gratis (frost, frost_wanderer, emberheart, caldera_walker, Mentor aura dan gelar). Mungkin tidak disengaja; perlu keputusan pemilik (mis. keluarkan kosmetik premium dari halaman atau turunkan syarat Collector).
 
 ## Keputusan pemilik
 Album 3 halaman (Herb, Beast, Cosmetics/Realm); tonggak memberi Stone + gelar "Collector"; tanpa bonus Qi.

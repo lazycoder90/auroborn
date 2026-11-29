@@ -94,7 +94,11 @@ function Blessing.update(meditators: { Player })
 					})
 				end
 			end
-		else
+		end
+	end
+	-- Atribut Blessing harus padam untuk semua pemain yang tidak memberkahi detik ini (termasuk yang berhenti meditasi/mati; audit M15).
+	for _, player in Players:GetPlayers() do
+		if not giving[player] then
 			setFlag(player, "Blessing", false)
 		end
 	end

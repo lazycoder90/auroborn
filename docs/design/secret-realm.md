@@ -38,3 +38,5 @@ Debug (Studio saja): `/realm <hari>` menggeser jam jadwal, `/realmtokens <n>`.
 - Binatang/telur realm, seni khusus, suara; tampilan visual zona masih polos.
 - Tidak ada pembatas jumlah pemain per zona (8 pemain max server); simpul tidak terkunci per pemain di dunia (semua melihat simpul siap; jeda diperiksa server per pemain).
 - `tools/release_check.luau` belum memeriksa realm; pastikan epoch dan daftar realm sebelum rilis.
+
+**Catatan penambahan konten (audit M15)**: jendela dipetakan `(no-1) % jumlah daftar + 1`. Menambah entri ke daftar saat sudah ada pemain mengubah isi jendela yang sedang berjalan (dan hadiah klaim musim berjalan). Tambahkan hanya sebelum epoch rilis atau saat pergantian jendela, dan jangan mengubah urutan entri yang ada.
