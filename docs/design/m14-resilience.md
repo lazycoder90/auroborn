@@ -23,11 +23,11 @@ Catatan harness: klien yang memindahkan karakter sering ditimpa teleport server 
 | B4 `prepare()` tidak dibungkus pcall (thread muat mati) | diperbaiki: galat -> diperlakukan sebagai gagal muat |
 | B6 Studio (API aktif) memakai DataStore produksi | diperbaiki: store `Studio_PlayerData_v1` |
 | Field inti profil tidak disanitasi (tier, level, qi, waktu, stats) | diperbaiki di `InventorySanitize.repair` + tes |
-| B1 skor King terakhir mungkin tidak terkirim saat pemain keluar (urutan handler `PlayerRemoving`) | belum (dampak maks 30 dtk skor; perlu hook `BeforeRelease` di PlayerData) |
+| B1 skor King terakhir mungkin tidak terkirim saat pemain keluar (handler `PlayerRemoving` King berjalan setelah sesi dilepas) | **diperbaiki**: hook `PlayerData.onBeforeRelease` dipanggil sebelum sesi dilepas; King mendaftarkan `submitPlayer` (belum diuji dengan pemain yang benar-benar keluar: Studio multipemain menunggu restart) |
 | B5 kunci sesi direbut server lain hanya memberi warning (kemajuan hilang diam-diam) | belum; perlu keputusan (kick) |
-| B7 `SetMeditating`, `AttemptBreakthrough`, `GetCultivation` tanpa Limiter | belum (beban replikasi, bukan ekonomi) |
-| B8 atribut yang bocor ke semua klien (`PaidRandomRestricted`, `IsElder`, `BeastQiPerSecond`, atribut pulau) | dicatat (intel, bukan jalur pencurian); `PaidRandomRestricted` sebaiknya dipindah ke kanal per pemain |
-| B9 kebocoran kecil (`Shop.bought`, `King.nameCache`); `forceRestock` mereset batas semua pemain | dicatat (desain) |
+| B7 `SetMeditating`, `AttemptBreakthrough`, `GetCultivation` tanpa Limiter | **diperbaiki** (Limiter 1 token tiap panggilan; terobosan yang ditolak laju = `busy`) |
+| B8 atribut yang bocor ke semua klien (`PaidRandomRestricted`, `IsElder`, `BeastQiPerSecond`, atribut pulau) | `PaidRandomRestricted` **dipindah ke kanal per pemain** (bidang `paidRandomRestricted` pada salinan data yang dikirim ke pemain itu; terbukti di Studio: atribut tak ada lagi); `IsElder`, `BeastQiPerSecond`, atribut pulau dicatat (intel, bukan jalur pencurian) |
+| B9 kebocoran kecil (`Shop.bought`, `King.nameCache`); `forceRestock` mereset batas semua pemain | dicatat: `Shop.bought` sengaja tidak dibersihkan saat keluar (mencegah mengulang batas beli dengan masuk-keluar; direset tiap rotasi); lainnya desain |
 Dinilai aman: ShopBuy, PlotAction, SellItems, FurnaceBrew/Collect, UsePill, EatHerb, ClaimMission, EquipCosmetic, PromptPurchase, EggPlace, HatchCollect, SeasonClaim, RealmAction, ElderAction, GetData/GetShopStock/GetNextStock/GetSeason/GetRealm/GetKingBoard; jalur duplikasi telur, panen/jual/pil/herbal realm, kredit/kosmetik, Qi offline, skor King; semua kunci tabel DataStore bertipe string; pembersihan memori per pemain.
 
 ## Belum terbukti

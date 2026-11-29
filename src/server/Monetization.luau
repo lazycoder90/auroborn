@@ -290,6 +290,7 @@ local function loadPolicy(player: Player)
 		isRestricted = not RunService:IsStudio() -- tak diketahui: aman = dibatasi (kecuali Studio)
 	end
 	Policy.set(player, isRestricted)
+	PlayerData.replicate(player) -- kirim status kebijakan ke pemain itu (tidak melakukan apa pun bila data belum dimuat)
 end
 
 -- Permintaan beli -------------------------------------------------------------------------------

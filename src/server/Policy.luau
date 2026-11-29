@@ -9,8 +9,7 @@ local Policy = {}
 local restricted: { [Player]: boolean } = {}
 
 function Policy.set(player: Player, value: boolean)
-	restricted[player] = value
-	player:SetAttribute("PaidRandomRestricted", value)
+	restricted[player] = value -- dikirim ke pemain itu lewat PlayerData.replicate/GetData (bukan atribut: terlihat semua klien)
 end
 
 function Policy.isRestricted(player: Player): boolean

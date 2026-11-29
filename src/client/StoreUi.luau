@@ -134,7 +134,7 @@ function StoreUi.start()
 		end
 		local mon = data.monetization
 		-- Sebelum atribut ada (belum diketahui) dianggap dibatasi, sama seperti server.
-		local restricted = localPlayer:GetAttribute("PaidRandomRestricted") ~= false
+		local restricted = data.paidRandomRestricted ~= false
 		local now = os.time()
 
 		local parts: { string } = { tostring(restricted), tostring(RunService:IsStudio()) }
@@ -434,12 +434,6 @@ function StoreUi.start()
 		end
 	end)
 	GardenState.onChanged(function()
-		if frame.Visible then
-			rebuild()
-		end
-	end)
-	localPlayer:GetAttributeChangedSignal("PaidRandomRestricted"):Connect(function()
-		lastSignature = ""
 		if frame.Visible then
 			rebuild()
 		end

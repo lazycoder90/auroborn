@@ -13,6 +13,7 @@ local Config = require(Shared.Config)
 local CultivationMath = require(Shared.CultivationMath)
 local Realms = require(Shared.Data.Realms)
 local Remotes = require(Shared.Remotes)
+local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
 local KingMath = require(Shared.KingMath)
 local ProductMath = require(Shared.ProductMath)
@@ -339,8 +340,8 @@ function Cultivation.start()
 	end)
 
 	Remotes.event("SetMeditating").OnServerEvent:Connect(function(player: Player, value: unknown)
-		if type(value) ~= "boolean" then
-			return
+		if type(value) ~= "boolean" or not Limiter.consume(player, 1) then
+			return -- laju dibatasi: SetMeditating bolak-balik mereplikasi atribut ke semua klien (audit M14)
 		end
 		local data = PlayerData.get(player)
 		if data == nil or breakingThrough[player] then
@@ -356,11 +357,17 @@ function Cultivation.start()
 	end)
 
 	Remotes.func("AttemptBreakthrough").OnServerInvoke = function(player: Player)
+		if not Limiter.consume(player, 1) then
+			return false, "busy"
+		end
 		return Cultivation.attemptBreakthrough(player)
 	end
 
 	-- Klien meminta ringkasan awal sendiri karena event pertama bisa terkirim sebelum HUD siap.
 	Remotes.func("GetCultivation").OnServerInvoke = function(player: Player)
+		if not Limiter.consume(player, 1) then
+			return nil
+		end
 		local data = PlayerData.waitFor(player)
 		return if data then snapshot(data) else nil
 	end

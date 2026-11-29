@@ -18,6 +18,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local InventorySanitize = require(ReplicatedStorage.Shared.InventorySanitize)
+local Policy = require(script.Parent.Policy)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TableUtil = require(ReplicatedStorage.Shared.Util.TableUtil)
 local Template = require(script.Template)
@@ -265,9 +266,20 @@ local function onPlayerAdded(player: Player)
 	PlayerData.replicate(player)
 end
 
+-- Pemanggil luar (mis. King) yang butuh data pemain SEBELUM sesi dilepas saat keluar (audit M14: handler PlayerRemoving mereka berjalan setelah ini).
+local beforeRelease: { (Player) -> () } = {}
+function PlayerData.onBeforeRelease(callback: (Player) -> ())
+	table.insert(beforeRelease, callback)
+end
+
 local function onPlayerRemoving(player: Player)
 	removing[player] = true
 	local session = sessions[player]
+	if session ~= nil then
+		for _, callback in beforeRelease do
+			task.spawn(callback, player) -- sinkron sampai yield pertama: callback sempat membaca PlayerData.get(player)
+		end
+	end
 	if session == nil then
 		return
 	end
@@ -296,10 +308,17 @@ function PlayerData.waitFor(player: Player): Data?
 end
 
 -- Mengirim salinan data terbaru ke klien pemain itu.
+-- Salinan untuk klien: data profil + kebijakan paid-random pemain itu (tidak disimpan; kanal per pemain, bukan atribut yang terlihat semua klien).
+local function clientCopy(player: Player, data: Data): any
+	local copy = TableUtil.deepCopy(data) :: any
+	copy.paidRandomRestricted = Policy.isRestricted(player)
+	return copy
+end
+
 function PlayerData.replicate(player: Player)
 	local session = sessions[player]
 	if session then
-		Remotes.event("DataUpdated"):FireClient(player, TableUtil.deepCopy(session.data))
+		Remotes.event("DataUpdated"):FireClient(player, clientCopy(player, session.data))
 	end
 end
 
@@ -347,7 +366,7 @@ function PlayerData.start()
 		end
 		lastGetData[player] = now
 		local data = PlayerData.waitFor(player)
-		return if data then TableUtil.deepCopy(data) else nil
+		return if data then clientCopy(player, data) else nil
 	end
 
 	Players.PlayerAdded:Connect(onPlayerAdded)

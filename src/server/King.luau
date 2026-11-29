@@ -521,9 +521,10 @@ function King.start()
 		end
 		return snapshotFor(player)
 	end
+	-- Skor terakhir dikirim sebelum data pemain dilepas (agar Qi menjelang batas bulan tidak hilang): lewat hook PlayerData,
+	-- karena handler PlayerRemoving King berjalan SETELAH sesi dilepas (PlayerData.start lebih dulu).
+	PlayerData.onBeforeRelease(submitPlayer)
 	Players.PlayerRemoving:Connect(function(player)
-		-- Skor terakhir dikirim sebelum data pemain dilepas (agar Qi menjelang batas bulan tidak hilang).
-		task.spawn(submitPlayer, player)
 		task.delay(5, function()
 			lastSubmitted[player] = nil
 		end)
