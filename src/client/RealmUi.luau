@@ -189,8 +189,13 @@ function RealmUi.start()
 		end
 		busy = true
 		task.spawn(function()
-			local result = Remotes.func("GetRealm"):InvokeServer()
+			local ok, result = pcall(function()
+				return Remotes.func("GetRealm"):InvokeServer()
+			end)
 			busy = false
+			if not ok then
+				return
+			end
 			if result then
 				snapshot = result
 				if frame.Visible then

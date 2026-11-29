@@ -77,6 +77,7 @@ function HatchUi.start()
 		for _, beast in data.beasts or {} do
 			qps += EggMath.qiPerSecond(beast)
 		end
+		qps = EggMath.capQiPerSecond(qps, data.tier) -- sama dengan yang dibayar server
 		subtitle.Text =
 			`{capacity} slot(s) - your beasts give {string.format("%.2f", qps)} Qi/s while you play`
 		local order = 1

@@ -427,7 +427,14 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 		local rawRealm: any = data.realm
 		local clean = SecretRealmMath.newState()
 		if type(rawRealm) == "table" then
-			clean.windowNo = math.min(InventorySanitize.amount(rawRealm.windowNo, 1e6), 1e6)
+			clean.windowNo = math.min(
+				InventorySanitize.amount(rawRealm.windowNo, 1e6),
+				math.max(
+					0,
+					math.floor((os.time() - SecretRealms.EpochSeconds) / SecretRealms.WindowSeconds)
+						+ 1
+				)
+			)
 			clean.tokens = InventorySanitize.amount(rawRealm.tokens, 1e6)
 			clean.day =
 				math.min(InventorySanitize.amount(rawRealm.day, 1e6), RoutineMath.dayOf(os.time()))
@@ -449,7 +456,13 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 		local rawSeason: any = data.season
 		local clean = SeasonMath.newState()
 		if type(rawSeason) == "table" then
-			clean.seasonNo = math.min(InventorySanitize.amount(rawSeason.seasonNo, 1e6), 1e6)
+			clean.seasonNo = math.min(
+				InventorySanitize.amount(rawSeason.seasonNo, 1e6),
+				math.max(
+					0,
+					math.floor((os.time() - SeasonData.EpochSeconds) / SeasonData.WindowSeconds) + 1
+				)
+			)
 			clean.points = math.min(
 				InventorySanitize.amount(rawSeason.points, 1e6),
 				SeasonData.TierCount * SeasonData.PointsPerTier

@@ -43,7 +43,7 @@ local Realm = {
 		name = "Heart Lotus",
 		tokens = 6,
 		cooldownSeconds = 600,
-		herb = { id = "frost_lotus", sizeId = 4, mutationId = "prismatic" },
+		herb = { id = "dewgrass", sizeId = 4, mutationId = "prismatic" }, -- bernilai kecil sebagai pil; hadiah utama = token
 		guardian = { name = "Frost Warden", patrolRadius = 12 },
 	},
 	-- Hadiah permanen yang bisa ditukar dengan Realm Token (hanya selama realm aktif + masa tenggang).

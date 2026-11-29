@@ -100,6 +100,32 @@ local function applyReward(data: Data, reward: SeasonData.Reward)
 	end
 end
 
+-- Pergantian musim: semua hadiah yang sudah dicapai tetapi belum diambil di musim lama diklaim otomatis (premium hanya bila
+-- `premiumOwned`) SEBELUM poin direset, supaya pemain (termasuk pembeli premium) tidak kehilangan apa pun. Mengembalikan jumlah hadiah.
+function SeasonMath.rollover(data: Data, window: Window, premiumOwned: boolean): number
+	local state = data.season
+	if state.seasonNo == 0 or state.seasonNo == window.seasonNo then
+		return 0
+	end
+	local count = 0
+	local reached = SeasonMath.tierOf(state.points)
+	for tier = 1, reached do
+		local key = tostring(tier)
+		if not state.free[key] then
+			state.free[key] = true
+			applyReward(data, SeasonData.Free[tier])
+			count += 1
+		end
+		if premiumOwned and not state.premium[key] then
+			state.premium[key] = true
+			applyReward(data, SeasonData.Premium[tier])
+			count += 1
+		end
+	end
+	state.seasonNo, state.points, state.free, state.premium = window.seasonNo, 0, {}, {}
+	return count
+end
+
 -- Mengambil hadiah `tier` di jalur `track` ("free" | "premium") dari musim milik `data.season`.
 -- Mengembalikan (berhasil, alasan?, hadiah?). Premium butuh `premiumOwned` (game pass terverifikasi server).
 function SeasonMath.claim(

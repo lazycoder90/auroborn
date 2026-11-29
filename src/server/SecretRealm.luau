@@ -160,8 +160,11 @@ local function gather(player: Player, part: BasePart, node: any, realm: any)
 	end
 	-- Terapkan tanpa yield
 	local herbId, sizeId, mutationId = SecretRealmMath.herbOf(node)
-	local gotHerb = giveHerb(data, herbId, sizeId, mutationId)
+	-- Pergantian realm: token lama otomatis ditukar dengan hadiah yang terjangkau sebelum direset (tidak hangus sia-sia).
+	SecretRealmMath.rollover(data, window)
 	local tokens = SecretRealmMath.award(data.realm, window, SecretRealmMath.dayOf(at), node.tokens)
+	-- Herbal ikut batas harian: hanya diberikan bila token masih diberikan (simpul tidak jadi sumber herbal/Stone tanpa batas).
+	local gotHerb = tokens > 0 and giveHerb(data, herbId, sizeId, mutationId)
 	mine[nodeKey] = at
 	PlayerData.replicate(player)
 	notify(player, {
@@ -170,11 +173,10 @@ local function gather(player: Player, part: BasePart, node: any, realm: any)
 		node = node.name,
 		tokens = tokens,
 		herb = if gotHerb then herbId else nil,
-		mutation = mutationId,
+		mutation = if gotHerb then mutationId else nil,
 		totalTokens = data.realm.tokens,
 		capped = tokens < node.tokens,
 	})
-	part:SetAttribute("LastGatheredBy", player.UserId)
 end
 
 local function buildZone(window: SecretRealmMath.Window)
@@ -231,6 +233,13 @@ local function buildZone(window: SecretRealmMath.Window)
 		RequiresLineOfSight = false,
 	}, back)
 	backPrompt.Triggered:Connect(function(player: Player)
+		local root = livingRoot(player)
+		if
+			root == nil
+			or (root.Position - back.Position).Magnitude > SecretRealms.EnterDistance + 6
+		then
+			return
+		end
 		teleport(player, HUB_RETURN)
 	end)
 
@@ -386,7 +395,11 @@ local function buildGate()
 		end
 		local window = currentWindow
 		local data = PlayerData.get(player)
-		if window == nil or data == nil or livingRoot(player) == nil then
+		local root = livingRoot(player)
+		if window == nil or data == nil or root == nil then
+			return
+		end
+		if (root.Position - gate.Position).Magnitude > SecretRealms.EnterDistance + 6 then
 			return
 		end
 		if data.tier < window.realm.minTier then
@@ -415,6 +428,9 @@ local function stepGuardian(dt: number, clock: number)
 	local closest = math.huge
 	for _, player in Players:GetPlayers() do
 		local root = livingRoot(player)
+		if player:GetAttribute("Stunned") == true then
+			seenSince[player] = nil
+		end
 		if root and player:GetAttribute("Stunned") ~= true then
 			local fromHome = (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(
 				guardianHome.X,

@@ -4418,7 +4418,7 @@ do
 	local pb = RM.offlineAllowance(100, NOW, NOW - 1000, 8 * 3600, CAP)
 	check(pb <= 100 + 1e-9, "jam mundur: tanpa waktu berlalu (tidak ada isi ulang gratis)")
 	local pn, cn = RM.offlineAllowance(0 / 0, NOW, NOW + 1, 0 / 0, CAP)
-	check(pn == 0 and cn == cn or pn == 0, "away NaN tidak membayar")
+	check(pn == 0 and cn == cn, "away NaN tidak membayar dan jatah tidak rusak")
 	local pn2 = RM.offlineAllowance(0 / 0, NOW, NOW + 100000, 3600, CAP)
 	check(pn2 >= 0 and pn2 == pn2, "jatah NaN dibersihkan ke 0, hasil terbatas")
 	-- Pemegang jatah 16 jam
@@ -4626,6 +4626,49 @@ do
 		"kosmetik hadiah realm dapat dipakai"
 	)
 
+	-- Pergantian jendela: token otomatis ditukar (termurah dulu) lalu direset.
+	local rd = newData()
+	SM.award(rd.realm, win, day, 10)
+	rd.realm.tokens = 70 -- cukup untuk aura (60), tidak untuk gelar (100)
+	local bought = SM.rollover(rd, SM.windowByNo(2))
+	check(
+		bought == 1
+			and rd.monetization.cosmetics.owned["aura:frost"] == true
+			and rd.realm.tokens == 0
+			and rd.realm.windowNo == 2,
+		"rollover: token otomatis ditukar lalu direset"
+	)
+	check(SM.rollover(rd, SM.windowByNo(2)) == 0, "rollover dua kali: tanpa efek")
+	local rd2 = newData()
+	rd2.realm.windowNo, rd2.realm.tokens = 1, 500
+	check(
+		SM.rollover(rd2, SM.windowByNo(2)) == 2
+			and rd2.monetization.cosmetics.owned["title:frost_wanderer"] == true,
+		"rollover: beberapa hadiah bila token cukup"
+	)
+	-- Herbal simpul tidak menjadi jalur Qi di luar pacing: Qi pil per token x batas harian <= laju Qi/jam target tingkat masuk.
+	do
+		local FM = shared("FurnaceMath")
+		local RlD = shared("Data/Realms")
+		for _, realm in SRD.List do
+			local nodes = {}
+			for _, n in realm.nodes do
+				table.insert(nodes, n)
+			end
+			table.insert(nodes, realm.heart)
+			local worst = 0
+			for _, n in nodes do
+				local qi = FM.qiPillValue(n.herb.id, n.herb.sizeId, n.herb.mutationId)
+				worst = math.max(worst, qi / n.tokens)
+			end
+			local perDay = worst * realm.dailyTokenCap
+			check(
+				perDay <= RlD.expectedQiPerHour(realm.minTier),
+				`realm {realm.id}: Qi pil herbal maks per hari ({math.floor(perDay)}) <= 1 jam target tingkat {realm.minTier}`
+			)
+		end
+	end
+
 	-- Simpul: jeda per pemain.
 	check(
 		SM.nodeReady(nil, 100, 40) and not SM.nodeReady(100, 120, 40) and SM.nodeReady(100, 140, 40),
@@ -4633,14 +4676,23 @@ do
 	)
 	check(SM.nodeReady(500, 100, 40), "nodeReady: jam mundur tidak mengunci")
 
+	-- Nomor jendela dari data rusak dijepit ke jendela yang mungkin (klaim tidak bisa tak pernah kedaluwarsa).
+	do
+		local far = { realm = { windowNo = 1e6, tokens = 5 } }
+		ISx.repair(far)
+		local maxNo = math.floor((os.time() - E0) / W) + 1
+		check(far.realm.windowNo <= maxNo, "repair: windowNo dijepit ke jendela sekarang")
+	end
 	-- Sanitasi: field realm dipertahankan; sampah dijepit; id hadiah asing dibuang.
 	local pd = { realm = SM.newState() }
-	pd.realm.windowNo, pd.realm.tokens, pd.realm.claimed = 3, 77, { aura_frost = true, hack = true }
+	local keepNo = math.max(0, math.floor((os.time() - E0) / W) + 1) -- jendela terbesar yang mungkin sekarang
+	pd.realm.windowNo, pd.realm.tokens, pd.realm.claimed =
+		keepNo, 77, { aura_frost = true, hack = true }
 	local keep = TUx.deepCopy(pd)
 	ISx.repair(keep)
 	check(
 		keep.realm.tokens == 77
-			and keep.realm.windowNo == 3
+			and keep.realm.windowNo == keepNo
 			and keep.realm.claimed.aura_frost == true
 			and keep.realm.claimed.hack == nil,
 		"repair: realm dipertahankan, id asing dibuang"
@@ -4817,6 +4869,38 @@ do
 	d.spiritStones = CfgS.MaxStones - 1
 	SnM.claim(d, E0 + 5, 4, "free", false)
 	check(d.spiritStones <= CfgS.MaxStones, "Stone dibatasi MaxStones")
+
+	-- Pergantian musim: hadiah tercapai yang belum diambil diklaim otomatis (premium hanya bila punya pass).
+	do
+		local rd = newData()
+		rd.season.seasonNo, rd.season.points = 1, 60 * 10
+		local n = SnM.rollover(rd, SnM.windowByNo(2), true)
+		local expectStones = 0
+		for t = 1, 10 do
+			expectStones += SnD.Free[t].stones + SnD.Premium[t].stones
+		end
+		check(
+			n == 20
+				and rd.spiritStones == expectStones
+				and rd.monetization.cosmetics.owned["aura:ember"] == true,
+			"rollover musim dengan pass: gratis + premium diklaim otomatis"
+		)
+		check(
+			rd.season.seasonNo == 2 and rd.season.points == 0 and next(rd.season.free) == nil,
+			"rollover musim: poin direset"
+		)
+		local rd2 = newData()
+		rd2.season.seasonNo, rd2.season.points = 1, 60 * 3
+		rd2.season.free["1"] = true
+		local n2 = SnM.rollover(rd2, SnM.windowByNo(2), false)
+		check(
+			n2 == 2
+				and rd2.monetization.cosmetics.owned["aura:ember"] == nil
+				and rd2.spiritStones == SnD.Free[2].stones + SnD.Free[3].stones,
+			"rollover musim tanpa pass: hanya gratis yang belum diambil"
+		)
+		check(SnM.rollover(rd2, SnM.windowByNo(2), false) == 0, "rollover dua kali: tanpa efek")
+	end
 
 	-- Pacing: pemain rajin harian dapat sekitar tingkat 20-30; pemain minimal tidak menyelesaikannya
 	local daily = SnD.Points.mission_daily * 3 + SnD.Points.login

@@ -55,11 +55,11 @@ function RoutineMath.offlineAllowance(
 	capSeconds: number?
 ): (number, number)
 	local cap = capSeconds or Config.OfflineQiCapSeconds
-	if type(away) ~= "number" or away ~= away or away < Config.MinOfflineSeconds then
-		return 0, credit
-	end
 	if type(credit) ~= "number" or credit ~= credit or credit < 0 then
 		credit = 0
+	end
+	if type(away) ~= "number" or away ~= away or away < Config.MinOfflineSeconds then
+		return 0, credit
 	end
 	local elapsed = if creditAt <= 0 then math.huge elseif now >= creditAt then now - creditAt else 0
 	local available = math.min(cap, credit + elapsed * cap / Config.OfflineCreditRefillSeconds)

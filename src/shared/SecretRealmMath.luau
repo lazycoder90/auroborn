@@ -123,6 +123,36 @@ function SecretRealmMath.exchange(data: Data, now: number, rewardId: unknown): (
 	return true, nil
 end
 
+-- Pergantian jendela: token milik jendela lama otomatis ditukar dengan hadiah yang terjangkau (termurah dulu) SEBELUM direset,
+-- supaya pemain yang belum sempat menukar tidak kehilangan. Mengembalikan jumlah hadiah yang ditukar. Aman dipanggil berulang.
+function SecretRealmMath.rollover(data: Data, window: Window): number
+	local state = data.realm
+	if state.windowNo == 0 or state.windowNo == window.windowNo then
+		return 0
+	end
+	local old = SecretRealmMath.windowByNo(state.windowNo)
+	local bought = 0
+	if old then
+		local rewards = table.clone(old.realm.rewards)
+		table.sort(rewards, function(a: any, b: any)
+			return a.cost < b.cost
+		end)
+		for _, r in rewards do
+			if state.tokens >= r.cost then
+				local ownedKey = `{r.kind}:{r.cosmeticId}`
+				if not state.claimed[r.id] and not data.monetization.cosmetics.owned[ownedKey] then
+					state.tokens -= r.cost
+					state.claimed[r.id] = true
+					data.monetization.cosmetics.owned[ownedKey] = true
+					bought += 1
+				end
+			end
+		end
+	end
+	state.windowNo, state.tokens, state.dayTokens = window.windowNo, 0, 0
+	return bought
+end
+
 -- Hari UTC penghitung harian (dipakai pemanggil server).
 SecretRealmMath.dayOf = RoutineMath.dayOf
 

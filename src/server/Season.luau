@@ -34,6 +34,8 @@ function Season.award(player: Player, kind: string)
 	if data == nil or window == nil then
 		return
 	end
+	-- Pergantian musim: klaim otomatis yang belum diambil sebelum poin direset.
+	SeasonMath.rollover(data, window, ProductMath.hasPass(data.monetization, "SeasonPremium"))
 	local before = SeasonMath.tierOf(data.season.points)
 	local added = SeasonMath.award(data.season, window, kind)
 	if added <= 0 then
