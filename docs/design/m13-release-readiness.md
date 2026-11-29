@@ -24,11 +24,11 @@ Catatan model: sim mengasumsikan pemain mengerjakan 3 misi harian dan 3 mingguan
 - Teks "Offline bank" ikut diperbarui (masuk tanda tangan daftar + segar tiap 30 dtk saat panel terbuka).
 - Tes `offlineBank` diperkuat (NaN/negatif = 0, jam mundur, kapasitas, 16 jam; mutasi sanitasi/jam mundur kini merah). Tes snapshot misi + sanitasi `levelCost`.
 - `simulate_avg.sh`: `SEEDS=N` dan galat baku.
-Tidak diubah: UIScale tanpa pembungkus (tangkapan layar skala 0,55 di Studio menunjukkan panel bawah-tengah dan dipusatkan tetap benar, jadi dugaan pergeseran anchor tidak terbukti); `BreakthroughBanner` tidak diskalakan (tidak rusak, hanya tidak konsisten); sambungan sinyal kamera lama tidak diputus; Qi misi tetap dihitung dalam skor King (keputusan King belum diambil).
+Tidak diubah: UIScale tanpa pembungkus (tangkapan layar skala 0,55 di Studio menunjukkan panel bawah-tengah dan dipusatkan tetap benar, jadi dugaan pergeseran anchor tidak terbukti); `BreakthroughBanner` tidak diskalakan (tidak rusak, hanya tidak konsisten); sambungan sinyal kamera lama tidak diputus; (Dikoreksi) Skor King kini hanya Qi aktivitas (opsi b); Qi misi tidak dihitung.
 
 **Keputusan pemilik (2026-11-29): Qi misi dibiarkan** (harian 6-8%, mingguan 12-15% biaya level saat misi dipilih). Skor King: opsi b (lihat `king.md`).
 
 ## Tidak dikerjakan (butuh keputusan/aset/perangkat)
-- Ekonomi tingkat 6-8 lanjutan (kebijakan terobosan, penyerap Stone), skor King, akun ganda Urat Roh.
+- Ekonomi tingkat 6-8 lanjutan (kebijakan terobosan, penyerap Stone), akun ganda Urat Roh (skor King sudah diputuskan: opsi b).
 - Uji di perangkat sungguhan (skala nyaman di layar kecil belum dinilai manusia); tombol sentuh khusus untuk aksi papan-ketik-saja (semua panel sudah punya tombol layar; E lewat ProximityPrompt).
 - Tutorial berlapis untuk Secret Realm/Season (hanya satu petunjuk toast).

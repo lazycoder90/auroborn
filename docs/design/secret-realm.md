@@ -1,7 +1,7 @@
 # Secret Realm (M12): ringkasan desain
 
-Status (2026-11-29): kode selesai dan **diuji di Studio (1 pemain)**: jadwal, gerbang, zona dibangun dari data, panen simpul + jeda, simpul pusat dijaga, tertangkap penjaga, tukar token, equip kosmetik hadiah, panel G.
-**Belum terbukti**: 2+ pemain di zona, perangkat/ponsel, DataStore nyata (token tersimpan di profil), keseimbangan token vs waktu bermain nyata, audit independen (menyusul), seni/suara (zona memakai bagian polos).
+**Status** (diperbarui 2026-11-29): kode selesai, diuji di Studio (1 pemain) dan diaudit independen (temuan diperbaiki, lihat bawah): jadwal, gerbang, zona dibangun dari data, panen simpul + jeda, simpul pusat dijaga, tertangkap penjaga, tukar token, equip kosmetik hadiah, panel G.
+**Belum terbukti**: 2+ pemain di zona, perangkat/ponsel, DataStore nyata (token tersimpan di profil), keseimbangan token vs waktu bermain nyata, seni/suara (zona memakai bagian polos).
 Keputusan pemilik: zona sementara + penjaga + token; hadiah = 1 warna aura + 1 gelar permanen; jadwal otomatis tiap 14 hari UTC.
 
 ## Jadwal
@@ -9,7 +9,7 @@ Keputusan pemilik: zona sementara + penjaga + token; hadiah = 1 warna aura + 1 g
 server, tanpa DataStore. Masa tenggang klaim 3 hari setelah realm berakhir. Server memeriksa pergantian tiap 30 dtk (bangun ulang zona, pemain di zona dikembalikan ke hub).
 
 ## Isi realm pertama: Frozen Lotus Hollow (`Data/SecretRealms/frozen_lotus_hollow.luau`)
-- Masuk mulai tingkat 2 lewat gerbang di hub (utara, di sela dua jembatan); portal kembali di tepi zona. Zona = pulau 54 stud di (0,0,-300), dibangun kode dari data.
+- Masuk mulai tingkat 2 lewat gerbang di hub (utara, di sela dua jembatan); portal kembali di tepi zona. Zona = pulau radius 54 stud di (0,0,-300), dibangun kode dari data.
 - Simpul: 5 Rime Blossom (1 token, 40 dtk), 3 Ice Orchid (2 token, 90 dtk), Heart Lotus di pusat (6 token, 10 menit, herbal dewgrass ukuran Large bermutasi prismatic; sengaja murah sebagai pil). Jeda per pemain per simpul.
 - Frost Warden menjaga pusat: jarak pandang 1,6x radius patroli, bereaksi 1,2 dtk setelah melihat pemain, kejar 14 (lari pemain 16), menangkap = pingsan 3 dtk + kembali ke titik masuk.
 - Batas 60 token/hari/pemain. Hadiah: Frostlotus Glow (aura, 60 token), Frostlotus Wanderer (gelar, 100 token). Total simpul biasa 11 token per putaran, jadi aura ±1 hari, gelar ±2 hari bermain.

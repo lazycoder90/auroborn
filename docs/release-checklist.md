@@ -1,4 +1,4 @@
-# Daftar periksa rilis (M11)
+# Daftar periksa rilis (diperbarui sampai M13)
 
 Dokumen kerja untuk pemilik. Yang **tidak bisa saya buktikan dari lingkungan pengembangan** ditandai [PEMILIK]. Jalankan otomatis dulu:
 
@@ -82,22 +82,22 @@ Setelah id terisi:
 ## 4c. Season Pass (M12)
 - [ ] [PEMILIK] Buat game pass `SeasonPremium` di Creator Dashboard dan isi `robloxId` di `Data/Products.luau`; uji beli di place yang dipublikasikan (premium tidak boleh bisa diklaim tanpa pass).
 - [ ] [PEMILIK] Epoch musim pertama = 2026-11-30 (`Data/Season.luau`); siapkan data musim berikutnya sebelum 28 hari berakhir.
-- [ ] [PEMILIK] Pantau poin vs perilaku nyata (target: pemain rajin ±tingkat 28, santai <= 15) dan pasokan Stone.
+- [ ] [PEMILIK] Pantau poin vs perilaku nyata (target: pemain rajin ±tingkat 29, santai < 15) dan pasokan Stone.
 
 ## 5. Perangkat dan kinerja
 Sudah (di Studio, mesin pengembang): uji 8 pemain tingkat 8 (semua aura terberat) -> server Heartbeat p50 16,7 ms, p99 17,7 ms, maksimum 27,9 ms; 2.646 instance Workspace;
 tidak ada galat. FPS klien di uji itu **tidak representatif** (8 klien Studio di satu mesin).
 Sudah (kode): LOD aura (`AuraLod`): ponsel maksimal 3 aura penuh + 4 ringan, kualitas grafis rendah 2 + 3, lebih dari 150 stud tanpa aura. Teruji di Lune.
 - [ ] [PEMILIK] Uji di perangkat sungguhan: ponsel Android/iOS kelas bawah, tablet, dan PC. Ukur FPS dengan 8 pemain (undang teman atau akun uji) di hub saat semua tingkat 8.
-- [ ] [PEMILIK] (M13: skala UI responsif sudah ada, 0,5..1; nilai apakah nyaman di ponsel kecil) Orientasi layar dan sentuh: semua panel (Bag, Toko, Tungku, Altar, Quests, Store, Ranking, Elder) muat di layar ponsel kecil; tombol E/B/R/P/Q/L/K punya tombol sentuh? **Saat ini banyak aksi hanya via papan ketik (B, R, Q, P, L, K, M)**; tombol di layar ada untuk Bag/Harvest/Quests/Store/Ranking/Elder/Meditate/Breakthrough, prompt E lewat ProximityPrompt (sentuh otomatis).
+- [ ] [PEMILIK] (M13: skala UI responsif sudah ada, 0,5..1; nilai apakah nyaman di ponsel kecil) Orientasi layar dan sentuh: semua panel (Bag, Toko, Tungku, Altar, Quests, Store, Ranking, Realm, Season, Elder) muat di layar ponsel kecil. Semua panel punya tombol di layar (Bag, Harvest, Quests, Store, Ranking, Realm, Season, Elder, Meditate, Breakthrough); kunci papan ketik hanya pintasan, dan prompt E lewat ProximityPrompt (sentuh otomatis; tahan 0,4-0,8 dtk, simpul realm 0,6 dtk).
 - [ ] [PEMILIK] Uji `Settings > Graphics Quality` rendah: aura berkurang, tidak ada galat.
 
 ## 6. Aset dan tampilan [PEMILIK]
 Belum ada (butuh aset buatan Anda): ikon experience (512x512), thumbnail (1920x1080, minimal 3), ikon game pass/produk (150x150), suara (lonceng sarang, panen, tetas, naik level, petir terobosan, tertangkap, beli, penobatan), model Blockbench (petak, kios, tungku, altar, binatang, telur, pil, pedang), tekstur partikel Krita (saat ini tekstur bawaan Roblox). Semua berbasis data/kode: mengganti aset tidak mengubah logika.
-Saran thumbnail: tangkapan layar aura tingkat 8 + patung King di hub (alur untuk mengambil gambar: `/tier 8 10`, `/kingfake`, lihat `docs/design/king.md`).
+Saran thumbnail: tangkapan layar aura tingkat 8 + patung King di hub (alur untuk mengambil gambar: `/tier 8 10`, `/kingfake`, lihat `docs/design/auras.md` bagian "Cara mengulang pengambilan gambar"; gambar aura yang sudah ada: `docs/images/aura/`).
 
 ## 7. Telemetri dan rilis bertahap
-- Sudah: `server/Telemetry.luau` mengirim corong "NewPlayer" (langkah tutorial 2-6) dan kejadian "Breakthrough" (tingkat, sukses/gagal) lewat AnalyticsService (hanya angka, tanpa data pribadi). Di Studio tidak ada yang terkirim.
+- Sudah: `server/Telemetry.luau` mengirim corong "NewPlayer" (langkah tutorial 1-6) dan kejadian "Breakthrough" (tingkat, sukses/gagal) lewat AnalyticsService (hanya angka, tanpa data pribadi). Di Studio tidak ada yang terkirim.
 - [PEMILIK] Rilis terbatas (privat/teman, 3-7 hari): pantau corong pemula (berapa persen selesai < 10 menit), hari mencapai tiap tingkat vs `simulate.luau`, galat server, dan keluhan. Setel angka di `Data/*.luau` (semua parameter ada di data, bukan logika).
 - Pertimbangan sebelum publik: nama final, ikon/thumbnail, uji beli, uji persistensi, penyeimbangan (keputusan di `docs/design/balance-m11.md`).
 

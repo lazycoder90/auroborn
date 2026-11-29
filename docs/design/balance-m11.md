@@ -1,18 +1,29 @@
-# Penyeimbangan angka (M11): temuan simulasi
+# Penyeimbangan angka (M11-M13)
 
-**Keputusan pemilik (2026-11-29): Set A DITERAPKAN** (`Config.OfflineEfficiency 0,75`, `OfflineTierCapFraction 0,35`, `MeditateQiFraction 0,40`, `Beasts.baseQiPerSecond x2`; aturan tes Qi binatang
-dilonggarkan 15% -> 25% laju tingkat; **Urat Roh 4x -> 2,5x** supaya tetap = 100% laju yang diharapkan, menutup keputusan terbuka M6 poin 1). Peran bermain aktif (offline 66-85% di tingkat 4+)
-**ditunda sebagai keputusan M12**: perkuat penguat aktif (misi berhadiah Qi lebih besar, bonus kebun/Urat). Tabel di bawah dibuat SEBELUM penerapan; angka "Set A" adalah hasil sesudahnya.
+Dokumen ini bertumbuh bertahap. **Bagian A-C adalah keadaan SEKARANG; bagian D adalah arsip** (angka lama, jangan dipakai sebagai angka sekarang). Angka rata-rata 5 seed berderau (±5-8 hari); sumber angka yang bisa dipertahankan: 20 seed di `m13-release-readiness.md`.
 
-Alat: `lune run tools/simulate.luau [jam/hari] [hari maks] [pengali...]` (satu pemain teladan memakai data permainan yang SAMA: stok toko deterministik per rotasi dengan batas
-beli per pemain, harga, timer tumbuh/seduh/tetas, tungku, binatang, meditasi, Qi offline, peluang dan jeda terobosan) dan `./tools/simulate_avg.sh` (rata-rata 5 seed).
-`lune run tools/balance.luau` menunjukkan batas atas Qi/jam per sumber. Pengali percobaan (tanpa mengubah data): `med=` `off=` `cap=` `pill=` `beast=`.
+## A. Keputusan yang berlaku sekarang
+- **Set A diterapkan** (M11, keputusan pemilik): `Config.OfflineEfficiency` 0,75, `OfflineTierCapFraction` 0,35, `MeditateQiFraction` 0,40, `Beasts.baseQiPerSecond` x2 (ayam/serigala/bangau/naga 0,06/0,3/1,2/4,4 Qi/dtk dasar); aturan tes Qi binatang 15% -> 25%; Urat Roh 4x -> 2,5x. Target pacing `Realms.targetDays` dikunci (perlu persetujuan pemilik untuk mengubah).
+- **Celah pacing M12 ditutup** (keputusan pemilik): jatah offline bergulir (8 jam, terisi 24 jam nyata; 16 jam dengan pass; `RoutineMath.offlineAllowance`), meditasi penuh 2 jam per hari UTC lalu x0,25 (`RoutineActions.meditationFactor`; HUD menampilkan peringatan lewat atribut `MeditateReduced`), Qi total binatang <= 120% laju target tingkat (`EggMath.capQiPerSecond`), simpul Secret Realm tidak lagi jalur Qi pil tanpa batas (`secret-realm.md`).
+- **Qi misi** (M12-M13, dibiarkan oleh pemilik): harian 6-8%, mingguan 12-15% dari biaya level saat misi DIPILIH (`MissionSet.levelCost`).
+- **Skor King** hanya Qi aktivitas (meditasi, binatang online, pil, herbal mentah; opsi b, `king.md`). Histeresis LOD aura, mahkota di LOD ringan, dan pencabutan pass simulasi di server sungguhan (M13).
 
-**Batasan model** (jujur): pemain teladan satu kebijakan tetap (tanam herbal Qi/detik tertinggi yang terjangkau, jual sisa untuk bibit, racik Pil Qi bila ada slot, curi 1 telur
-tiap 5 menit, meditasi 30% waktu aktif). Tidak ada misi harian/mingguan, login beruntun, Urat Roh, hadiah King, bonus pemula, maupun Robux. Pemain nyata yang cerdas bisa lebih cepat.
-Angka dipakai untuk membandingkan **arah** dan menemukan tingkat yang melenceng jauh, bukan sebagai prediksi.
+**Angka sekarang** (20 seed, 2,5 jam/hari, hari ke selesai; target dalam kurung; sumber `m13-release-readiness.md`): tanpa misi Immortal 107,8 ± 4,1; **dengan misi baru 81,0 ± 5,6 (73,1)**; Tribulation 68,8 ± 5,6 (45,1). Set A 5 seed: Golden Core 4,3 (3,1), Nascent 11,9 (10,1), Spirit Tr. 33,0 (24,1); 5 jam/hari Immortal 75,4; 1 jam/hari 133,2; 3 kembali/hari tanpa jatah 61,4 vs dengan jatah 105,6, 8 kembali 93,4 (5 seed, berderau).
 
-## Temuan (angka sekarang = bawaan data, rata-rata 5 seed, 2,5 jam main/hari)
+## B. Alat dan batasan model
+`lune run tools/simulate.luau [jam/hari] [hari maks] [med= off= cap= pill= beast= refill= sessions= seed= missions=1 mscale=]` memakai data permainan yang SAMA (stok toko deterministik per rotasi dengan batas beli, harga, timer, tungku, binatang, meditasi, Qi offline, peluang dan jeda terobosan dengan jarak minimum). `./tools/simulate_avg.sh jam hari [opsi]` merata-ratakan seed (`SEEDS=N`, default 5; keluaran memuat galat baku). `lune run tools/balance.luau` menampilkan batas atas Qi/jam per sumber (angka batas 12 binatang di arsip D dihitung sebelum batas 120%). `missions=1` memodelkan klaim 3 misi harian + login + 3 mingguan (asumsi pemain selalu menyelesaikannya).
+**Batasan** (jujur): pemain teladan satu kebijakan tetap (tanam herbal Qi/detik tertinggi terjangkau, jual sisa untuk bibit, racik Pil Qi, curi 1 telur per 5 menit, meditasi 30% waktu aktif). Tanpa Urat Roh, hadiah King, bonus pemula, maupun Robux; misi hanya dengan `missions=1`. Pemain nyata yang cerdas bisa lebih cepat. Angka membandingkan arah dan menemukan tingkat yang melenceng, bukan prediksi.
+
+## C. Yang masih terbuka
+- **Terobosan tingkat 6-7**: peluang 50% / 40%, Pil Terobosan mahal (legendary x5 / mythic x3), jarak minimum 2-3 hari, jeda gagal 2-4 jam membuat tingkat 7 paling lambat; tingkat 7-8 masih di atas target (Tribulation 1,5x, Immortal 1,1x dengan misi baru): longgarkan atau biarkan sebagai tembok panjang?
+- **Penyerap Stone** untuk tingkat tinggi (ratusan ribu Stone menganggur): kosmetik/slot berbayar Stone, bibit mahal, atau dibiarkan.
+- **Akun ganda Urat Roh** (`phenomena-vein.md`) dan tumpukan pengali pemula/Double Qi.
+- **Harga Robux awal** (placeholder, tanpa data pasar): Finish Now ~25-49, Finish All ~99, Restock ~49, Isi Ulang Sarang ~99, Double Qi ~49, Luck/Swift Potion ~49, jimat ~29-49, paket Stone 49/199/499, game pass 149-599, kosmetik 99-199; sesuaikan dengan data rilis terbatas.
+- Catatan minor yang tidak diubah: kualitas grafis Automatic (`SavedQualityLevel` 0) memakai anggaran perangkat (bukan low); pemain yang baru masuk tampil penuh <=1 dtk sebelum LOD pertama; `BreakthroughBanner` memakai skala layar sendiri tanpa UIScale.
+
+## D. Arsip (riwayat; jangan dipakai sebagai angka sekarang)
+
+### D1. Temuan M11 awal, SEBELUM Set A (5 seed, berderau)
 Waktu kumulatif (hari) mencapai selesai tiap tingkat vs target rencana (tingkat 1-3 target dihitung dalam **jam bermain**, bukan hari kalender):
 
 | Tingkat selesai | Simulasi | Target |
@@ -25,6 +36,7 @@ Waktu kumulatif (hari) mencapai selesai tiap tingkat vs target rencana (tingkat 
 | Spirit Transformation | **hari 54,8** | 24,1 |
 | Tribulation | **hari 113,8** | 45,1 |
 | Immortal | 4 dari 5 seed selesai dalam 200 hari | 73,1 |
+(tabel ini: kondisi SEBELUM Set A; data sekarang = Set A)
 
 1. **Tingkat 1-3 mendekati target; tingkat 4 ke atas rata-rata 2,2-2,5x lebih lambat dari target** untuk pemain 2,5 jam/hari.
 2. **Qi offline mendominasi mulai tingkat 4: 66-85% dari seluruh Qi**; Pil Qi (kebun/tungku) hanya 2-11%, meditasi 8-14%, binatang menyusut dari 55% (tingkat 2) ke 2-6%.
@@ -33,7 +45,8 @@ Waktu kumulatif (hari) mencapai selesai tiap tingkat vs target rencana (tingkat 
 4. **Terobosan tingkat 6-7**: peluang sukses 50% / 40% dan Pil Terobosan mahal (legendary x5 / mythic x3), plus jarak minimum 2-3 hari dan jeda gagal 2-4 jam, membuat tingkat 7 (Tribulation) paling lambat.
 5. Stone tidak menjadi hambatan di tingkat tinggi (ratusan ribu Stone menganggur di simulasi); tidak ada **penyerap Stone** selain bibit dan pembelian Robux.
 
-## Kandidat penyetelan (diuji di simulasi, belum diterapkan)
+
+### D2. Kandidat Set A, 5 seed (sudah diterapkan, lihat A)
 **Set A** = `Config.OfflineEfficiency 0,5 -> 0,75`, `Config.OfflineTierCapFraction 0,25 -> 0,35`, `Config.MeditateQiFraction 0,25 -> 0,40`, `Beasts.baseQiPerSecond x2`.
 | (rata-rata 5 seed, hari kumulatif) | Golden Core | Nascent | Spirit Tr. | Tribulation | Immortal |
 |---|---|---|---|---|---|
@@ -44,18 +57,11 @@ Waktu kumulatif (hari) mencapai selesai tiap tingkat vs target rencana (tingkat 
 | Set A (1 jam/hari) | - | 26,0 | 55,4 | 108,4 | 133,2 |
 Dampak set A: tingkat 4-6 jadi 1,2-1,4x target (dari ~2,3x); tingkat 7-8 masih lambat (pengungkit: kebijakan terobosan, bukan sumber Qi). Menggandakan `pill` saja tidak membantu
 (Qi pil bergantung pada stok bibit langka yang dibatasi dan Stone).
-**Sebelum menerapkan** perlu menyesuaikan aturan yang sudah dijaga tes: "Qi dasar binatang <= 15% laju tingkat tempat ia terbuka" (M1) dan tes Qi/jam per slot tungku vs target; dan
+**(Dilakukan: tes Qi binatang kini 25%.)** Sebelum menerapkan perlu menyesuaikan aturan yang sudah dijaga tes: "Qi dasar binatang <= 15% laju tingkat tempat ia terbuka" (M1) dan tes Qi/jam per slot tungku vs target; dan
 memutuskan apakah perilaku "offline mendominasi" memang diinginkan (permainan idle) atau aktif harus lebih berarti.
 
-## Keputusan yang dibutuhkan dari pemilik
-- Apakah target pacing (`Realms.targetDays`) tetap, dan sumber Qi disetel agar pemain 2,5 jam/hari mendekatinya (set A atau lebih kuat)?
-- Seberapa besar peran bermain aktif dibanding offline di tingkat tinggi? (Rencana awal: Qi offline hanya satu dari beberapa sumber.)
-- Tingkat 6-7: longgarkan terobosan (peluang, resep Pil, jarak minimum) atau biarkan sebagai tembok panjang?
-- Penyerap Stone untuk tingkat tinggi (mis. kosmetik/slot tambahan berbayar Stone, bibit mahal) atau dibiarkan.
-- Saran harga Robux awal (placeholder, tanpa data pasar): Finish Now ~25-49, Finish All ~99, Restock ~49, Isi Ulang Sarang ~99, Double Qi ~49, Luck/Swift Potion ~49, jimat ~29-49,
-  paket Stone 49/199/499, game pass 149-599, kosmetik 99-199. Sesuaikan dengan data rilis terbatas.
 
-## M12 bagian 1: celah pacing ditutup (diputuskan pemilik 2026-11-29)
+### D3. M12 bagian 1 (sudah ditutup; lihat A)
 - **Jatah offline bergulir** (`RoutineMath.offlineAllowance`): kapasitas = batas offline (8 jam; 16 jam dengan game pass), terisi penuh dalam 24 jam NYATA. Kembali berulang tidak menggandakan Qi; pemain sekali sehari tetap dapat 8 jam. Profil lama = jatah penuh.
 - **Meditasi** (`RoutineActions.meditationFactor`): penuh sampai 2 jam meditasi per hari UTC, setelah itu x0,25 sampai hari berikutnya (berlaku juga pada pengali Urat Roh; 24 jam diam = 7,5 jam-penuh, bukan 24). Atribut Player `MeditateReduced` disiapkan untuk HUD (belum ditampilkan).
 - **Binatang** (`EggMath.capQiPerSecond`): Qi/detik total semua binatang <= 120% laju Qi/jam target tingkat pemain (online dan offline).
@@ -65,7 +71,8 @@ memutuskan apakah perilaku "offline mendominasi" memang diinginkan (permainan id
 - Catatan audit M12: Qi misi yang diperbesar (6-15% biaya level) tidak dimodelkan di `simulate.luau` (sekali per misi, jadi dibatasi tiga misi harian + tiga mingguan); belum diverifikasi lewat simulasi. Simpul Secret Realm tidak lagi jalur Qi pil tanpa batas (lihat `secret-realm.md`).
 - Masih terbuka untuk M12 berikutnya: penguat bermain aktif (karena offline tetap 66-85% kemajuan), tingkat 6-8 yang lambat (2,2x target di tingkat 7), skor King, tampilan HUD untuk meditasi menurun.
 
-## Temuan audit independen M11 (belum diputuskan; semua menyangkut pacing, jadi perlu persetujuan pemilik)
+
+### D4. Temuan audit independen M11 (ditutup oleh M12/M13/opsi b; ditulis sebagai kondisi saat itu)
 Audit mereproduksi tabel simulasi, lalu menemukan bahwa model **meremehkan** pemain yang cerdas. Angka di atas tetap benar untuk pemain teladan, tetapi bukan batas atas.
 1. **Frekuensi kembali lebih kuat daripada waktu main.** Batas Qi offline (8 jam, 35% total Qi tingkat) berlaku **per kembali**. Di tingkat 4+, satu login 1 menit setelah 8 jam
    memberi 8 x 0,4 x 0,75 = 2,4 jam-target Qi (96% target harian). Pemain yang masuk tiap 8 jam bisa ±3x laju target tanpa bermain (±25 hari ke Immortal, target 73, di luar jarak minimum 6 hari).
@@ -79,7 +86,8 @@ Audit mereproduksi tabel simulasi, lalu menemukan bahwa model **meremehkan** pem
 Sudah diperbaiki dari audit yang sama: `simulate.luau` kini menegakkan jarak minimum terobosan; telemetri tidak lagi mencatat terobosan batal sebagai gagal dan mengirim langkah tutorial 1 (dasar corong); `release_check.luau` mengabaikan komentar dan membaca nilai uji apa pun; label/komentar 4x/25%/50% yang basi.
 Tidak diubah (minor, dicatat): AuraLod tanpa histeresis (aura bisa berkedip di batas peringkat/150 stud), mahkota King hanya pada LOD penuh, `SavedQualityLevel` 0 (Automatic) tidak pernah memakai anggaran rendah, pemain baru penuh selama ≤1 dtk sebelum LOD pertama.
 
-## Sisa temuan minor audit yang diperbaiki kemudian (M13 lanjutan)
+
+### D5. Sisa temuan minor audit (M13 lanjutan)
 - LOD aura: histeresis (`AuraLod.StickyFactor` 0,85 untuk peringkat full, `StickyFactorLimit` 1,1 untuk batas 150 stud; parameter `previous` pada `assign`) agar aura tidak berkedip di batas; mahkota King kini juga tampil di detail ringan. Tes histeresis (mutasi merah).
 - `UiScale` memutus sambungan kamera lama; petunjuk Realm/Season mencoba lagi bila data belum dimuat.
 - `Monetization.verifyPasses`: di server sungguhan pass simulasi (robloxId 0) dicabut dari profil, supaya `/pass` di Studio tidak membocorkan premium ke data nyata.

@@ -1,6 +1,6 @@
 # Gelar Cultivation King bulanan (M10): ringkasan desain
 
-Status (2026-11-29): kode selesai, **diuji di Studio dengan "bulan" 40 detik** (1 pemain asli + skor palsu), dan **diaudit independen** (temuan penting diperbaiki; lihat "Diperbaiki setelah audit").
+**Status** (diperbarui 2026-11-29): kode selesai, **diuji di Studio dengan "bulan" 40 detik** (1 pemain asli + skor palsu), dan **diaudit independen** (temuan penting diperbaiki; lihat "Diperbaiki setelah audit").
 **Belum terbukti: penyimpanan nyata lintas-server** (`OrderedDataStore`/`DataStore` hanya jalan di place yang dipublikasikan; di Studio otomatis memori), 2+ server
 yang berlomba menentukan pemenang, dan 2+ pemain asli. Keputusan pemilik: pemenang **sah otomatis setelah 48 jam** bila admin tidak bertindak; hadiah =
 **King: gelar + aura mahkota + lencana Former King permanen; peringkat 2-10: gelar bulan itu + Spirit Stone**.
@@ -49,12 +49,15 @@ papan dan Hall terisi; siklus kedua dengan pemain lokal peringkat 1: **auto-sah*
 
 ## Tidak diubah (dicatat)
 - Admin tetap bisa mendiskualifikasi tanpa alasan tersimpan permanen (hanya log server) dan tanpa konfirmasi UI; `ElderUi` hanya menampilkan 3 kandidat teratas.
-- (Diputuskan M13+) Skor hanya Qi aktivitas; Qi misi/login/offline tidak lagi menggembungkan peringkat. `stats.qiGainedTotal` (statistik seumur hidup) tetap menghitung semua kecuali Elder.
+- Keputusan pemilik (M13+): skor hanya Qi aktivitas; Qi misi/login/offline tidak lagi menggembungkan peringkat. `stats.qiGainedTotal` (statistik seumur hidup) tetap menghitung semua kecuali Elder.
 - Mahkota tidak muncul bila atribut Tier/Level belum ada; teks Hall/papan memakai `DisplayName` untuk online dan nama akun untuk offline.
 - Server King/KingStore/KingPlaza tidak punya tes Lune (hanya Studio).
 
 ## Keterbatasan yang diketahui
 - Penyimpanan nyata (DataStore) belum diuji; fallback memori hanya dipilih bila probe `GetAsync` gagal saat server mulai.
-- Hanya periode sebelumnya yang difinalisasi: bila semua server mati sepanjang pergantian bulan, bulan itu tanpa King.
+- Periode terlewat disusul sampai 3 periode (`CatchUpPeriods`): sebuah bulan hanya tanpa King bila tidak ada server hidup lebih dari 3 periode sesudahnya atau tak ada skor.
 - Nama pemain dibaca dari Roblox (`GetNameFromUserIdAsync`); patung butuh jaringan ke layanan avatar (gagal -> hanya plakat).
 - Pergantian "bulan" memakai zona UTC; jam server yang salah mengubah batas periode.
+
+## Kontrak tambahan
+Hasil lewat `ActionResult`: `king_reward` (hadiah/gelar per periode) dan `announce` (upacara). Tampilan panel Ranking (L) ada di `ui-panels.md`.

@@ -1,12 +1,12 @@
 # Season Pass (M12): ringkasan desain
 
 Status (2026-11-29): kode selesai dan **diuji di Studio (1 pemain)**: poin login (+10 lewat `/dayskip`), klaim gratis, klaim ganda ditolak, premium tanpa pass ditolak, tingkat belum tercapai/masukan jahat ditolak, game pass simulasi (`/pass SeasonPremium on`), kosmetik premium dimiliki dan dipakai (tint ember), panel H.
-**Belum terbukti**: pembelian game pass Robux sungguhan (id 0), DataStore nyata, 2+ pemain, keseimbangan poin vs perilaku nyata, audit independen (menyusul).
+**Belum terbukti**: pembelian game pass Robux sungguhan (id 0), DataStore nyata, 2+ pemain, keseimbangan poin vs perilaku nyata, audit independen M12 (selesai, lihat bawah).
 Keputusan pemilik: 4 minggu, 30 tingkat, jalur gratis + premium; premium dijual lewat game pass musiman, tidak menjual tingkat atau Qi.
 
 ## Aturan
 - Musim 28 hari UTC dari epoch 2026-11-30 (`Data/Season.luau`), bergilir menurut `Season.List`. Masa tenggang klaim 3 hari setelah musim berakhir. Saat pemain mulai mengumpulkan di musim baru, hadiah yang sudah dicapai tetapi belum diambil di musim lama **diklaim otomatis** (premium hanya bila game pass dimiliki), baru poin direset (diperbaiki setelah audit: sebelumnya hangus, termasuk premium berbayar).
-- Poin (`Season.Points`): misi harian +10, misi mingguan +40, login harian +10, terobosan berhasil +50. 60 poin per tingkat, total 1.800 poin. Pemain rajin (3 misi/hari + login, 3 mingguan 4x, 3 terobosan) 1.750 poin = tingkat 29; pemain santai (login + 1 misi, 14 hari) <= tingkat 15 (dijaga tes).
+- Poin (`Season.Points`): misi harian +10, misi mingguan +40, login harian +10, terobosan berhasil +50. 60 poin per tingkat, total 1.800 poin. Pemain rajin (3 misi/hari + login, 3 mingguan 4x, 3 terobosan) 1.750 poin = tingkat 29; pemain santai (login + 1 misi, 14 hari) tingkat 4, di bawah 15 (dijaga tes `< 15`).
 - Hadiah: jalur gratis = 92..440 Stone (80 + 12 x tingkat) + 3 bibit moonleaf tiap kelipatan 5. Premium = 138..660 Stone (120 + 18 x tingkat) + kosmetik musiman: aura Embergold (tingkat 10), gelar Season One Vanguard (20), aura Moonstone Halo (30). Tidak ada Qi, tingkat, atau kekuatan.
 - Premium = game pass `SeasonPremium` (cache `data.monetization.passes`, diverifikasi server lewat `UserOwnsGamePassAsync` saat masuk). Klaim premium memeriksa pass di server.
 - Season Pass tidak lagi `Deferred`; produk `SeasonPremium` perlu dibuat di Creator Dashboard (lihat `docs/release-checklist.md`).

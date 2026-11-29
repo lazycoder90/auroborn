@@ -1,5 +1,7 @@
 # Aura: tampilan, data, dan galeri
 
+**Status**: kode selesai, diuji di Studio (1 pemain; 8 pemain tingkat 8 di M11: server p50 16,7 ms, tampilan klien tidak representatif). **Belum terbukti**: perangkat nyata, seni final (tekstur Krita), kinerja render ponsel.
+
 Aura adalah daya tarik utama permainan. Semuanya digerakkan data (`src/shared/Data/Auras.luau`); `AuraController` (klien) merakit efeknya, sehingga mengganti seni tidak mengubah kode.
 Pratinjau interaktif (perkiraan 2D dari data) ada di playground lokal: `docs/playground/index.html` -> bagian "Aura dan kosmetik". Gambar di bawah adalah **tangkapan layar asli Studio**.
 
@@ -7,8 +9,8 @@ Pratinjau interaktif (perkiraan 2D dari data) ada di playground lokal: `docs/pla
 
 ## Aturan
 - **Tingkat** menentukan jenis lapisan; **level 1-10** menentukan kecerahan (`Auras.intensity`: 0,4 di level 1 sampai 1,0 di level 10) dan jumlah benda yang mengorbit (`Auras.orbitCount`).
-- Jenis lapisan: `emitter` (partikel), `orbit` (benda mengorbit: bola, bilah, kelopak), `trail` (jejak di kaki), `statue` (bagian menempel di badan: siluet, sayap, lingkaran cahaya, pilar), `bolt` (petir berselang acak). Tiap tingkat juga punya satu `PointLight`.
-- **Tint kosmetik**: server menyalin pilihan pemain ke atribut `AuraTint` (hex); klien mewarnai lapisan (kecuali awan gelap tingkat 7 dan mahkota). Murni gaya.
+- Jenis lapisan: `emitter` (partikel), `orbit` (benda mengorbit: bola, bilah, kelopak), `trail` (jejak di kaki), `statue` (bagian menempel di badan: siluet, sayap, lingkaran cahaya, pilar), `bolt` (petir berselang acak). Tingkat 2-8 punya satu `PointLight` (Mortal tanpa lampu).
+- **Tint kosmetik**: server menyalin pilihan pemain ke atribut `AuraTint` (hex); klien mewarnai lapisan (campuran 70% ke warna tint) kecuali bagian ber-material SmoothPlastic (awan gelap tingkat 7); mahkota ikut diwarnai menurut kode (dari pembacaan kode, belum dibuktikan visual). Murni gaya.
 - **Mahkota King** (`Auras.Crown`, 5 duri emas): tampil bila atribut `KingRank` = 1, pada detail penuh dan ringan.
 - **LOD** (`AuraLod`): `full` = semua lapisan; `lite` = cahaya + satu emitter (+ mahkota); `none` = tanpa aura. Anggaran: desktop 8 full + 8 lite, ponsel 3 + 4, kualitas grafis rendah 2 + 3; lebih dari 150 stud tanpa aura; pemain lokal selalu full; histeresis 15% (peringkat) dan 110% (jarak) mencegah berkedip.
 
@@ -16,13 +18,13 @@ Pratinjau interaktif (perkiraan 2D dari data) ada di playground lokal: `docs/pla
 | Tingkat | Level 1 | Level 10 | Lapisan |
 |---|---|---|---|
 | 1 Mortal (level 5) | ![tingkat 1](../images/aura/tier1_L5.jpg) | - | tanpa aura; napas tipis saat meditasi |
-| 2 Qi Gathering | ![t2 L1](../images/aura/tier2_L1.jpg) | ![t2 L10](../images/aura/tier2_L10.jpg) | 2 emitter: kabut putih di kaki + percikan biru |
+| 2 Qi Gathering | ![t2 L1](../images/aura/tier2_L1.jpg) | ![t2 L10](../images/aura/tier2_L10.jpg) | 2 emitter: kabut biru pucat di kaki + percikan biru; lampu putih kebiruan |
 | 3 Foundation | ![t3 L1](../images/aura/tier3_L1.jpg) | ![t3 L10](../images/aura/tier3_L10.jpg) | cincin bilah biru berputar di tanah + emitter |
 | 4 Golden Core | ![t4 L1](../images/aura/tier4_L1.jpg) | ![t4 L10](../images/aura/tier4_L10.jpg) | bola emas mengorbit (1 -> 4) + emitter + jejak |
 | 5 Nascent Soul | ![t5 L1](../images/aura/tier5_L1.jpg) | ![t5 L10](../images/aura/tier5_L10.jpg) | siluet roh melayang + 2-4 bola roh + emitter |
 | 6 Spirit Transformation | ![t6 L1](../images/aura/tier6_L1.jpg) | ![t6 L10](../images/aura/tier6_L10.jpg) | 8 kelopak teratai di kaki + 2-5 pedang cahaya + jejak |
 | 7 Tribulation | ![t7 L1](../images/aura/tier7_L1.jpg) | ![t7 L10](../images/aura/tier7_L10.jpg) | awan gelap kecil + petir ungu acak (tidak tampak di semua bingkai) + percikan |
-| 8 Immortal | ![t8 L1](../images/aura/tier8_L1.jpg) | ![t8 L10](../images/aura/tier8_L10.jpg) | lingkaran cahaya, sayap energi, pilar cahaya ke langit, 6 bola, jejak |
+| 8 Immortal | ![t8 L1](../images/aura/tier8_L1.jpg) | ![t8 L10](../images/aura/tier8_L10.jpg) | lingkaran cahaya, sayap energi, pilar cahaya ke langit, 6 bola, jejak, percikan |
 
 Level 1 sengaja redup (intensitas 0,4): di tingkat 7 level 1 hampir tidak terlihat di latar gelap; ini perilaku data, bukan galat.
 
