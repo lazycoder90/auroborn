@@ -230,6 +230,26 @@ summary { cursor: pointer; font-weight: 600; }
   <p id="realmNote"></p>
 </section>
 
+<section id="season">
+  <div class="eyebrow">Live-ops</div>
+  <h2>Season Pass</h2>
+  <p>Musim <span id="swin"></span> hari, <span id="stiers"></span> tingkat, <span id="sppt"></span> poin per tingkat. Poin dari misi harian/mingguan, login, dan terobosan. Hadiah hanya Stone, bibit, dan kosmetik; premium memakai game pass <code>SeasonPremium</code>. Tingkat dan Qi tidak dijual.</p>
+  <div class="grid2">
+    <div class="wrap"><table id="seasonPoints"></table></div>
+    <div class="lab">
+      <div class="title">Kalkulator musim</div>
+      <div class="controls">
+        <div class="field"><label for="sdaily">Misi harian per hari</label><input id="sdaily" type="number" min="0" max="3" step="1" value="3"></div>
+        <div class="field"><label for="sweekly">Misi mingguan per pekan</label><input id="sweekly" type="number" min="0" max="3" step="1" value="3"></div>
+        <div class="field"><label for="sdays">Hari login</label><input id="sdays" type="number" min="0" max="28" step="1" value="28"></div>
+        <div class="field"><label for="sbt">Terobosan musim ini</label><input id="sbt" type="number" min="0" max="8" step="1" value="3"></div>
+      </div>
+      <div class="out" id="seasonOut"></div>
+    </div>
+  </div>
+  <div class="wrap" style="max-height:340px;overflow-y:auto"><table id="seasonTrack"></table></div>
+</section>
+
 <section id="uang">
   <div class="eyebrow">Monetisasi</div>
   <h2>Produk Robux</h2>
@@ -272,7 +292,7 @@ summary { cursor: pointer; font-weight: 600; }
     <div class="card"><h3>Panel yang ada</h3><ul class="tight">
       <li><b>Bag</b> (B): inventaris, makan herbal, pakai pil</li><li><b>Shop</b>: kios toko dan lapak jual di pulau</li>
       <li><b>Furnace</b>, <b>Hatchery</b>: prompt di pulau sendiri</li><li><b>Quests</b> (Q): misi dan login beruntun</li>
-      <li><b>Store</b> (P): produk dan kosmetik</li><li><b>Ranking</b> (L): 10 besar, Hall of Kings</li><li><b>Realm</b> (G): Secret Realm dan Realm Token</li>
+      <li><b>Store</b> (P): produk dan kosmetik</li><li><b>Ranking</b> (L): 10 besar, Hall of Kings</li><li><b>Realm</b> (G): Secret Realm dan Realm Token</li><li><b>Season</b> (H): Season Pass</li>
       <li><b>Elder</b> (K): hanya admin</li></ul></div>
   </div>
   <h3>Perintah chat (hanya admin; di Studio semua pemain)</h3>
@@ -494,6 +514,20 @@ function realmCalc() {
 $("rdate").value = new Date().toISOString().slice(0, 10); $("rdate").oninput = realmCalc; realmCalc();
 $("realmNote").textContent = `Batas ${realm0.dailyTokenCap} token per hari per pemain; masuk mulai tingkat ${realm0.minTier}. Penjaga bereaksi ${SR.GuardianReactionSeconds} dtk setelah melihat pemain dan lebih lambat dari lari pemain, jadi satu panen di simpul pusat bisa lolos. Token realm lama hangus bila pemain mulai mengumpulkan di realm berikutnya.`;
 
+// ---- Season Pass
+const SE = D.Season; $("swin").textContent = SE.WindowSeconds / 86400; $("stiers").textContent = SE.TierCount; $("sppt").textContent = SE.PointsPerTier;
+table($("seasonPoints"), ["Kejadian", "Poin"], Object.entries(SE.Points).map(([k, v]) => [k, v]), [1]);
+const seRew = (r) => { const p = []; if (r.stones) p.push(fmtN(r.stones) + " Stone"); if (r.seeds) p.push(Object.entries(r.seeds).map(([k, v]) => v + " " + k).join(", ")); if (r.cosmetic) { const c = r.cosmetic.kind === "aura" ? D.Cosmetics.AuraColors.find((a) => a.id === r.cosmetic.id) : D.Cosmetics.Titles.find((t) => t.id === r.cosmetic.id); p.push((c && (c.name || c.text)) || r.cosmetic.id); } return p.join(" + "); };
+table($("seasonTrack"), ["Tingkat", "Poin kumulatif", "Gratis", "Premium"], Array.from({ length: SE.TierCount }, (_, i) => [i + 1, (i + 1) * SE.PointsPerTier, seRew(SE.Free[i]), seRew(SE.Premium[i])]), [0, 1]);
+function seasonCalc() {
+  const dd = +$("sdaily").value || 0, ww = +$("sweekly").value || 0, days = +$("sdays").value || 0, bt = +$("sbt").value || 0;
+  const pts = Math.min(SE.TierCount * SE.PointsPerTier, days * (dd * SE.Points.mission_daily + SE.Points.login) + Math.floor(days / 7) * ww * SE.Points.mission_weekly + bt * SE.Points.breakthrough);
+  const tier = Math.min(SE.TierCount, Math.floor(pts / SE.PointsPerTier)); let free = 0, prem = 0;
+  for (let t = 1; t <= tier; t++) { free += SE.Free[t - 1].stones || 0; prem += SE.Premium[t - 1].stones || 0; }
+  stats($("seasonOut"), [["Poin", fmtN(pts)], ["Tingkat", tier + "/" + SE.TierCount, tier >= 28 ? "good" : ""], ["Stone gratis", fmtN(free)], ["Stone premium", fmtN(prem)]]);
+}
+["sdaily", "sweekly", "sdays", "sbt"].forEach((i) => ($(i).oninput = seasonCalc)); seasonCalc();
+
 // ---- Produk
 const kindPill = (k) => `<span class="pill ${k === "gamepass" ? "wait" : ""}">${k}</span>`;
 table($("productTable"), ["Produk", "Jenis", "Fungsi", "Roblox ID"], D.Products.List.map((p) => [`<b>${esc(p.name)}</b> <code>${p.key}</code>`, kindPill(p.kind), `<span style="white-space:normal">${esc(p.description || "")}</span>`,
@@ -521,19 +555,19 @@ table($("colorTable"), ["Warna aura", "Id"], colorRows); table($("titleTable"), 
 $("lodNote").textContent = "Batas efek: desktop 8 aura penuh, ponsel 3 penuh dan 4 ringan, kualitas rendah 2 dan 3; aura lebih jauh dari 150 stud tidak digambar. Uji server 8 pemain di tingkat 8: Heartbeat p50 16,7 ms, p99 17,7 ms.";
 
 // ---- Kontrol & perintah
-table($("keyTable"), ["Tombol", "Fungsi"], [["B", "Tas"], ["R", "Panen semua"], ["E", "Prompt sekitar (tanam, panen, ambil telur, beli)"], ["M", "Meditasi (berhenti otomatis bila bergerak)"], ["Q", "Misi"], ["P", "Toko Robux"], ["L", "Ranking King"], ["G", "Secret Realm"], ["K", "Panel Elder (admin)"]]);
+table($("keyTable"), ["Tombol", "Fungsi"], [["B", "Tas"], ["R", "Panen semua"], ["E", "Prompt sekitar (tanam, panen, ambil telur, beli)"], ["M", "Meditasi (berhenti otomatis bila bergerak)"], ["Q", "Misi"], ["P", "Toko Robux"], ["L", "Ranking King"], ["G", "Secret Realm"], ["H", "Season Pass"], ["K", "Panel Elder (admin)"]]);
 const CMD = [["/qi n", "beri Qi"], ["/tier t [lv]", "atur tingkat dan level"], ["/ready", "Qi penuh di level 10"], ["/pill [n]", "beri Pil Terobosan"], ["/cooldown", "hapus jeda terobosan"], ["/resetme", "kultivasi kembali ke awal"],
   ["/stones n", "atur Spirit Stone"], ["/seed id [n]", "beri bibit"], ["/grow", "semua tanaman siap"], ["/herb id [ukuran] [n]", "beri herbal panen"], ["/brewdone", "semua seduhan siap"],
   ["/egg [binatang] [kelangkaan] [ukuran]", "beri telur"], ["/hatchdone", "semua telur menetas"], ["/nestrefill", "isi ulang sarang"], ["/dayskip [week]", "simulasi hari/pekan baru"], ["/away detik", "simulasi kembali dari offline"],
   ["/mission jenis n", "catat kemajuan misi"], ["/tutorial 1-6", "set langkah tutorial"], ["/buy key [a] [b]", "simulasi pembelian (Studio)"], ["/receipt key [p]", "proses tanda terima baru"], ["/buyagain key", "ulangi tanda terima terakhir"],
-  ["/pass key on|off", "nyalakan game pass (Studio)"], ["/phenomenon id", "paksa fenomena"], ["/realm hari", "geser jadwal Secret Realm (Studio)"], ["/realmtokens n", "atur Realm Token (Studio)"], ["/kingperiod detik|off", "pendekkan bulan King (Studio)"], ["/kingwindow detik|off", "jendela konfirmasi"], ["/kingfake userId qi", "skor palsu"],
+  ["/pass key on|off", "nyalakan game pass (Studio)"], ["/phenomenon id", "paksa fenomena"], ["/realm hari", "geser jadwal Secret Realm (Studio)"], ["/season hari [poin]", "geser jadwal Season Pass dan atur poin (Studio)"], ["/realmtokens n", "atur Realm Token (Studio)"], ["/kingperiod detik|off", "pendekkan bulan King (Studio)"], ["/kingwindow detik|off", "jendela konfirmasi"], ["/kingfake userId qi", "skor palsu"],
   ["/kingtick", "putaran King sekarang"], ["/kingadmin on|off", "keluar/masuk daftar admin"]];
 table($("cmdTable"), ["Perintah", "Fungsi"], CMD.map(([a, b]) => [`<code>${esc(a)}</code>`, b]));
 
 // ---- Arsitektur
 const REM = [["DataUpdated", "S→K", "snapshot data pemain"], ["CultivationUpdated", "S→K", "tingkat, level, Qi"], ["BreakthroughStarted / Result", "S→semua", "adegan terobosan"], ["SetMeditating", "K→S", "meditasi"],
   ["ShopBuy / PlotAction / SellItems", "K→S", "beli, tanam/panen, jual"], ["FurnaceBrew / FurnaceCollect / UsePill / EatHerb", "K→S", "tungku dan pil"], ["NestTake / EggPlace / HatchCollect", "K→S", "telur dan tetas"],
-  ["ClaimMission", "K→S", "klaim misi"], ["RealmAction / GetRealm", "K→S", "tukar Realm Token, ringkasan realm"], ["PromptPurchase / EquipCosmetic", "K→S", "produk dan kosmetik"], ["ElderAction / DebugCommand", "K→S", "admin (diperiksa server)"],
+  ["ClaimMission", "K→S", "klaim misi"], ["RealmAction / GetRealm", "K→S", "tukar Realm Token, ringkasan realm"], ["SeasonClaim / GetSeason", "K→S", "klaim hadiah musim, ringkasan musim"], ["PromptPurchase / EquipCosmetic", "K→S", "produk dan kosmetik"], ["ElderAction / DebugCommand", "K→S", "admin (diperiksa server)"],
   ["ShopStock / ActionResult", "S→K", "stok dan hasil aksi"], ["GetData, GetCultivation, AttemptBreakthrough", "fungsi", "kueri awal"], ["GetKingBoard, GetShopStock, GetNextStock", "fungsi", "papan King, stok toko"]];
 table($("remoteTable"), ["Remote", "Arah", "Isi"], REM);
 table($("toolTable"), ["Perintah", "Gunanya"], [["lune run tools/test/run.luau", "tes logika murni (data, kultivasi, ekonomi, fuzz)"], ["./tools/typecheck.sh", "pemeriksaan tipe penuh terhadap API Roblox"],
@@ -543,7 +577,7 @@ table($("toolTable"), ["Perintah", "Gunanya"], [["lune run tools/test/run.luau",
 // ---- Status
 table($("msTable"), ["Tahap", "Isi", "Status"], [["M0–M1", "persiapan, data, penyimpanan", "ok"], ["M2", "kultivasi dan aura 1–4, adegan terobosan", "ok"], ["M3", "pulau, kebun, toko", "ok"], ["M4", "tungku dan pil", "ok"],
   ["M5", "sarang, penjaga, tetas (latihan ditunda)", "ok"], ["M6", "fenomena, mutasi, Urat Roh", "ok"], ["M7", "rutin dan pemain baru (album, berkah senior ditunda)", "ok"], ["M8", "monetisasi (simulasi)", "ok"],
-  ["M9", "panel Elder, aura 5–8, kosmetik", "ok"], ["M10", "gelar King bulanan", "ok"], ["M11", "uji, penyetelan, alat rilis (sisanya tugas pemilik)", "ok"], ["M12", "live-ops: pacing, misi besar, Secret Realm (selesai); Season Pass (berikutnya)", "wait"]]
+  ["M9", "panel Elder, aura 5–8, kosmetik", "ok"], ["M10", "gelar King bulanan", "ok"], ["M11", "uji, penyetelan, alat rilis (sisanya tugas pemilik)", "ok"], ["M12", "live-ops: pacing, misi besar, Secret Realm, Season Pass (kode selesai; audit menunggu)", "wait"]]
   .map(([a, b, s]) => [`<b>${a}</b>`, b, s === "ok" ? `<span class="pill ok">selesai</span>` : `<span class="pill wait">berikutnya</span>`]));
 
 // ---- Nav, tema

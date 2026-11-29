@@ -241,7 +241,7 @@ Products.List = {
 		kind = "gamepass",
 		robloxId = 0,
 		name = "Season Pass Premium",
-		description = "Premium season reward track.",
+		description = "Premium season reward track: more Spirit Stones and exclusive season auras and title. Never sells cultivation progress.",
 	},
 } :: { Product }
 

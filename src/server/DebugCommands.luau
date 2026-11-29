@@ -27,6 +27,7 @@
 --   /pass <key> <on|off>   nyalakan/matikan game pass (Studio)
 --   /kingperiod <detik|off> pendekkan "bulan" King (uji); /kingwindow <detik|off> jendela konfirmasi; /kingfake <userId> <qi> skor palsu
 --   /kingtick  jalankan putaran King sekarang; /kingadmin <on|off> keluar/masuk daftar admin terdaftar (uji)
+--   /season <hari> [poin]  Studio: geser jam Season Pass dan atur poin
 --   /realm <hari>          Studio: geser jam jadwal Secret Realm (jendela pertama mulai 2026-11-30 UTC)
 --   /realmtokens <n>       Studio: atur Realm Token (perlu realm terbuka)
 --   /phenomenon <id>       paksa fenomena (clear|spirit_rain|blood_moon|aurora|thunderstorm|eclipse)
@@ -55,6 +56,7 @@ local Phenomenon = require(script.Parent.Phenomenon)
 local ServerConfig = require(script.Parent.ServerConfig)
 local Routine = require(script.Parent.Routine)
 local SecretRealm = require(script.Parent.SecretRealm)
+local Season = require(script.Parent.Season)
 local PlayerData = require(script.Parent.PlayerData)
 
 local DebugCommands = {}
@@ -316,6 +318,26 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 		SecretRealm.debugShiftDays(n)
 		local w = SecretRealm.windowInfo()
 		return if w then `realm window {w.windowNo}: {w.realm.name}` else "no realm open"
+	end,
+
+	season = function(_player, data, args)
+		if not RunService:IsStudio() then
+			return "Studio only"
+		end
+		local days, points = toNumber(args[1]), toNumber(args[2])
+		if days == nil then
+			return "usage: /season <days-from-now> [points]  (the schedule starts at 2026-11-30 UTC)"
+		end
+		Season.debugShiftDays(days)
+		if points ~= nil and points >= 0 and points <= 1800 then
+			local SeasonMath = require(Shared.SeasonMath)
+			local w = SeasonMath.current(os.time() + math.floor(days * 86400))
+			if w then
+				data.season.seasonNo, data.season.points = w.seasonNo, math.floor(points)
+				PlayerData.replicate(_player)
+			end
+		end
+		return `season shift {days}d, points {data.season.points}`
 	end,
 
 	realmtokens = function(_player, data, args)

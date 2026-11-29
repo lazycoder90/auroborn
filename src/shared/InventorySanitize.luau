@@ -13,6 +13,8 @@ local Products = require(script.Parent.Data.Products)
 local RoutineActions = require(script.Parent.RoutineActions)
 local RoutineMath = require(script.Parent.RoutineMath)
 local SecretRealmMath = require(script.Parent.SecretRealmMath)
+local SeasonData = require(script.Parent.Data.Season)
+local SeasonMath = require(script.Parent.SeasonMath)
 local SecretRealms = require(script.Parent.Data.SecretRealms)
 local Furnace = require(script.Parent.Data.Furnace)
 local FurnaceMath = require(script.Parent.FurnaceMath)
@@ -441,6 +443,29 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 			end
 		end
 		data.realm = clean
+	end
+	-- Season Pass (M12): poin dibatasi total musim; hanya tingkat 1..TierCount yang dikenal.
+	do
+		local rawSeason: any = data.season
+		local clean = SeasonMath.newState()
+		if type(rawSeason) == "table" then
+			clean.seasonNo = math.min(InventorySanitize.amount(rawSeason.seasonNo, 1e6), 1e6)
+			clean.points = math.min(
+				InventorySanitize.amount(rawSeason.points, 1e6),
+				SeasonData.TierCount * SeasonData.PointsPerTier
+			)
+			for _, name in { "free", "premium" } do
+				local source = rawSeason[name]
+				if type(source) == "table" then
+					for tier = 1, SeasonData.TierCount do
+						if source[tostring(tier)] == true then
+							(clean :: any)[name][tostring(tier)] = true
+						end
+					end
+				end
+			end
+		end
+		data.season = clean
 	end
 	local rawTutorial: any = data.tutorial
 	local step = if type(rawTutorial) == "table" then rawTutorial.step else nil

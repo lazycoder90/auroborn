@@ -21,6 +21,7 @@ local RoutineMath = require(Shared.RoutineMath)
 local TutorialMath = require(Shared.TutorialMath)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local Season = require(script.Parent.Season)
 local ProductMath = require(Shared.ProductMath)
 local Telemetry = require(script.Parent.Telemetry)
 
@@ -96,6 +97,7 @@ local function dailyUpdate(player: Player, data: PlayerData.Data): boolean
 	data.routine.streak = streak
 	data.routine.lastLoginDay = RoutineMath.dayOf(now)
 	local reward = RoutineMath.loginReward(streak)
+	Season.award(player, "login")
 	local qi = RoutineActions.applyReward(data, reward, levelCostOf(data))
 	if qi > 0 then
 		Routine.grantQi(player, qi, "login")
@@ -188,6 +190,7 @@ local function onClaim(player: Player, scope: unknown, id: unknown)
 		Routine.grantQi(player, qi, "mission")
 	end
 	PlayerData.replicate(player)
+	Season.award(player, if scope == "weekly" then "mission_weekly" else "mission_daily")
 	notify(player, {
 		action = "claim",
 		ok = true,

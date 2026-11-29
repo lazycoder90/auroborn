@@ -94,6 +94,7 @@ local MODULES = {
 	"Monetization",
 	"Auras",
 	"SecretRealms",
+	"Season",
 }
 
 -- Salin murni: buang fungsi, siklus, dan indeks ById (duplikat).

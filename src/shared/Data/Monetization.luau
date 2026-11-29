@@ -40,8 +40,6 @@ Monetization.PaidRandom = {
 } :: { [string]: boolean }
 
 -- Pass yang belum dikerjakan di tahap ini (ditunda): tidak bisa dibeli.
-Monetization.Deferred = {
-	SeasonPremium = "Season pass arrives with the first season (M12).",
-} :: { [string]: string }
+Monetization.Deferred = {} :: { [string]: string } -- kosong sejak M12 (Season Pass dikerjakan)
 
 return Monetization

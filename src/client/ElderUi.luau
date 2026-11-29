@@ -363,7 +363,17 @@ function ElderUi.start()
 			return
 		end
 		for _, name in
-			{ "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Store", "Ranking", "Realm" }
+			{
+				"Bag",
+				"Shop",
+				"Furnace",
+				"Hatchery",
+				"Quests",
+				"Store",
+				"Ranking",
+				"Realm",
+				"Season",
+			}
 		do
 			local other = gui:FindFirstChild(name)
 			if other and other:IsA("Frame") then

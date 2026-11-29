@@ -32,6 +32,7 @@ local EVENTS = {
 	"HatchCollect", -- klien -> server: (slot: number, 0 = ambil semua yang menetas)
 	"ShopStock", -- server -> klien: snapshot stok toko untuk pemain itu
 	"ActionResult", -- server -> klien: {action, ok, reason?, ...} hasil aksi kebun/toko
+	"SeasonClaim", -- klien -> server: (jalur "free"|"premium", tingkat) ambil hadiah Season Pass
 	"RealmAction", -- klien -> server: ("exchange", id hadiah realm) tukar Realm Token
 }
 local FUNCTIONS = {
@@ -40,6 +41,7 @@ local FUNCTIONS = {
 	"GetCultivation", -- klien -> server: ringkasan kultivasi awal (menunggu data siap)
 	"GetKingBoard", -- klien -> server: ringkasan papan King bulan ini, King sekarang, Hall of Kings
 	"GetShopStock", -- klien -> server: snapshot stok toko awal
+	"GetSeason", -- klien -> server: ringkasan Season Pass (poin, tingkat, hadiah yang sudah diambil)
 	"GetRealm", -- klien -> server: ringkasan Secret Realm (jendela, token, hadiah)
 	"GetNextStock", -- klien -> server: stok rotasi berikutnya (hanya pemilik game pass Shop Foresight)
 }

@@ -656,7 +656,7 @@ function GardenUi.start()
 	end
 
 	local function hideFurnacePanel()
-		for _, name in { "Furnace", "Hatchery", "Quests", "Store", "Ranking", "Realm" } do
+		for _, name in { "Furnace", "Hatchery", "Quests", "Store", "Ranking", "Realm", "Season" } do
 			local panel = gui:FindFirstChild(name)
 			if panel and panel:IsA("Frame") then
 				panel.Visible = false

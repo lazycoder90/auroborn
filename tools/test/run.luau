@@ -4663,6 +4663,203 @@ do
 	)
 end
 
+-- M12: Season Pass
+do
+	print("")
+	print("Season Pass")
+	local SnM = shared("SeasonMath")
+	local SnD = shared("Data/Season")
+	local PMs = shared("ProductMath")
+	local ISs = shared("InventorySanitize")
+	local TUs = shared("Util/TableUtil")
+	local CfgS = shared("Config")
+	local E0 = SnD.EpochSeconds
+
+	check(#SnM.validate() == 0, `data musim konsisten ({table.concat(SnM.validate(), "; ")})`)
+	check(
+		SnM.current(E0 - 1) == nil and SnM.current(0 / 0) == nil,
+		"sebelum epoch / NaN: tidak ada musim"
+	)
+	local w1 = SnM.current(E0)
+	check(
+		w1 ~= nil and w1.seasonNo == 1 and w1.endsAt == E0 + 28 * 86400,
+		"musim 1 mulai di epoch, 28 hari"
+	)
+	check(
+		SnM.current(E0 + 28 * 86400 - 1).seasonNo == 1
+			and SnM.current(E0 + 28 * 86400).seasonNo == 2,
+		"pergantian musim tepat 28 hari"
+	)
+	check(
+		SnM.tierOf(0) == 0
+			and SnM.tierOf(59) == 0
+			and SnM.tierOf(60) == 1
+			and SnM.tierOf(1e9) == SnD.TierCount
+			and SnM.tierOf(-5) == 0
+			and SnM.tierOf(0 / 0) == 0,
+		"tierOf: batas tingkat dan nilai rusak"
+	)
+
+	-- Hadiah tidak pernah Qi/tingkat, jalur premium >= gratis, kosmetik ada.
+	local premiumMore = true
+	for tier = 1, SnD.TierCount do
+		local f, p = SnD.Free[tier], SnD.Premium[tier]
+		if (p.stones or 0) <= (f.stones or 0) then
+			premiumMore = false
+		end
+		local fieldsOk = true
+		for k in f do
+			if k ~= "stones" and k ~= "seeds" and k ~= "cosmetic" then
+				fieldsOk = false
+			end
+		end
+		for k in p do
+			if k ~= "stones" and k ~= "seeds" and k ~= "cosmetic" then
+				fieldsOk = false
+			end
+		end
+		if not fieldsOk then
+			check(false, `tingkat {tier}: hadiah hanya stones/seeds/cosmetic`)
+		end
+	end
+	check(premiumMore, "tiap tingkat: Stone premium > gratis")
+	check(
+		SnD.Premium[10].cosmetic ~= nil
+			and SnD.Premium[20].cosmetic ~= nil
+			and SnD.Premium[30].cosmetic ~= nil,
+		"kosmetik premium di tingkat 10/20/30"
+	)
+
+	-- Poin
+	local st = SnM.newState()
+	check(
+		SnM.award(st, w1, "mission_daily") == 10 and st.points == 10 and st.seasonNo == 1,
+		"award: misi harian +10"
+	)
+	check(SnM.award(st, w1, "ngawur") == 0 and st.points == 10, "award: kejadian asing = 0")
+	st.points = SnD.TierCount * SnD.PointsPerTier - 5
+	check(
+		SnM.award(st, w1, "breakthrough") == 5 and SnM.award(st, w1, "login") == 0,
+		"award: dibatasi total musim"
+	)
+	local w2 = SnM.windowByNo(2)
+	st.free["3"] = true
+	SnM.award(st, w2, "login")
+	check(
+		st.seasonNo == 2 and st.points == 10 and next(st.free) == nil,
+		"musim baru: poin dan klaim lama hangus"
+	)
+
+	-- Klaim
+	local function newData()
+		return {
+			season = SnM.newState(),
+			spiritStones = 0,
+			seeds = {},
+			monetization = PMs.newState(),
+		}
+	end
+	local d = newData()
+	check(
+		select(2, SnM.claim(d, E0 + 5, 1, "free", false)) == "no_season",
+		"klaim tanpa poin/musim: no_season"
+	)
+	SnM.award(d.season, w1, "login") -- 10 poin
+	check(
+		select(2, SnM.claim(d, E0 + 5, 1, "free", false)) == "locked",
+		"klaim tingkat belum tercapai: locked"
+	)
+	d.season.points = 60 * 10
+	local ok1, _, r1 = SnM.claim(d, E0 + 5, 1, "free", false)
+	check(ok1 and r1 ~= nil and d.spiritStones == SnD.Free[1].stones, "klaim gratis: Stone masuk")
+	check(
+		select(2, SnM.claim(d, E0 + 5, 1, "free", false)) == "already_claimed"
+			and d.spiritStones == SnD.Free[1].stones,
+		"klaim dua kali: ditolak tanpa tambahan"
+	)
+	local okS, _, rS = SnM.claim(d, E0 + 5, 5, "free", false)
+	check(okS and rS ~= nil and d.seeds.moonleaf == 3, "klaim tingkat 5: bibit masuk")
+	check(
+		select(2, SnM.claim(d, E0 + 5, 2, "premium", false)) == "premium_required",
+		"premium tanpa pass: ditolak"
+	)
+	local before = d.spiritStones
+	local okP = SnM.claim(d, E0 + 5, 2, "premium", true)
+	check(
+		okP and d.spiritStones == before + SnD.Premium[2].stones,
+		"premium dengan pass: Stone masuk"
+	)
+	local okC = SnM.claim(d, E0 + 5, 10, "premium", true)
+	check(
+		okC and d.monetization.cosmetics.owned["aura:ember"] == true,
+		"tingkat 10 premium: kosmetik dimiliki"
+	)
+	check(
+		select(2, SnM.claim(d, E0 + 5, 0, "free", false)) == "bad_request"
+			and select(2, SnM.claim(d, E0 + 5, 31, "free", false)) == "bad_request",
+		"tingkat di luar 1..30: ditolak"
+	)
+	check(
+		select(2, SnM.claim(d, E0 + 5, 1.5, "free", false)) == "bad_request"
+			and select(2, SnM.claim(d, E0 + 5, "3", "free", false)) == "bad_request",
+		"tingkat pecahan/teks: ditolak"
+	)
+	check(
+		select(2, SnM.claim(d, E0 + 5, 3, "vip", true)) == "bad_request"
+			and select(2, SnM.claim(d, E0 + 5, 3, nil, true)) == "bad_request",
+		"jalur asing: ditolak"
+	)
+	check(
+		select(2, SnM.claim(d, w1.claimEndsAt, 3, "free", false)) == "expired",
+		"setelah masa tenggang: expired"
+	)
+	check(SnM.claim(d, w1.endsAt + 100, 3, "free", false), "masa tenggang: masih bisa klaim")
+	d.spiritStones = CfgS.MaxStones - 1
+	SnM.claim(d, E0 + 5, 4, "free", false)
+	check(d.spiritStones <= CfgS.MaxStones, "Stone dibatasi MaxStones")
+
+	-- Pacing: pemain rajin harian dapat sekitar tingkat 20-30; pemain minimal tidak menyelesaikannya
+	local daily = SnD.Points.mission_daily * 3 + SnD.Points.login
+	local weekly = SnD.Points.mission_weekly * 3
+	local diligent = daily * 28 + weekly * 4 + SnD.Points.breakthrough * 3
+	check(
+		diligent >= 20 * SnD.PointsPerTier and diligent <= SnD.TierCount * SnD.PointsPerTier + 60,
+		`pemain rajin mencapai tingkat {SnM.tierOf(diligent)} (20-30)`
+	)
+	local casual = (SnD.Points.login + SnD.Points.mission_daily) * 14
+	check(
+		SnM.tierOf(casual) < 15,
+		`pemain santai (14 hari, 1 misi) tidak menuntaskan: tingkat {SnM.tierOf(casual)}`
+	)
+
+	-- Sanitasi
+	local snap = { season = SnM.newState() }
+	snap.season.seasonNo, snap.season.points, snap.season.free, snap.season.premium =
+		1, 300, { ["5"] = true, ["99"] = true, x = true }, { ["10"] = true }
+	local keep = TUs.deepCopy(snap)
+	ISs.repair(keep)
+	check(
+		keep.season.points == 300
+			and keep.season.free["5"] == true
+			and keep.season.free["99"] == nil
+			and keep.season.free.x == nil
+			and keep.season.premium["10"] == true,
+		"repair: musim dipertahankan, tingkat asing dibuang"
+	)
+	local junk = { season = { seasonNo = -3, points = 1e30, free = "x", premium = 5 } }
+	ISs.repair(junk)
+	check(
+		junk.season.points <= 1800 and junk.season.seasonNo >= 0 and next(junk.season.free) == nil,
+		"repair: sampah musim dijepit"
+	)
+	local missing = {}
+	ISs.repair(missing)
+	check(
+		type(missing.season) == "table" and missing.season.points == 0,
+		"repair: profil lama tanpa musim diberi default"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

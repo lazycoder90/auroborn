@@ -230,6 +230,7 @@ function RoutineUi.start()
 					or sibling.Name == "Store"
 					or sibling.Name == "Ranking"
 					or sibling.Name == "Realm"
+					or sibling.Name == "Season"
 				)
 			then
 				sibling.Visible = false

@@ -61,7 +61,7 @@ Harga ditetapkan di Dashboard; saran awal ada di `docs/design/balance-m11.md`. J
 | `AutoMeditate` | Game Pass | Auto Meditate | Meditate automatically. |
 | `LongOffline` | Game Pass | Long Seclusion | Offline Qi cap 8h to 16h. |
 | `LuckBoost` | Game Pass | Fortune | Slightly better odds of larger herb sizes (10% heavier weight on large sizes). |
-| `SeasonPremium` | Game Pass (JANGAN dibuat dulu: ditunda ke M12) | Season Pass Premium | Premium season reward track. |
+| `SeasonPremium` | Game Pass (sekarang boleh dibuat; M12) | Season Pass Premium | Premium season reward track. |
 
 Setelah id terisi:
 - [ ] Uji beli tiap produk dengan akun uji (Robux sungguhan sangat kecil atau fitur "Test Purchases" bila tersedia), pantau log `[Monetization]`.
@@ -78,6 +78,11 @@ Setelah id terisi:
 - [ ] [PEMILIK] Jadwal: epoch jendela pertama = 2026-11-30 00:00 UTC (`Data/SecretRealms/init.luau`); ubah bila tanggal rilis berbeda. Pastikan realm berikutnya sudah ada sebelum jendela pertama berakhir (daftar 1 realm = realm yang sama berulang).
 - [ ] [PEMILIK] Uji dengan 2+ pemain di zona (penjaga, simpul, jeda per pemain) dan di ponsel (prompt tahan 0,6 dtk).
 - [ ] [PEMILIK] Seni dan suara zona/gerbang (saat ini bagian polos).
+
+## 4c. Season Pass (M12)
+- [ ] [PEMILIK] Buat game pass `SeasonPremium` di Creator Dashboard dan isi `robloxId` di `Data/Products.luau`; uji beli di place yang dipublikasikan (premium tidak boleh bisa diklaim tanpa pass).
+- [ ] [PEMILIK] Epoch musim pertama = 2026-11-30 (`Data/Season.luau`); siapkan data musim berikutnya sebelum 28 hari berakhir.
+- [ ] [PEMILIK] Pantau poin vs perilaku nyata (target: pemain rajin ±tingkat 28, santai <= 15) dan pasokan Stone.
 
 ## 5. Perangkat dan kinerja
 Sudah (di Studio, mesin pengembang): uji 8 pemain tingkat 8 (semua aura terberat) -> server Heartbeat p50 16,7 ms, p99 17,7 ms, maksimum 27,9 ms; 2.646 instance Workspace;
