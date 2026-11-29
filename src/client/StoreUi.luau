@@ -404,7 +404,17 @@ function StoreUi.start()
 
 	local function toggle()
 		for _, name in
-			{ "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Ranking", "Realm", "Season" }
+			{
+				"Bag",
+				"Shop",
+				"Furnace",
+				"Hatchery",
+				"Quests",
+				"Ranking",
+				"Realm",
+				"Season",
+				"Elder",
+			}
 		do
 			local other = gui:FindFirstChild(name)
 			if other and other:IsA("Frame") then

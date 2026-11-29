@@ -3,6 +3,8 @@
 | Apa | Di mana |
 |---|---|
 | **Playground interaktif** (semua tabel data + kalkulator tingkat, herbal, telur, Qi offline, periode King) | `docs/playground/index.html`, dibangun dengan `./tools/build_playground.sh` dari `src/shared/Data` |
+| Aura (galeri tangkapan layar Studio, aturan, LOD, kosmetik) | `docs/design/auras.md` |
+| Panel UI (tangkapan layar tiap panel) | `docs/design/ui-panels.md` |
 | Ringkasan desain per sistem | `docs/design/*.md`: garden-shop, furnace-pills, nests-eggs, phenomena-vein, routine-newplayer, monetization, elder-cosmetics-auras, king, balance-m11 |
 | Daftar tugas rilis (yang butuh place, perangkat, Robux, aset pemilik) | `docs/release-checklist.md` |
 | Aturan proyek, perintah verifikasi, kebijakan git | `CLAUDE.md` |
