@@ -12,6 +12,7 @@ function UiScale.attach(gui: ScreenGui)
 	local scale = Instance.new("UIScale")
 	scale.Name = "ResponsiveScale"
 	scale.Parent = gui
+	local viewportConnection: RBXScriptConnection? = nil
 	local function update()
 		local camera = Workspace.CurrentCamera
 		if camera then
@@ -19,16 +20,25 @@ function UiScale.attach(gui: ScreenGui)
 			scale.Scale = UiScaleMath.scaleFor(size.X, size.Y)
 		end
 	end
-	update()
+	-- Sambungan ke kamera lama diputus saat CurrentCamera berganti (tidak menumpuk).
 	local function watch()
+		if viewportConnection then
+			viewportConnection:Disconnect()
+			viewportConnection = nil
+		end
 		local camera = Workspace.CurrentCamera
 		if camera then
-			camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
-			update()
+			viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
 		end
+		update()
 	end
 	watch()
 	Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watch)
+	gui.Destroying:Connect(function()
+		if viewportConnection then
+			viewportConnection:Disconnect()
+		end
+	end)
 end
 
 return UiScale

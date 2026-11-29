@@ -3505,6 +3505,29 @@ do
 		end
 		return out
 	end
+	-- Histeresis (audit M11): dua pemain bergantian terdekat di sekitar batas peringkat tidak bertukar tingkat tiap detik.
+	do
+		local prev = { [1] = "full", [2] = "none" } -- anggaran penuh = 1 (pemain lokal tidak ada)
+		local flip1 = LOD.assign(entries({ { 1, 30 }, { 2, 28 } }), 1, 0, 150, prev)
+		check(
+			flip1[1] == "full" and flip1[2] == "none",
+			"histeresis: yang sudah full tetap full walau lawan sedikit lebih dekat (28 vs 30)"
+		)
+		local flip2 = LOD.assign(entries({ { 1, 40 }, { 2, 28 } }), 1, 0, 150, prev)
+		check(
+			flip2[2] == "full" and flip2[1] == "none",
+			"histeresis: lawan yang jauh lebih dekat tetap menggantikan (28 vs 40)"
+		)
+		local noPrev = LOD.assign(entries({ { 1, 30 }, { 2, 28 } }), 1, 0, 150)
+		check(noPrev[2] == "full" and noPrev[1] == "none", "tanpa riwayat: yang lebih dekat menang")
+		local edgeStay = LOD.assign(entries({ { 1, 160 } }), 1, 1, 150, { [1] = "lite" })
+		local edgeOut = LOD.assign(entries({ { 1, 160 } }), 1, 1, 150, { [1] = "none" })
+		local edgeFar = LOD.assign(entries({ { 1, 200 } }), 1, 1, 150, { [1] = "lite" })
+		check(
+			edgeStay[1] ~= "none" and edgeOut[1] == "none" and edgeFar[1] == "none",
+			"histeresis jarak: yang terlihat boleh sampai 110% batas; yang tidak, tidak"
+		)
+	end
 	local r = LOD.assign(
 		entries({
 			{ 1, 5, true },

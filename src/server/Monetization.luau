@@ -262,6 +262,14 @@ local function verifyPasses(player: Player)
 			if ok then
 				setPass(player, product.key, owned == true)
 			end
+		elseif
+			product.kind == "gamepass"
+			and product.robloxId == 0
+			and not RunService:IsStudio()
+			and player.Parent ~= nil
+		then
+			-- Pass simulasi (/pass di Studio) yang bocor ke profil nyata tidak boleh bertahan di server sungguhan (audit M12).
+			setPass(player, product.key, false)
 		end
 	end
 end

@@ -78,3 +78,9 @@ Audit mereproduksi tabel simulasi, lalu menemukan bahwa model **meremehkan** pem
 7. Skor King ikut naik oleh Qi dasar offline/login/misi (pengali 1): peringkat condong ke tingkat tinggi dan frekuensi login (sudah ditandai di `king.md`).
 Sudah diperbaiki dari audit yang sama: `simulate.luau` kini menegakkan jarak minimum terobosan; telemetri tidak lagi mencatat terobosan batal sebagai gagal dan mengirim langkah tutorial 1 (dasar corong); `release_check.luau` mengabaikan komentar dan membaca nilai uji apa pun; label/komentar 4x/25%/50% yang basi.
 Tidak diubah (minor, dicatat): AuraLod tanpa histeresis (aura bisa berkedip di batas peringkat/150 stud), mahkota King hanya pada LOD penuh, `SavedQualityLevel` 0 (Automatic) tidak pernah memakai anggaran rendah, pemain baru penuh selama ≤1 dtk sebelum LOD pertama.
+
+## Sisa temuan minor audit yang diperbaiki kemudian (M13 lanjutan)
+- LOD aura: histeresis (`AuraLod.StickyFactor` 0,85 untuk peringkat full, `StickyFactorLimit` 1,1 untuk batas 150 stud; parameter `previous` pada `assign`) agar aura tidak berkedip di batas; mahkota King kini juga tampil di detail ringan. Tes histeresis (mutasi merah).
+- `UiScale` memutus sambungan kamera lama; petunjuk Realm/Season mencoba lagi bila data belum dimuat.
+- `Monetization.verifyPasses`: di server sungguhan pass simulasi (robloxId 0) dicabut dari profil, supaya `/pass` di Studio tidak membocorkan premium ke data nyata.
+- Tidak diubah: `SavedQualityLevel` 0 (Automatic) tetap memakai anggaran perangkat (bukan low); join penuh <=1 dtk sebelum LOD pertama; skor King masih menghitung semua Qi dasar (menunggu keputusan pemilik); `BreakthroughBanner` memakai skala layar sendiri (tidak diberi UIScale).

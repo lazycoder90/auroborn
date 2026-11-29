@@ -14,6 +14,8 @@ AuraLod.Budgets = {
 }
 
 AuraLod.MaxDistance = 150 -- lebih jauh dari ini: tanpa aura
+AuraLod.StickyFactor = 0.85 -- histeresis peringkat: yang sebelumnya full dihitung 15% lebih dekat
+AuraLod.StickyFactorLimit = 1.1 -- histeresis jarak: yang sebelumnya terlihat boleh sampai 110% batas
 
 -- Mengembalikan peta id -> "full" | "lite" | "none". Pemain lokal selalu full. Yang terdekat mendapat anggaran lebih dulu;
 -- seri jarak diputus id kecil (stabil, tidak berkedip).
@@ -21,16 +23,28 @@ function AuraLod.assign(
 	entries: { Entry },
 	fullBudget: number,
 	liteBudget: number,
-	maxDistance: number?
+	maxDistance: number?,
+	previous: { [number]: string }?
 ): { [number]: string }
 	local limit = maxDistance or AuraLod.MaxDistance
+	-- Histeresis (audit M11): yang sebelumnya `full` dianggap sedikit lebih dekat, dan yang sebelumnya tidak `none` boleh sedikit
+	-- melewati batas jarak, supaya pemain di sekitar batas peringkat/jarak tidak berkedip (rig dibangun ulang tiap detik).
+	local function effective(e: Entry): number
+		local was = if previous then previous[e.id] else nil
+		return if was == "full" then e.distance * AuraLod.StickyFactor else e.distance
+	end
+	local function limitFor(e: Entry): number
+		local was = if previous then previous[e.id] else nil
+		return if was ~= nil and was ~= "none" then limit * AuraLod.StickyFactorLimit else limit
+	end
 	local sorted = table.clone(entries)
 	table.sort(sorted, function(a, b)
 		if a.isLocal ~= b.isLocal then
 			return a.isLocal
 		end
-		if a.distance ~= b.distance then
-			return a.distance < b.distance
+		local da, db = effective(a), effective(b)
+		if da ~= db then
+			return da < db
 		end
 		return a.id < b.id
 	end)
@@ -38,7 +52,7 @@ function AuraLod.assign(
 	local full, lite = 0, 0
 	for _, entry in sorted do
 		local far = not entry.isLocal
-			and (entry.distance > limit or entry.distance ~= entry.distance)
+			and (entry.distance > limitFor(entry) or entry.distance ~= entry.distance)
 		if entry.isLocal or (not far and full < fullBudget) then
 			result[entry.id] = "full"
 			full += 1

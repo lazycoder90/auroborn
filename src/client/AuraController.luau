@@ -330,8 +330,8 @@ local function buildRig(player: Player)
 		table.insert(rig.extras, light)
 	end
 
-	-- Mahkota King (semua tingkat): bagian dari data Auras.Crown (hanya pada detail penuh).
-	if lod == "full" and player:GetAttribute("KingRank") == 1 then
+	-- Mahkota King (semua tingkat): bagian dari data Auras.Crown (detail penuh dan ringan).
+	if lod ~= "none" and player:GetAttribute("KingRank") == 1 then -- mahkota = identitas: tampil juga di detail ringan
 		makeStatue(rig, Auras.Crown, root, 1)
 	end
 
@@ -430,7 +430,12 @@ local function updateLod()
 			byId[player.UserId] = player
 		end
 	end
-	local assigned = AuraLod.assign(entries, budget.full, budget.lite, AuraLod.MaxDistance)
+	local lodSnapshot: { [number]: string } = {}
+	for player, level in lodOf do
+		lodSnapshot[player.UserId] = level
+	end
+	local assigned =
+		AuraLod.assign(entries, budget.full, budget.lite, AuraLod.MaxDistance, lodSnapshot)
 	for id, level in assigned do
 		local player = byId[id]
 		if player and (lodOf[player] or "full") ~= level then

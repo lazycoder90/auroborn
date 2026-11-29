@@ -282,9 +282,16 @@ function RealmUi.start()
 
 	-- Petunjuk sekali per sesi: ada realm terbuka yang bisa dimasuki pemain ini.
 	task.delay(10, function()
-		local ok, result = pcall(function()
-			return Remotes.func("GetRealm"):InvokeServer()
-		end)
+		local ok, result = false, nil
+		for _ = 1, 4 do -- data pemain bisa belum dimuat: coba lagi beberapa kali
+			ok, result = pcall(function()
+				return Remotes.func("GetRealm"):InvokeServer()
+			end)
+			if ok and result then
+				break
+			end
+			task.wait(5)
+		end
 		if ok and result and result.active then
 			local tier = localPlayer:GetAttribute("Tier")
 			if type(tier) == "number" and tier >= result.minTier then
