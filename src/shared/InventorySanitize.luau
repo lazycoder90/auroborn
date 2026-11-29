@@ -10,6 +10,7 @@ local Nest = require(script.Parent.Data.Nest)
 local Monetization = require(script.Parent.Data.Monetization)
 local ProductMath = require(script.Parent.ProductMath)
 local Products = require(script.Parent.Data.Products)
+local Realms = require(script.Parent.Data.Realms)
 local RoutineActions = require(script.Parent.RoutineActions)
 local RoutineMath = require(script.Parent.RoutineMath)
 local SecretRealmMath = require(script.Parent.SecretRealmMath)
@@ -101,6 +102,46 @@ end
 -- Memperbaiki `data` di tempat. Mengembalikan daftar perbaikan (kosong bila data sudah bersih).
 function InventorySanitize.repair(data: { [string]: any }): { string }
 	local repairs: { string } = {}
+
+	-- Field inti profil (audit M14): nilai korup (tier di luar rentang, Qi negatif/tak hingga, waktu jauh di masa depan) bisa membuat
+	-- Realms.getTier atau CultivationMath melempar galat di loop server. Hanya field yang ADA diperiksa (reconcile mengisi yang hilang).
+	local function clampField(
+		container: { [string]: any },
+		key: string,
+		lo: number,
+		hi: number,
+		integer: boolean
+	)
+		local v = container[key]
+		if v == nil then
+			return
+		end
+		local fixed: number
+		if type(v) ~= "number" or v ~= v then
+			fixed = lo
+		else
+			fixed = math.clamp(v, lo, hi)
+			if integer then
+				fixed = math.floor(fixed)
+			end
+		end
+		if fixed ~= v then
+			table.insert(repairs, `{key} diperbaiki`)
+			container[key] = fixed
+		end
+	end
+	local nowTs = os.time()
+	clampField(data, "tier", 1, Realms.TierCount, true)
+	clampField(data, "level", 1, Realms.LevelsPerTier, true)
+	clampField(data, "qi", 0, 1e12, false)
+	clampField(data, "createdAt", 0, nowTs, true)
+	clampField(data, "lastSeen", 0, nowTs, true)
+	clampField(data, "lastBreakthroughAt", 0, nowTs, true)
+	clampField(data, "breakthroughReadyAt", 0, nowTs + 30 * 86400, true)
+	if type(data.stats) == "table" then
+		clampField(data.stats, "qiGainedTotal", 0, 1e15, false)
+		clampField(data.stats, "qiGainedMonth", 0, 1e15, false)
+	end
 
 	local stones = InventorySanitize.amount(data.spiritStones, Config.MaxStones)
 	if stones ~= data.spiritStones then

@@ -38,7 +38,10 @@ local CURRENT_VERSION = Template.dataVersion
 
 local store: DataStore? = nil
 local storeOk, storeErr = pcall(function()
-	store = DataStoreService:GetDataStore(Config.DataStoreName)
+	-- Studio memakai store terpisah: uji di Studio (API aktif) tidak boleh menimpa profil produksi (audit M14).
+	store = DataStoreService:GetDataStore(
+		(if RunService:IsStudio() then "Studio_" else "") .. Config.DataStoreName
+	)
 end)
 if not storeOk then
 	warn(`[PlayerData] DataStore tidak tersedia: {storeErr}`)
@@ -211,8 +214,13 @@ local function onPlayerAdded(player: Player)
 	for attempt = 1, Config.LoadRetries do
 		local status, loaded, err = tryLoad(player)
 		if status == "ok" then
-			data = prepare(loaded)
-			break
+			local okPrepare, prepared = pcall(prepare, loaded)
+			if okPrepare then
+				data = prepared
+				break
+			end
+			-- Data tak terduga membuat prepare melempar galat: jangan matikan thread (pemain tanpa sesi); perlakukan sebagai gagal muat.
+			status, err = "error", `prepare gagal: {prepared}`
 		end
 
 		warn(

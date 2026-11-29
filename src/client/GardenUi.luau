@@ -784,6 +784,8 @@ function GardenUi.start()
 			elseif result.action == "egg_lost" then
 				if result.reason == "caught" then
 					say("Caught by the guardian! The egg returned to the nest.", false)
+				elseif result.reason == "teleport" then
+					say("The egg slipped away - you moved too fast to carry it.", false)
 				elseif result.returned == false then
 					say("You lost the egg (the nest was refilled).", false)
 				else

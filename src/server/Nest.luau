@@ -27,9 +27,11 @@ local World = require(script.Parent.World)
 
 local Nest = {}
 
+local TELEPORT_SPEED_FACTOR = 1.6 -- toleransi lompat/jatuh/lag terhadap WalkSpeed
+local TELEPORT_TOLERANCE = 12 -- stud tambahan (selisih posisi saat ambil)
 local CARRY_MAX_SECONDS = 180 -- telur curian kembali ke sarang bila tak sampai pulau dalam waktu ini
 
-type Carry = { egg: EggMath.Egg, fromBeast: string, since: number }
+type Carry = { egg: EggMath.Egg, fromBeast: string, since: number, fromPos: Vector3 }
 
 local nests: { [string]: EggActions.NestState } = {}
 -- Telur curian per pemain (1; atau 2 dengan game pass Carry Two).
@@ -189,7 +191,13 @@ local function onTake(player: Player, beastId: unknown)
 	if egg == nil then
 		return fail("nest_empty")
 	end
-	table.insert(list, { egg = egg, fromBeast = beastId, since = os.clock() })
+	local takeRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	table.insert(list, {
+		egg = egg,
+		fromBeast = beastId,
+		since = os.clock(),
+		fromPos = if takeRoot and takeRoot:IsA("BasePart") then takeRoot.Position else Vector3.zero,
+	})
 	carrying[player] = list
 	setCarryAttributes(player)
 	syncMound(beastId)
@@ -341,7 +349,24 @@ function Nest.start()
 			elseif oldest and os.clock() - oldest.since > CARRY_MAX_SECONDS then
 				dropCarry(player, "timeout")
 			elseif World.onOwnIsland(player) then
-				deliver(player, list)
+				-- Anti-teleport (audit M14): jarak dari titik ambil dibatasi kecepatan maksimum wajar x waktu + toleransi.
+				-- Posisi karakter dikendalikan klien; lompat instan ke pulau sendiri melewati penjaga, jadi telur kembali ke sarang.
+				local root = livingRoot(player)
+				local humanoid = player.Character
+					and player.Character:FindFirstChildOfClass("Humanoid")
+				local speed = math.max(if humanoid then humanoid.WalkSpeed else 16, 16)
+					* TELEPORT_SPEED_FACTOR
+				local travelled = if root and oldest
+					then (root.Position - oldest.fromPos).Magnitude
+					else 0
+				if
+					oldest
+					and travelled > speed * (os.clock() - oldest.since) + TELEPORT_TOLERANCE
+				then
+					dropCarry(player, "teleport")
+				else
+					deliver(player, list)
+				end
 			end
 		end
 	end)

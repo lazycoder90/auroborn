@@ -5110,6 +5110,67 @@ do
 	)
 end
 
+-- M14: sanitasi field inti profil
+do
+	print("")
+	print("Sanitasi field inti (M14)")
+	local ISc = shared("InventorySanitize")
+	local R14 = shared("Data/Realms")
+	local good = {
+		tier = 4,
+		level = 7,
+		qi = 1234.5,
+		createdAt = 1_700_000_000,
+		lastSeen = 1_700_000_500,
+		lastBreakthroughAt = 1_700_000_100,
+		breakthroughReadyAt = 0,
+		stats = { qiGainedTotal = 50, qiGainedMonth = 20 },
+	}
+	local keep = {}
+	for k, v in good do
+		keep[k] = if type(v) == "table" then table.clone(v) else v
+	end
+	ISc.repair(keep)
+	check(
+		keep.tier == 4
+			and keep.level == 7
+			and keep.qi == 1234.5
+			and keep.stats.qiGainedMonth == 20
+			and keep.createdAt == 1_700_000_000,
+		"nilai sah tidak diubah"
+	)
+	local bad = {
+		tier = 99,
+		level = -3,
+		qi = -5,
+		createdAt = 2 ^ 60,
+		lastSeen = 0 / 0,
+		lastBreakthroughAt = "x",
+		breakthroughReadyAt = 1e300,
+		stats = { qiGainedTotal = 0 / 0, qiGainedMonth = -7 },
+	}
+	ISc.repair(bad)
+	check(
+		bad.tier == R14.TierCount and bad.level == 1 and bad.qi == 0,
+		"tier/level/qi korup dijepit"
+	)
+	check(
+		bad.createdAt <= os.time() and bad.lastSeen == 0 and bad.lastBreakthroughAt == 0,
+		"waktu masa depan/NaN/teks diperbaiki"
+	)
+	check(
+		bad.breakthroughReadyAt <= os.time() + 30 * 86400,
+		"jeda terobosan tak masuk akal dijepit 30 hari"
+	)
+	check(bad.stats.qiGainedTotal == 0 and bad.stats.qiGainedMonth == 0, "statistik korup = 0")
+	local partial = { spiritStones = 5 }
+	local rep = ISc.repair(partial)
+	check(
+		partial.tier == nil and #rep == 0,
+		"field yang tidak ada tidak dibuat/diperbaiki oleh repair (reconcile yang mengisi)"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

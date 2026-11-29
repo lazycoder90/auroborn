@@ -266,6 +266,9 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 	end,
 
 	buy = function(player, _data, args)
+		if not RunService:IsStudio() then
+			return "Studio only (entitlement)"
+		end
 		local key = args[1]
 		if type(key) ~= "string" then
 			return "usage: /buy <key> [a] [b]"
@@ -281,6 +284,9 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 	end,
 
 	receipt = function(player, _data, args)
+		if not RunService:IsStudio() then
+			return "Studio only (entitlement)"
+		end
 		local key = args[1]
 		if type(key) ~= "string" then
 			return "usage: /receipt <key> [param]"
@@ -290,6 +296,9 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 	end,
 
 	buyagain = function(player, _data, args)
+		if not RunService:IsStudio() then
+			return "Studio only (entitlement)"
+		end
 		local key = args[1]
 		if type(key) ~= "string" then
 			return "usage: /buyagain <key>"
@@ -299,6 +308,9 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 	end,
 
 	pass = function(player, _data, args)
+		if not RunService:IsStudio() then
+			return "Studio only (entitlement)"
+		end
 		local key, state = args[1], args[2]
 		if type(key) ~= "string" or (state ~= "on" and state ~= "off") then
 			return "usage: /pass <key> <on|off>"

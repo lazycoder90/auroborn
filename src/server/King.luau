@@ -292,10 +292,22 @@ end
 
 -- Satu putaran: kirim skor, baca papan, tentukan periode yang baru berakhir (juga yang terlewat), sahkan yang jatuh tempo, terapkan keadaan.
 -- Di produksi tanpa DataStore yang sah (mode baca-saja) tidak melakukan apa pun, supaya tidak ada pemenang/hadiah dari skor lokal.
+local tickBody: () -> ()
+local ticking = false -- cegah putaran bersamaan (tiap pemain masuk memicu tick; DataStore terbatas)
+
 function King.tick()
-	if not KingStore.ensure() then
+	if ticking or not KingStore.ensure() then
 		return
 	end
+	ticking = true
+	local ok, err = pcall(tickBody :: any)
+	ticking = false
+	if not ok then
+		warn(`[King] tick gagal: {err}`)
+	end
+end
+
+tickBody = function()
 	for _, player in Players:GetPlayers() do
 		submitPlayer(player)
 	end

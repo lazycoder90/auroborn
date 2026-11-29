@@ -39,7 +39,7 @@ Monetization.onChanged = Movement.refresh
 Movement.start()
 Monetization.start()
 Elder.start()
-King.start()
+task.spawn(King.start) -- KingStore.init bisa menunggu DataStore (sampai ~9 dtk): jangan menahan modul lain (audit M14)
 SecretRealm.start()
 Season.start()
 DebugCommands.start()
