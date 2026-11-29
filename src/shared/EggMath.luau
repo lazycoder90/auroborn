@@ -1,0 +1,77 @@
+--!strict
+-- Rumus murni telur dan binatang (tanpa layanan Roblox, teruji di Lune).
+
+local Beasts = require(script.Parent.Data.Beasts)
+local Nest = require(script.Parent.Data.Nest)
+local Rarities = require(script.Parent.Data.Rarities)
+local Sizes = require(script.Parent.Data.Sizes)
+local WeightedRandom = require(script.Parent.Util.WeightedRandom)
+
+local EggMath = {}
+
+export type Egg = {
+	beastId: string,
+	rarity: number,
+	sizeId: number,
+}
+
+-- Undi telur untuk sarang `beastId`. `rng` menghasilkan 0 <= x < 1 (bawaan math.random).
+function EggMath.rollEgg(beastId: string, rng: (() -> number)?): Egg
+	local weights = Nest.RarityWeights[beastId]
+	assert(weights, `EggMath.rollEgg: sarang '{beastId}' tidak ada`)
+	local entries = {}
+	for _, w in weights do
+		table.insert(entries, { item = w.rarity, weight = w.weight })
+	end
+	local rarity = WeightedRandom.pick(entries, rng)
+	local sizeId = WeightedRandom.pick(Sizes.weightedEntries(), rng)
+	return { beastId = beastId, rarity = rarity, sizeId = sizeId }
+end
+
+-- Bentuk telur valid? (dipakai sanitasi dan validasi server)
+function EggMath.isValidEgg(value: unknown): boolean
+	if type(value) ~= "table" then
+		return false
+	end
+	local egg = value :: any
+	return type(egg.beastId) == "string"
+		and Beasts.ById[egg.beastId] ~= nil
+		and Nest.RarityWeights[egg.beastId] ~= nil
+		and type(egg.rarity) == "number"
+		and Rarities.List[egg.rarity] ~= nil
+		and egg.rarity == math.floor(egg.rarity)
+		and type(egg.sizeId) == "number"
+		and Sizes.List[egg.sizeId] ~= nil
+		and egg.sizeId == math.floor(egg.sizeId)
+end
+
+-- Sarang terbuka mulai tingkat kultivasi tertentu (Beasts.unlockTier).
+function EggMath.nestUnlocked(beastId: string, tier: number): boolean
+	local beast = Beasts.ById[beastId]
+	return beast ~= nil and Nest.RarityWeights[beastId] ~= nil and tier >= beast.unlockTier
+end
+
+-- Jumlah slot altar tetas menurut tingkat.
+function EggMath.hatchSlots(tier: number): number
+	return if tier >= Nest.HatchExtraSlotTier then Nest.HatchSlotsExtra else Nest.HatchSlotsBase
+end
+
+-- Lama tetas (detik, bulat >= 1): baseHatchSeconds x size.timeMult / kecepatan.
+function EggMath.hatchSeconds(egg: Egg, speedMultiplier: number?): number
+	local speed = speedMultiplier or 1
+	if speed ~= speed or speed <= 0 then
+		speed = 1
+	end
+	local beast = Beasts.get(egg.beastId)
+	return math.max(1, math.floor(beast.baseHatchSeconds * Sizes.get(egg.sizeId).timeMult / speed))
+end
+
+-- Qi per detik satu binatang: base x kelangkaan x ukuran.
+function EggMath.qiPerSecond(item: Egg): number
+	local beast = Beasts.get(item.beastId)
+	return beast.baseQiPerSecond
+		* Rarities.get(item.rarity).beastQiMult
+		* Sizes.get(item.sizeId).beastQiMult
+end
+
+return EggMath

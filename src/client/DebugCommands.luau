@@ -22,6 +22,9 @@ local COMMANDS = {
 	"grow",
 	"herb",
 	"brewdone",
+	"egg",
+	"hatchdone",
+	"nestrefill",
 }
 
 function DebugCommands.start()

@@ -38,6 +38,10 @@ local Config = {
 	ShopInteractDistance = 28, -- jarak maksimum ke kios toko / lapak jual
 	MaxStones = 9e15, -- batas aman presisi angka (2^53 ~ 9,007e15)
 	MaxItemCount = 1e6,
+
+	-- Sarang & telur (M5)
+	NestInteractDistance = 14, -- jarak maksimum ke sarang untuk mengambil telur
+	AltarInteractDistance = 22, -- jarak maksimum ke altar tetas di pulau sendiri
 	FurnaceInteractDistance = 22, -- jarak maksimum ke tungku pulau sendiri (diperiksa di server)
 	ReliefSeedHerbId = "moonleaf", -- bibit bantuan bila pemain buntu (tanpa uang, bibit, herbal, atau tanaman)
 

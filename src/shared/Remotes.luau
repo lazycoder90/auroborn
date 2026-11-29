@@ -23,6 +23,9 @@ local EVENTS = {
 	"FurnaceCollect", -- klien -> server: (slot: number, 0 = ambil semua yang siap)
 	"UsePill", -- klien -> server: (kunci pil "qi|N", jumlah: number?)
 	"EatHerb", -- klien -> server: (kunci herbal, jumlah: number?) makan mentah, hanya tingkat awal
+	"NestTake", -- klien -> server: (beastId: string) ambil 1 telur dari sarang
+	"EggPlace", -- klien -> server: (indeks telur di tas, slot altar)
+	"HatchCollect", -- klien -> server: (slot: number, 0 = ambil semua yang menetas)
 	"ShopStock", -- server -> klien: snapshot stok toko untuk pemain itu
 	"ActionResult", -- server -> klien: {action, ok, reason?, ...} hasil aksi kebun/toko
 }

@@ -24,11 +24,14 @@ export type Island = {
 	spawn: SpawnLocation,
 	plots: { BasePart },
 	furnace: BasePart,
+	altar: BasePart,
 	owner: Player?,
 }
 
 local Furnace = require(ReplicatedStorage.Shared.Data.Furnace)
+local EggActions = require(ReplicatedStorage.Shared.EggActions)
 local FurnaceActions = require(ReplicatedStorage.Shared.FurnaceActions)
+local NestData = require(ReplicatedStorage.Shared.Data.Nest)
 
 local ISLAND_COUNT = Config.MaxPlayers
 local HUB_RADIUS = 35
@@ -251,6 +254,27 @@ local function buildIsland(index: number, folder: Folder): Island
 	).CanCollide =
 		false
 
+	-- Altar tetas: batu + permata; label, cahaya, dan prompt digambar klien dari atribut.
+	local altar = block(
+		"Altar",
+		Vector3.new(6, 3, 6),
+		frame * CFrame.new(19.5, 1.5, 19.5),
+		Color3.fromRGB(84, 78, 104),
+		Enum.Material.Slate,
+		model
+	)
+	altar:SetAttribute("Kind", "Altar")
+	altar:SetAttribute("Slots", 0)
+	block(
+		"AltarGem",
+		Vector3.new(2, 2, 2),
+		frame * CFrame.new(19.5, 4.2, 19.5) * CFrame.Angles(math.rad(45), math.rad(45), 0),
+		Color3.fromRGB(150, 220, 255),
+		Enum.Material.Neon,
+		model
+	).CanCollide =
+		false
+
 	buildSign(model, frame * CFrame.new(0, 3, 21)).Name = "SignText"
 	lamp(model, (frame * CFrame.new(-19, 0, -19)).Position)
 	lamp(model, (frame * CFrame.new(19, 0, -19)).Position)
@@ -276,6 +300,7 @@ local function buildIsland(index: number, folder: Folder): Island
 		spawn = spawnPad,
 		plots = plots,
 		furnace = furnace,
+		altar = altar,
 		owner = nil,
 	}
 end
@@ -439,7 +464,16 @@ local function release(player: Player)
 			island.furnace:SetAttribute(`S{slot}{suffix}`, nil)
 		end
 	end
+	island.altar:SetAttribute("Slots", 0)
+	for slot = 1, NestData.HatchSlotsExtra do
+		for _, suffix in { "ReadyAt", "BeastId", "Rarity", "SizeId" } do
+			island.altar:SetAttribute(`S{slot}{suffix}`, nil)
+		end
+	end
 end
+
+-- Didefinisikan di bawah (butuh tabel nestParts); dideklarasikan di sini karena World.start memakainya.
+local buildNest: (folder: Folder, beastId: string, angle: number, color: Color3) -> ()
 
 function World.start()
 	-- Hapus Baseplate/SpawnLocation bawaan template; dunia dibangun dari kode.
@@ -457,6 +491,10 @@ function World.start()
 	for index = 1, ISLAND_COUNT do
 		table.insert(islands, buildIsland(index, islandFolder))
 	end
+	-- Sarang di sela pulau 1-2 (ayam) dan 5-6 (serigala).
+	local step = 2 * math.pi / ISLAND_COUNT
+	buildNest(root, "spirit_chicken", step * 0.5, Color3.fromRGB(110, 150, 80))
+	buildNest(root, "spirit_wolf", step * 4.5, Color3.fromRGB(110, 120, 150))
 
 	Players.PlayerAdded:Connect(assign)
 	Players.PlayerRemoving:Connect(release)
@@ -492,6 +530,134 @@ function World.isNear(player: Player, position: Vector3?, maxDistance: number): 
 		return false
 	end
 	return (root.Position - position).Magnitude <= maxDistance
+end
+
+function World.altarPosition(player: Player): Vector3?
+	local island = islandOf[player]
+	return island and island.altar.Position
+end
+
+-- Apakah karakter pemain berada di atas pulau MILIKNYA? (tempat aman: telur curian masuk tas)
+function World.onOwnIsland(player: Player): boolean
+	local island = islandOf[player]
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local base = island and island.model:FindFirstChild("Base")
+	if
+		island == nil
+		or root == nil
+		or base == nil
+		or not root:IsA("BasePart")
+		or not base:IsA("BasePart")
+	then
+		return false
+	end
+	local rel = base.CFrame:PointToObjectSpace(root.Position)
+	return math.abs(rel.X) <= ISLAND_SIZE / 2
+		and math.abs(rel.Z) <= ISLAND_SIZE / 2
+		and rel.Y >= -2
+		and rel.Y <= 14
+end
+
+-- Menyalin keadaan altar tetas ke atribut (dilihat semua klien).
+function World.syncAltar(
+	player: Player,
+	hatchery: { [string]: EggActions.Incubation },
+	capacity: number
+)
+	local island = islandOf[player]
+	if not island then
+		return
+	end
+	island.altar:SetAttribute("Slots", capacity)
+	for slot = 1, NestData.HatchSlotsExtra do
+		local inc = hatchery[tostring(slot)]
+		island.altar:SetAttribute(`S{slot}ReadyAt`, if inc then inc.readyAt else nil)
+		island.altar:SetAttribute(`S{slot}BeastId`, if inc then inc.egg.beastId else nil)
+		island.altar:SetAttribute(`S{slot}Rarity`, if inc then inc.egg.rarity else nil)
+		island.altar:SetAttribute(`S{slot}SizeId`, if inc then inc.egg.sizeId else nil)
+	end
+end
+
+-- Bagian dunia tiap sarang (dipakai server/Nest untuk penjaga dan pengambilan telur).
+export type NestParts = {
+	beastId: string,
+	mound: BasePart,
+	guardian: BasePart,
+	home: Vector3,
+}
+local nestParts: { [string]: NestParts } = {}
+
+function World.nests(): { [string]: NestParts }
+	return nestParts
+end
+
+-- Sarang di luar hub, di sela dua pulau, terhubung jembatan dari hub.
+function buildNest(folder: Folder, beastId: string, angle: number, color: Color3)
+	local radius = 66
+	local dir = Vector3.new(math.sin(angle), 0, math.cos(angle))
+	local center = dir * radius
+	local model = make("Model", { Name = `Nest_{beastId}` }, folder)
+	block(
+		"NestBase",
+		Vector3.new(26, 2, 26),
+		CFrame.new(center.X, -1, center.Z),
+		Color3.fromRGB(70, 60, 62),
+		Enum.Material.Ground,
+		model
+	)
+	local bridgeLength = (radius - 13) - HUB_RADIUS + 1
+	block(
+		"NestBridge",
+		Vector3.new(6, 1, bridgeLength),
+		CFrame.lookAt(
+			dir * (HUB_RADIUS + bridgeLength / 2 - 0.5) + Vector3.new(0, -0.5, 0),
+			Vector3.new(0, -0.5, 0)
+		),
+		Color3.fromRGB(88, 70, 60),
+		Enum.Material.WoodPlanks,
+		model
+	)
+	local mound = block(
+		`NestMound_{beastId}`,
+		Vector3.new(7, 2.4, 7),
+		CFrame.new(center.X, 1.2, center.Z),
+		color,
+		Enum.Material.Grass,
+		model
+	)
+	mound:SetAttribute("Kind", "Nest")
+	mound:SetAttribute("BeastId", beastId)
+	mound:SetAttribute("Eggs", 0)
+	mound:SetAttribute("RefillAt", 0)
+	lamp(model, center + Vector3.new(10, 0, 10))
+	lamp(model, center + Vector3.new(-10, 0, 10))
+
+	local home = center + Vector3.new(0, 3.6, 8)
+	local guardian = make("Part", {
+		Name = `Guardian_{beastId}`,
+		Size = Vector3.new(5, 5, 7),
+		CFrame = CFrame.new(home),
+		Color = color:Lerp(Color3.fromRGB(30, 20, 40), 0.35),
+		Material = Enum.Material.SmoothPlastic,
+		Anchored = true,
+		CanCollide = false,
+	}, model)
+	guardian:SetAttribute("Kind", "Guardian")
+	guardian:SetAttribute("BeastId", beastId)
+	guardian:SetAttribute("State", "patrol")
+	local eyes = make("Part", {
+		Name = "Eyes",
+		Size = Vector3.new(3.4, 0.9, 0.4),
+		CFrame = guardian.CFrame * CFrame.new(0, 1, -3.6),
+		Color = Color3.fromRGB(255, 70, 70),
+		Material = Enum.Material.Neon,
+		Anchored = false,
+		CanCollide = false,
+		Massless = true,
+	}, model)
+	make("WeldConstraint", { Part0 = guardian, Part1 = eyes }, guardian)
+
+	nestParts[beastId] = { beastId = beastId, mound = mound, guardian = guardian, home = home }
 end
 
 function World.furnacePosition(player: Player): Vector3?

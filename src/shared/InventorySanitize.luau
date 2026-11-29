@@ -4,6 +4,8 @@
 -- Mencegah data lama/rusak/diedit memuat angka sampah, dan mencegah NaN tersimpan.
 
 local Config = require(script.Parent.Config)
+local EggMath = require(script.Parent.EggMath)
+local Nest = require(script.Parent.Data.Nest)
 local Furnace = require(script.Parent.Data.Furnace)
 local FurnaceMath = require(script.Parent.FurnaceMath)
 local Herbs = require(script.Parent.Data.Herbs)
@@ -158,6 +160,86 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 		table.insert(repairs, "furnace: bukan tabel, dikosongkan")
 	end
 	data.furnace = furnace
+
+	-- Telur, binatang, dan altar tetas (M5): hanya entri valid dan dalam batas (telur tidak punya identitas, jadi tidak ada cek lintas tempat).
+	local eggs: { any } = {}
+	if type(data.eggs) == "table" then
+		for _, egg in data.eggs :: { any } do
+			if EggMath.isValidEgg(egg) and #eggs < Nest.MaxEggs then
+				table.insert(
+					eggs,
+					{ beastId = egg.beastId, rarity = egg.rarity, sizeId = egg.sizeId }
+				)
+			else
+				table.insert(repairs, "eggs: telur tidak valid / melebihi batas dibuang")
+			end
+		end
+	elseif data.eggs ~= nil then
+		table.insert(repairs, "eggs: bukan tabel, dikosongkan")
+	end
+	data.eggs = eggs
+
+	local beasts: { any } = {}
+	if type(data.beasts) == "table" then
+		for _, b in data.beasts :: { any } do
+			if EggMath.isValidEgg(b) and #beasts < Nest.MaxBeasts then
+				local hatchedAt = if type(b.hatchedAt) == "number"
+						and b.hatchedAt == b.hatchedAt
+					then b.hatchedAt
+					else 0
+				table.insert(beasts, {
+					beastId = b.beastId,
+					rarity = b.rarity,
+					sizeId = b.sizeId,
+					hatchedAt = hatchedAt,
+				})
+			else
+				table.insert(repairs, "beasts: binatang tidak valid / melebihi batas dibuang")
+			end
+		end
+	elseif data.beasts ~= nil then
+		table.insert(repairs, "beasts: bukan tabel, dikosongkan")
+	end
+	data.beasts = beasts
+
+	local hatchery: { [string]: any } = {}
+	if type(data.hatchery) == "table" then
+		for key, inc in data.hatchery :: { [any]: any } do
+			local index = tonumber(key)
+			if
+				type(key) == "string"
+				and index ~= nil
+				and index == math.floor(index)
+				and index >= 1
+				and index <= Nest.HatchSlotsExtra
+				and key == tostring(index)
+				and type(inc) == "table"
+				and EggMath.isValidEgg(inc.egg)
+				and type(inc.startedAt) == "number"
+				and type(inc.readyAt) == "number"
+				and inc.startedAt == inc.startedAt
+				and inc.readyAt == inc.readyAt
+				and inc.readyAt >= inc.startedAt
+				and inc.readyAt < math.huge
+				and inc.startedAt > -math.huge
+			then
+				hatchery[key] = {
+					egg = {
+						beastId = inc.egg.beastId,
+						rarity = inc.egg.rarity,
+						sizeId = inc.egg.sizeId,
+					},
+					startedAt = inc.startedAt,
+					readyAt = inc.readyAt,
+				}
+			else
+				table.insert(repairs, `hatchery.{tostring(key)}: inkubasi tidak valid dibuang`)
+			end
+		end
+	elseif data.hatchery ~= nil then
+		table.insert(repairs, "hatchery: bukan tabel, dikosongkan")
+	end
+	data.hatchery = hatchery
 
 	return repairs
 end

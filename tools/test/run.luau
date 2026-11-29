@@ -1941,6 +1941,317 @@ do
 	)
 end
 
+-- M5: telur, altar tetas, sarang, binatang
+do
+	print("M5 telur dan binatang")
+	local EM = shared("EggMath")
+	local EA = shared("EggActions")
+	local NestData = shared("Data/Nest")
+	local BeastsData = shared("Data/Beasts")
+
+	local function newData(tier)
+		return { tier = tier, eggs = {}, beasts = {}, hatchery = {} }
+	end
+
+	-- Undian: hanya kelangkaan yang diizinkan sarang, distribusi mendekati bobot
+	local seen = {}
+	local rngState = 12345
+	local function rng()
+		rngState = (rngState * 48271) % 2147483647
+		return rngState / 2147483647
+	end
+	local counts = { 0, 0, 0, 0, 0, 0 }
+	for _ = 1, 4000 do
+		local egg = EM.rollEgg("spirit_chicken", rng)
+		counts[egg.rarity] += 1
+		seen[egg.sizeId] = true
+	end
+	check(
+		counts[4] == 0 and counts[5] == 0 and counts[6] == 0,
+		"sarang ayam tidak menjatuhkan epic ke atas"
+	)
+	check(approx(counts[1] / 4000, 0.70, 0.04), `ayam common sekitar 70% ({counts[1] / 40}%)`)
+	check(approx(counts[3] / 4000, 0.05, 0.02), "ayam rare sekitar 5%")
+	local distinctSizes = 0
+	for _ in seen do
+		distinctSizes += 1
+	end
+	check(
+		distinctSizes >= 4,
+		`ukuran telur ikut diundi ({distinctSizes} ukuran berbeda dari 4000 undian)`
+	)
+	local wolfEpic = 0
+	for _ = 1, 4000 do
+		if EM.rollEgg("spirit_wolf", rng).rarity == 4 then
+			wolfEpic += 1
+		end
+	end
+	check(wolfEpic > 0, "sarang serigala bisa menjatuhkan epic")
+	check(not pcall(EM.rollEgg, "young_dragon"), "sarang yang belum ada: galat jelas")
+
+	-- Validasi bentuk
+	check(EM.isValidEgg({ beastId = "spirit_chicken", rarity = 1, sizeId = 3 }), "telur valid")
+	for _, bad in
+		{
+			{ beastId = "spirit_chicken", rarity = 0, sizeId = 3 },
+			{ beastId = "spirit_chicken", rarity = 1.5, sizeId = 3 },
+			{ beastId = "spirit_chicken", rarity = 1, sizeId = 99 },
+			{ beastId = "young_dragon", rarity = 1, sizeId = 3 },
+			{ beastId = "nope", rarity = 1, sizeId = 3 },
+			{ beastId = "spirit_chicken", rarity = 0 / 0, sizeId = 3 },
+			{ beastId = 5, rarity = 1, sizeId = 3 },
+		}
+	do
+		check(
+			not EM.isValidEgg(bad),
+			`telur tidak valid ditolak ({tostring(bad.beastId)}/{tostring(bad.rarity)}/{tostring(
+				bad.sizeId
+			)})`
+		)
+	end
+	check(not EM.isValidEgg("x") and not EM.isValidEgg(nil), "bukan tabel ditolak")
+
+	-- Pembukaan sarang dan slot
+	check(
+		EM.nestUnlocked("spirit_chicken", 1) and not EM.nestUnlocked("spirit_wolf", 2),
+		"ayam sejak tingkat 1, serigala belum di tingkat 2"
+	)
+	check(EM.nestUnlocked("spirit_wolf", 3), "serigala terbuka di tingkat 3")
+	check(not EM.nestUnlocked("young_dragon", 8), "naga belum punya sarang (M9)")
+	check(
+		EM.hatchSlots(1) == 1 and EM.hatchSlots(3) == 1 and EM.hatchSlots(4) == 2,
+		"slot altar: 1 lalu 2 di Golden Core"
+	)
+
+	-- Rumus
+	local e = { beastId = "spirit_chicken", rarity = 2, sizeId = 3 }
+	check(EM.hatchSeconds(e) == 120, "tetas ayam ukuran Normal = 120 dtk")
+	check(
+		EM.hatchSeconds(e, 2) == 60
+			and EM.hatchSeconds(e, 0 / 0) == 120
+			and EM.hatchSeconds(e, -1) == 120,
+		"kecepatan: x2 separuh; NaN/negatif diabaikan"
+	)
+	check(approx(EM.qiPerSecond(e), 0.03 * 1.5 * 1, 1e-9), "Qi/detik ayam uncommon Normal = 0,045")
+
+	-- Aksi tas -> altar -> binatang
+	local d = newData(1)
+	check(EA.addEgg(d, e) and #d.eggs == 1, "addEgg masuk tas")
+	check(
+		select(2, EA.addEgg(d, { beastId = "x", rarity = 1, sizeId = 3 })) == "bad_egg"
+			and #d.eggs == 1,
+		"addEgg telur rusak ditolak"
+	)
+	for _ = 1, 20 do
+		EA.addEgg(d, e)
+	end
+	check(
+		#d.eggs == NestData.MaxEggs and select(2, EA.addEgg(d, e)) == "eggs_full",
+		"tas telur penuh: eggs_full"
+	)
+	local before = #d.eggs
+	check(
+		select(2, EA.place(d, 0, 1, 100)) == "bad_egg"
+			and select(2, EA.place(d, before + 1, 1, 100)) == "bad_egg",
+		"place indeks luar: bad_egg"
+	)
+	check(
+		select(2, EA.place(d, 1, 2, 100)) == "bad_slot"
+			and select(2, EA.place(d, 1, 0 / 0, 100)) == "bad_slot"
+			and select(2, EA.place(d, 1, 1.5, 100)) == "bad_slot",
+		"place slot 2 di tingkat 1 / NaN / pecahan: bad_slot"
+	)
+	check(#d.eggs == before and next(d.hatchery) == nil, "penolakan tidak mengubah data")
+	check(EA.place(d, 1, 1, 100), "place ke slot 1")
+	check(
+		#d.eggs == before - 1 and d.hatchery["1"].readyAt == 220,
+		"telur pindah ke altar, siap 120 dtk kemudian"
+	)
+	check(select(2, EA.place(d, 1, 1, 101)) == "occupied", "slot terisi: occupied")
+	check(
+		select(2, EA.collect(d, 1, 219)) == "not_ready" and d.hatchery["1"] ~= nil,
+		"collect sebelum siap: not_ready"
+	)
+	check(
+		select(2, EA.collect(d, 2, 300)) == "bad_slot"
+			and select(2, EA.collect(d, 0 / 0, 300)) == "bad_slot",
+		"collect slot di luar kapasitas / NaN: bad_slot"
+	)
+	d.tier = 4
+	check(select(2, EA.collect(d, 2, 300)) == "empty", "slot 2 kosong: empty")
+	d.tier = 1
+	-- beasts_full: telur tidak boleh hilang
+	for i = 1, NestData.MaxBeasts do
+		d.beasts[i] = { beastId = "spirit_chicken", rarity = 1, sizeId = 3, hatchedAt = 0 }
+	end
+	local beastRes, why = EA.collect(d, 1, 300)
+	check(
+		beastRes == nil and why == "beasts_full" and d.hatchery["1"] ~= nil,
+		"binatang penuh: telur tetap di altar"
+	)
+	d.beasts = {}
+	local got = EA.collect(d, 1, 220)
+	check(
+		got ~= nil and got.beastId == "spirit_chicken" and d.hatchery["1"] == nil and #d.beasts == 1,
+		"collect tepat di readyAt: binatang masuk, altar kosong"
+	)
+	check(approx(EA.totalQiPerSecond(d), 0.045, 1e-9), "total Qi/detik dari binatang")
+
+	-- Sarang
+	local nest = { beastId = "spirit_chicken", eggs = {}, lastRefillAt = 0 }
+	EA.refillNest(nest, 1000, rng)
+	check(
+		#nest.eggs == NestData.EggsPerNest and nest.lastRefillAt == 1000,
+		"refill mengisi penuh dan mencatat waktu"
+	)
+	check(
+		not EA.refillDue(nest, 1000 + NestData.RefillSeconds - 1)
+			and EA.refillDue(nest, 1000 + NestData.RefillSeconds),
+		"refillDue tepat 300 dtk"
+	)
+	check(not EA.refillDue(nest, 500), "jam mundur: belum waktunya")
+	local taken = EA.takeFromNest(nest)
+	check(taken ~= nil and #nest.eggs == NestData.EggsPerNest - 1, "takeFromNest mengurangi 1")
+	EA.returnToNest(nest, taken :: any)
+	check(#nest.eggs == NestData.EggsPerNest, "returnToNest mengembalikan")
+	local extra = EA.returnToNest(nest, { beastId = "spirit_chicken", rarity = 1, sizeId = 3 })
+	check(
+		extra == false and #nest.eggs == NestData.EggsPerNest,
+		"returnToNest tidak melebihi isi ulang (anti-duplikasi) dan melapor false"
+	)
+	check(
+		EA.returnToNest({ beastId = "spirit_chicken", eggs = {}, lastRefillAt = 0 }, e) == true,
+		"returnToNest pada sarang tidak penuh: true"
+	)
+	for _ = 1, 10 do
+		EA.takeFromNest(nest)
+	end
+	check(EA.takeFromNest(nest) == nil, "sarang kosong: nil")
+
+	-- Konservasi: telur tidak tercipta/hilang dalam aksi acak (fuzz)
+	for seed = 1, 200 do
+		math.randomseed(seed)
+		local fd = newData(math.random(1, 8))
+		local created = 0
+		for _ = 1, 120 do
+			local op = math.random(1, 4)
+			if op == 1 then
+				local ok = EA.addEgg(fd, EM.rollEgg("spirit_chicken", math.random))
+				if ok then
+					created += 1
+				end
+			elseif op == 2 then
+				EA.place(fd, math.random(-1, 14), math.random(-1, 3), os.time())
+			elseif op == 3 then
+				EA.collect(fd, math.random(-1, 3), os.time() + math.random(0, 400))
+			else
+				fd.tier = math.random(1, 8)
+			end
+		end
+		local eggsTotal = #fd.eggs + #fd.beasts
+		for _ in fd.hatchery do
+			eggsTotal += 1
+		end
+		check(
+			eggsTotal == created,
+			`fuzz {seed}: telur+binatang+inkubasi = yang dibuat ({eggsTotal}/{created})`
+		)
+	end
+
+	-- Sanitasi
+	local dirty = {
+		eggs = { e, { beastId = "x", rarity = 1, sizeId = 3 }, "rusak" },
+		beasts = {
+			{ beastId = "spirit_wolf", rarity = 2, sizeId = 3, hatchedAt = 0 / 0 },
+			{ beastId = "spirit_wolf", rarity = 9, sizeId = 3 },
+		},
+		hatchery = {
+			["1"] = { egg = e, startedAt = 10, readyAt = 20 },
+			["3"] = { egg = e, startedAt = 10, readyAt = 20 },
+			["2"] = { egg = e, startedAt = 30, readyAt = 20 },
+			["01"] = { egg = e, startedAt = 10, readyAt = 20 },
+			["x"] = 5,
+		},
+		herbs = {},
+		seeds = {},
+		plots = {},
+		pills = {},
+		furnace = {},
+		spiritStones = 1,
+	}
+	local reps = IS.repair(dirty)
+	check(
+		#dirty.eggs == 1 and #dirty.beasts == 1 and dirty.beasts[1].hatchedAt == 0,
+		"sanitasi telur/binatang: rusak dibuang, NaN hatchedAt jadi 0"
+	)
+	check(
+		dirty.hatchery["1"] ~= nil
+			and dirty.hatchery["2"] == nil
+			and dirty.hatchery["3"] == nil
+			and dirty.hatchery["01"] == nil
+			and dirty.hatchery["x"] == nil,
+		"sanitasi altar: hanya slot kanonik 1..2 yang konsisten"
+	)
+	check(#reps > 0, "sanitasi M5 melaporkan perbaikan")
+	local inf = {
+		eggs = {},
+		beasts = {},
+		hatchery = { ["1"] = { egg = e, startedAt = 10, readyAt = math.huge } },
+		herbs = {},
+		seeds = {},
+		plots = {},
+		pills = {},
+		furnace = {},
+		spiritStones = 1,
+	}
+	IS.repair(inf)
+	check(
+		inf.hatchery["1"] == nil,
+		"sanitasi: readyAt tak hingga dibuang (tidak mengunci slot selamanya)"
+	)
+	-- Setelah tingkat turun (hanya debug), inkubasi di slot 2 tetap bisa diambil
+	local low = {
+		tier = 1,
+		eggs = {},
+		beasts = {},
+		hatchery = { ["2"] = { egg = e, startedAt = 0, readyAt = 5 } },
+	}
+	check(
+		EA.collect(low, 2, 10) ~= nil and low.hatchery["2"] == nil,
+		"inkubasi di slot di atas kapasitas tetap bisa diambil (telur tidak terkunci)"
+	)
+	local old = { spiritStones = 5, seeds = {}, herbs = {}, plots = {} }
+	IS.repair(old)
+	check(
+		type(old.eggs) == "table" and type(old.beasts) == "table" and type(old.hatchery) == "table",
+		"profil lama: telur/binatang/altar dibuat kosong"
+	)
+	local overfull = {
+		eggs = {},
+		beasts = {},
+		hatchery = {},
+		herbs = {},
+		seeds = {},
+		plots = {},
+		pills = {},
+		furnace = {},
+		spiritStones = 1,
+	}
+	for _ = 1, 50 do
+		table.insert(overfull.eggs, e)
+		table.insert(
+			overfull.beasts,
+			{ beastId = "spirit_chicken", rarity = 1, sizeId = 3, hatchedAt = 0 }
+		)
+	end
+	IS.repair(overfull)
+	check(
+		#overfull.eggs == NestData.MaxEggs and #overfull.beasts == NestData.MaxBeasts,
+		"sanitasi memotong ke batas tas"
+	)
+	check(BeastsData.ById.spirit_chicken ~= nil, "data binatang ada")
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

@@ -49,8 +49,8 @@ local REASONS: { [string]: string } = {
 	bad_item = "Invalid item.",
 	-- Tungku dan pil
 	locked_furnace = "Your furnace is not unlocked yet.",
-	bad_slot = "That furnace slot is not available.",
-	occupied = "That furnace slot is busy.",
+	bad_slot = "That slot is not available.",
+	occupied = "That slot is busy.",
 	no_herb = "You do not have that herb.",
 	no_recipe = "No recipe at your current tier.",
 	already_have = "You already hold a Breakthrough Pill.",
@@ -59,6 +59,14 @@ local REASONS: { [string]: string } = {
 	no_pill = "You do not have that pill.",
 	not_usable = "That pill cannot be used this way.",
 	qi_full = "Your Qi is full. Break through first.",
+	-- Sarang, telur, altar
+	already_carrying = "You are already carrying an egg.",
+	stunned = "You are stunned!",
+	eggs_full = "Your egg bag is full.",
+	nest_empty = "This nest is empty. Wait for the bell.",
+	beasts_full = "You cannot keep more beasts.",
+	empty = "Nothing in that slot.",
+	bad_egg = "That egg is not available.",
 	not_allowed = "You can only eat raw herbs at the Mortal tier.",
 	bad_count = "Invalid amount.",
 }
@@ -590,9 +598,11 @@ function GardenUi.start()
 	end
 
 	local function hideFurnacePanel()
-		local furnacePanel = gui:FindFirstChild("Furnace")
-		if furnacePanel and furnacePanel:IsA("Frame") then
-			furnacePanel.Visible = false
+		for _, name in { "Furnace", "Hatchery" } do
+			local panel = gui:FindFirstChild(name)
+			if panel and panel:IsA("Frame") then
+				panel.Visible = false
+			end
 		end
 	end
 
@@ -656,6 +666,22 @@ function GardenUi.start()
 				say(`Sold {result.count} for {NumberFormat.compact(result.earned)} Spirit Stones`)
 			elseif result.action == "relief" then
 				say("A kind elder gifts you a seed.")
+			elseif result.action == "nest_take" then
+				say("Egg stolen! Run to your island before the guardian catches you!")
+			elseif result.action == "egg_deliver" then
+				say("Egg secured in your bag!")
+			elseif result.action == "egg_lost" then
+				if result.reason == "caught" then
+					say("Caught by the guardian! The egg returned to the nest.", false)
+				elseif result.returned == false then
+					say("You lost the egg (the nest was refilled).", false)
+				else
+					say("You lost the egg. It returned to the nest.", false)
+				end
+			elseif result.action == "hatch_place" then
+				say(`Incubating ({NumberFormat.clock(result.seconds)})`)
+			elseif result.action == "hatch_collect" then
+				say(`{result.count} beast(s) hatched!`)
 			elseif result.action == "brew" then
 				say(`Brewing started ({NumberFormat.clock(result.seconds)})`)
 			elseif result.action == "collect" then

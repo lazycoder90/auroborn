@@ -1,0 +1,44 @@
+--!strict
+-- Angka sarang, penjaga, dan altar tetas (M5). Diseimbangkan penuh di M11.
+
+local Nest = {}
+
+Nest.RefillSeconds = 300 -- lonceng reset se-server tiap 5 menit (selaras rotasi toko)
+Nest.EggsPerNest = 4 -- telur per sarang tiap isi ulang
+
+-- Bobot kelangkaan telur per binatang (id kelangkaan -> bobot). Sarang tingkat rendah tidak menjatuhkan telur epic ke atas.
+Nest.RarityWeights = {
+	spirit_chicken = {
+		{ rarity = 1, weight = 70 },
+		{ rarity = 2, weight = 25 },
+		{ rarity = 3, weight = 5 },
+	},
+	spirit_wolf = {
+		{ rarity = 1, weight = 50 },
+		{ rarity = 2, weight = 30 },
+		{ rarity = 3, weight = 15 },
+		{ rarity = 4, weight = 5 },
+	},
+} :: { [string]: { { rarity: number, weight: number } } }
+
+-- Sarang yang ada saat ini (binatang lain menyusul di M9).
+Nest.BeastIds = { "spirit_chicken", "spirit_wolf" }
+
+Nest.Guardian = {
+	ChaseSpeed = 20, -- stud/detik (pemain berlari 16)
+	ReactionSeconds = 0.8, -- jeda sebelum penjaga sadar telur dicuri
+	PatrolSpeed = 6,
+	PatrolRadius = 14,
+	CatchRadius = 4.5,
+	StunSeconds = 3,
+	GiveUpDistance = 50, -- penjaga kembali ke sarang bila target lebih jauh dari ini dari sarang
+}
+
+Nest.HatchSlotsBase = 1
+Nest.HatchSlotsExtra = 2 -- mulai tingkat ExtraSlotTier
+Nest.HatchExtraSlotTier = 4
+Nest.MaxEggs = 12 -- telur di tas
+Nest.MaxBeasts = 12 -- binatang yang dimiliki
+Nest.BeastTickSeconds = 5 -- Qi binatang diberikan tiap interval ini
+
+return Nest

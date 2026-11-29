@@ -14,6 +14,9 @@
 --   /grow                  semua tanaman langsung siap panen
 --   /herb <herbId> [ukuran 1-6] [n]   beri herbal panen (mis. /herb jade_bamboo 3 3)
 --   /brewdone              semua seduhan tungku langsung siap
+--   /egg [beastId] [rarity 1-6] [size 1-6]   beri telur ke tas (mis. /egg spirit_wolf 3 4)
+--   /hatchdone             semua telur di altar langsung menetas
+--   /nestrefill            isi ulang semua sarang sekarang
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -28,7 +31,11 @@ local Realms = require(Shared.Data.Realms)
 local Remotes = require(Shared.Remotes)
 local Cultivation = require(script.Parent.Cultivation)
 local Furnace = require(script.Parent.Furnace)
+local EggActions = require(Shared.EggActions)
+local EggMath = require(Shared.EggMath)
 local Garden = require(script.Parent.Garden)
+local Hatch = require(script.Parent.Hatch)
+local Nest = require(script.Parent.Nest)
 local PlayerData = require(script.Parent.PlayerData)
 
 local DebugCommands = {}
@@ -166,6 +173,36 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 		end
 		Furnace.refresh(player)
 		return `{n} brew(s) ready`
+	end,
+
+	egg = function(player, data, args)
+		local first = args[1]
+		local beastId: string = if type(first) == "string" then first else "spirit_chicken"
+		local rarity = toNumber(args[2]) or 1
+		local sizeId = toNumber(args[3]) or 3
+		local egg = { beastId = beastId, rarity = rarity, sizeId = sizeId }
+		if not EggMath.isValidEgg(egg) then
+			return "usage: /egg [spirit_chicken|spirit_wolf] [rarity 1-6] [size 1-6]"
+		end
+		local ok, reason = EggActions.addEgg(data, egg)
+		Hatch.refresh(player)
+		return if ok then `+1 egg {beastId} r{rarity} s{sizeId}` else `not added: {reason}`
+	end,
+
+	hatchdone = function(player, data, _args)
+		local now = os.time()
+		local n = 0
+		for _, inc in data.hatchery do
+			inc.readyAt = now
+			n += 1
+		end
+		Hatch.refresh(player)
+		return `{n} egg(s) ready to collect`
+	end,
+
+	nestrefill = function(_player, _data, _args)
+		Nest.forceRefill()
+		return "nests refilled"
 	end,
 
 	resetme = function(player, data, _args)
