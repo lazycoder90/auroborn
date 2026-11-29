@@ -87,6 +87,13 @@ function RoutineUi.start()
 				table.insert(parts, `{setName}:{id}:{set.claimed[id] == true}:{done}`)
 			end
 		end
+		local bank = RoutineMath.offlineBank(
+			routine.offlineCredit,
+			routine.offlineCreditAt,
+			os.time(),
+			ProductMath.offlineCapSeconds(data.monetization)
+		)
+		table.insert(parts, `b{math.floor(bank / 360)}`) -- bank berubah per 0,1 jam: daftar ikut diperbarui
 		local signature = table.concat(parts, ";")
 		if signature ~= lastSignature then
 			lastSignature = signature
@@ -94,12 +101,6 @@ function RoutineUi.start()
 			table.clear(progressLabels)
 			local order = 1
 			local nextReward = RoutineMath.loginReward(routine.streak + 1)
-			local bank = RoutineMath.offlineBank(
-				routine.offlineCredit,
-				routine.offlineCreditAt,
-				os.time(),
-				ProductMath.offlineCapSeconds(data.monetization)
-			)
 			subtitle.Text =
 				`Streak {routine.streak}d. Tomorrow: {nextReward.stones} stones{if nextReward.egg
 					then " + a rare egg"
@@ -263,6 +264,15 @@ function RoutineUi.start()
 		end
 	end)
 	updateTracker()
+	-- Bank offline terisi pelan: segarkan panel yang sedang terbuka tiap 30 detik (daftar hanya dibangun ulang bila berubah).
+	task.spawn(function()
+		while true do
+			task.wait(30)
+			if frame.Visible then
+				rebuild()
+			end
+		end
+	end)
 end
 
 return RoutineUi

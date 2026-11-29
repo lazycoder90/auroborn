@@ -65,6 +65,7 @@ local function setMeditating(player: Player, value: boolean)
 		meditating[player] = true
 	else
 		meditating[player] = nil
+		player:SetAttribute("MeditateReduced", false) -- label "tiring" hanya tampil saat sedang bermeditasi
 	end
 	player:SetAttribute("Meditating", value)
 end

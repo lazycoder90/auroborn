@@ -366,6 +366,7 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 		if type(raw) ~= "table" or type(raw.ids) ~= "table" then
 			return set
 		end
+		set.levelCost = InventorySanitize.amount(raw.levelCost, 1e9)
 		local allowed: { [string]: boolean } = {}
 		for _, mission in pool do
 			allowed[mission.id] = true

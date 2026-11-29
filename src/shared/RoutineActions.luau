@@ -15,6 +15,7 @@ export type MissionSet = {
 	ids: { string },
 	progress: { [string]: number },
 	claimed: { [string]: boolean },
+	levelCost: number, -- biaya level saat misi dipilih (hadiah Qi dihitung dari ini, bukan dari level saat klaim; 0 = tak diketahui)
 }
 
 export type Routine = {
@@ -34,7 +35,7 @@ local SALT_DAILY = 13
 local SALT_WEEKLY = 17
 
 function RoutineActions.newSet(): MissionSet
-	return { ids = {}, progress = {}, claimed = {} }
+	return { ids = {}, progress = {}, claimed = {}, levelCost = 0 }
 end
 
 function RoutineActions.newRoutine(): Routine
@@ -96,9 +97,11 @@ local function freshSet(
 	pool: { Missions.Mission },
 	tier: number,
 	count: number,
-	seed: number
+	seed: number,
+	levelCost: number
 ): MissionSet
 	local set = RoutineActions.newSet()
+	set.levelCost = levelCost
 	set.ids = RoutineActions.pick(pool, tier, count, seed)
 	for _, id in set.ids do
 		set.progress[id] = 0
@@ -112,8 +115,14 @@ function RoutineActions.rollover(
 	routine: Routine,
 	now: number,
 	tier: number,
-	userId: number
+	userId: number,
+	levelCost: number?
 ): (boolean, boolean)
+	local cost = if type(levelCost) == "number"
+			and levelCost == levelCost
+			and levelCost > 0
+		then levelCost
+		else 0
 	local day, week = RoutineMath.dayOf(now), RoutineMath.weekOf(now)
 	local dailyChanged, weeklyChanged = false, false
 	if day > routine.dailyDay then
@@ -122,7 +131,8 @@ function RoutineActions.rollover(
 			Missions.Daily,
 			tier,
 			Missions.DailyCount,
-			ShopMath.seedForSlot(day, SALT_DAILY + userId % 1000003)
+			ShopMath.seedForSlot(day, SALT_DAILY + userId % 1000003),
+			cost
 		)
 		dailyChanged = true
 	end
@@ -132,7 +142,8 @@ function RoutineActions.rollover(
 			Missions.Weekly,
 			tier,
 			Missions.WeeklyCount,
-			ShopMath.seedForSlot(week, SALT_WEEKLY + userId % 1000003)
+			ShopMath.seedForSlot(week, SALT_WEEKLY + userId % 1000003),
+			cost
 		)
 		weeklyChanged = true
 	end
@@ -157,12 +168,12 @@ function RoutineActions.record(routine: Routine, kind: string, amount: number)
 	recordInSet(routine.weekly, kind, amount)
 end
 
--- Mengklaim satu misi. Mengembalikan (hadiah?, alasan). Alasan: bad_scope, bad_mission, not_complete, already_claimed.
+-- Mengklaim satu misi. Mengembalikan (hadiah?, alasan, biaya level saat misi dipilih). Alasan: bad_scope, bad_mission, not_complete, already_claimed.
 function RoutineActions.claim(
 	routine: Routine,
 	scope: string,
 	id: string
-): (Missions.Reward?, string?)
+): (Missions.Reward?, string?, number?)
 	local set
 	if scope == "daily" then
 		set = routine.daily
@@ -182,7 +193,7 @@ function RoutineActions.claim(
 		return nil, "not_complete"
 	end
 	set.claimed[id] = true
-	return mission.reward, nil
+	return mission.reward, nil, set.levelCost
 end
 
 export type RewardData = EggActions.Data & {

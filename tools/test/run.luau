@@ -4429,9 +4429,25 @@ do
 		"offlineBank: profil baru penuh, baru dipakai 0"
 	)
 	check(
-		approx(RM.offlineBank(0, NOW, NOW + 8 * 3600, CAP), CAP / 3, 1e-9)
-			and RM.offlineBank(0 / 0, NOW, NOW + 100, CAP) >= 0,
-		"offlineBank: terisi 1/3 per 8 jam, NaN aman"
+		approx(RM.offlineBank(0, NOW, NOW + 8 * 3600, CAP), CAP / 3, 1e-9),
+		"offlineBank: terisi 1/3 per 8 jam"
+	)
+	check(
+		RM.offlineBank(0 / 0, NOW, NOW, CAP) == 0 and RM.offlineBank(-50, NOW, NOW, CAP) == 0,
+		"offlineBank: jatah NaN/negatif dibersihkan ke 0 (bukan penuh)"
+	)
+	check(
+		RM.offlineBank(5, NOW, NOW - 1000, CAP) == 5,
+		"offlineBank: jam mundur tanpa waktu berlalu (tepat 5)"
+	)
+	check(
+		RM.offlineBank(1e12, NOW, NOW, CAP) == CAP,
+		"offlineBank: jatah melebihi kapasitas dijepit"
+	)
+	check(
+		RM.offlineBank(0, 0, NOW, 16 * 3600) == 16 * 3600
+			and approx(RM.offlineBank(0, NOW, NOW + 12 * 3600, 16 * 3600), 8 * 3600, 1e-9),
+		"offlineBank: kapasitas 16 jam"
 	)
 
 	-- Sanitasi memuat memuat field M12 apa adanya (bug nyata: dulu field baru terhapus saat repair membangun ulang routine).
@@ -4974,6 +4990,50 @@ do
 	check(
 		USM.scaleFor(0, 500) == 1 and USM.scaleFor(0 / 0, 500) == 1 and USM.scaleFor(-5, 5) == 1,
 		"ukuran tak valid: skala 1"
+	)
+end
+
+-- M13: hadiah Qi misi dihitung dari biaya level saat misi dipilih
+do
+	print("")
+	print("Snapshot biaya level misi")
+	local RAx = shared("RoutineActions")
+	local MDx = shared("Data/Missions")
+	local ISq = shared("InventorySanitize")
+	local TUq = shared("Util/TableUtil")
+	local routine = RAx.newRoutine()
+	RAx.rollover(routine, 86400 * 10, 3, 77, 5000)
+	check(
+		routine.daily.levelCost == 5000 and routine.weekly.levelCost == 5000,
+		"rollover menyimpan biaya level saat memilih"
+	)
+	local id = routine.daily.ids[1]
+	routine.daily.progress[id] = MDx.ById[id].target
+	local reward, _, cost = RAx.claim(routine, "daily", id)
+	check(
+		reward ~= nil and cost == 5000,
+		"klaim mengembalikan biaya level saat dipilih (bukan level saat klaim)"
+	)
+	local routine2 = RAx.newRoutine()
+	RAx.rollover(routine2, 86400 * 10, 3, 77, 0 / 0)
+	check(
+		routine2.daily.levelCost == 0,
+		"biaya level NaN disimpan sebagai 0 (server memakai level saat klaim)"
+	)
+	local snap = { routine = routine }
+	local keep = TUq.deepCopy(snap)
+	ISq.repair(keep)
+	check(keep.routine.daily.levelCost == 5000, "repair mempertahankan levelCost misi")
+	local junk = {
+		routine = {
+			daily = { ids = {}, levelCost = -1e30 },
+			weekly = { ids = {}, levelCost = "x" },
+		},
+	}
+	ISq.repair(junk)
+	check(
+		junk.routine.daily.levelCost == 0 and junk.routine.weekly.levelCost == 0,
+		"repair: levelCost rusak = 0"
 	)
 end
 

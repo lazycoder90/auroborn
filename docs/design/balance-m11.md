@@ -61,7 +61,7 @@ memutuskan apakah perilaku "offline mendominasi" memang diinginkan (permainan id
 - **Binatang** (`EggMath.capQiPerSecond`): Qi/detik total semua binatang <= 120% laju Qi/jam target tingkat pemain (online dan offline).
 - Bug nyata ditemukan di Studio: `InventorySanitize` membangun ulang `routine` dan membuang field baru; diperbaiki + tes.
 - Simulasi (`sessions=N` kembali/hari; `refill=60` meniru tanpa jatah), 2,5 jam/hari, rata-rata 5 seed, hari ke Immortal: 1 kembali 119,8 (tidak berubah); **3 kembali: tanpa jatah 61,4, dengan jatah 105,6**; 8 kembali dengan jatah 93,4. Target 73,1. Pemain 5 jam/hari 75,4 dan 1 jam/hari 133,2 tidak berubah (batas binatang dan meditasi tidak mengikat pemain teladan).
-- **M13 mengukur Qi misi** (`simulate.luau missions=1`): dengan misi baru Immortal ±70 hari (target 73) vs 102,6 dengan misi lama; lihat `m13-release-readiness.md`.
+- **M13 mengukur Qi misi** (`simulate.luau missions=1`, 20 seed): Immortal 81 ± 6 hari dengan misi baru, 91 ± 5 dengan misi lama, 108 ± 4 tanpa misi; semua tabel 5 seed di dokumen ini berderau ±5-8 hari. Lihat `m13-release-readiness.md`.
 - Catatan audit M12: Qi misi yang diperbesar (6-15% biaya level) tidak dimodelkan di `simulate.luau` (sekali per misi, jadi dibatasi tiga misi harian + tiga mingguan); belum diverifikasi lewat simulasi. Simpul Secret Realm tidak lagi jalur Qi pil tanpa batas (lihat `secret-realm.md`).
 - Masih terbuka untuk M12 berikutnya: penguat bermain aktif (karena offline tetap 66-85% kemajuan), tingkat 6-8 yang lambat (2,2x target di tingkat 7), skor King, tampilan HUD untuk meditasi menurun.
 

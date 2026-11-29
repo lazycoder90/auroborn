@@ -84,7 +84,8 @@ end
 -- Mengembalikan true bila ada yang berubah (misi diganti atau hadiah login diberikan).
 local function dailyUpdate(player: Player, data: PlayerData.Data): boolean
 	local now = os.time()
-	local dailyNew, weeklyNew = RoutineActions.rollover(data.routine, now, data.tier, player.UserId)
+	local dailyNew, weeklyNew =
+		RoutineActions.rollover(data.routine, now, data.tier, player.UserId, levelCostOf(data))
 
 	local streak, isNewDay = RoutineMath.updateStreak(
 		data.routine.lastLoginDay,
@@ -181,11 +182,13 @@ local function onClaim(player: Player, scope: unknown, id: unknown)
 	if data == nil then
 		return fail("no_data")
 	end
-	local reward, reason = RoutineActions.claim(data.routine, scope, id)
+	local reward, reason, pickedCost = RoutineActions.claim(data.routine, scope, id)
 	if reward == nil then
 		return fail(reason or "denied")
 	end
-	local qi = RoutineActions.applyReward(data, reward, levelCostOf(data))
+	-- Hadiah Qi dihitung dari biaya level saat misi DIPILIH (bukan saat klaim): menunda klaim sampai level tinggi tidak menguntungkan.
+	local cost = if pickedCost ~= nil and pickedCost > 0 then pickedCost else levelCostOf(data)
+	local qi = RoutineActions.applyReward(data, reward, cost)
 	if qi > 0 then
 		Routine.grantQi(player, qi, "mission")
 	end
