@@ -24,6 +24,10 @@ export type Routine = {
 	daily: MissionSet,
 	weeklyWeek: number,
 	weekly: MissionSet,
+	offlineCredit: number, -- jatah detik offline (lihat RoutineMath.offlineAllowance)
+	offlineCreditAt: number, -- kapan jatah terakhir dihitung (0 = belum pernah: penuh)
+	meditateDay: number, -- hari UTC penghitung meditasi
+	meditateSeconds: number, -- detik meditasi pada hari itu
 }
 
 local SALT_DAILY = 13
@@ -41,7 +45,26 @@ function RoutineActions.newRoutine(): Routine
 		daily = RoutineActions.newSet(),
 		weeklyWeek = 0,
 		weekly = RoutineActions.newSet(),
+		offlineCredit = 0,
+		offlineCreditAt = 0,
+		meditateDay = 0,
+		meditateSeconds = 0,
 	}
+end
+
+-- Mencatat `seconds` detik meditasi pada hari UTC `today`; mengembalikan pengali hasil (1 sampai MeditateFullSecondsPerDay,
+-- setelah itu MeditateReducedFactor; campuran bila batas terlewati di dalam rentang ini).
+function RoutineActions.meditationFactor(routine: Routine, today: number, seconds: number): number
+	if routine.meditateDay ~= today then
+		routine.meditateDay, routine.meditateSeconds = today, 0
+	end
+	local before = routine.meditateSeconds
+	local full = math.max(0, math.min(seconds, Config.MeditateFullSecondsPerDay - before))
+	routine.meditateSeconds = before + seconds
+	if seconds <= 0 then
+		return 1
+	end
+	return (full + (seconds - full) * Config.MeditateReducedFactor) / seconds
 end
 
 -- Memilih `count` misi berbeda dari `pool` yang terbuka bagi `tier`, deterministik menurut `seed`.

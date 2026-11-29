@@ -405,6 +405,17 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 				RoutineMath.weekOf(os.time())
 			),
 			weekly = cleanSet(rawRoutine.weekly, Missions.Weekly, Missions.WeeklyCount),
+			-- M12: jatah offline bergulir dan penghitung meditasi harian (waktu masa depan dijepit ke sekarang).
+			offlineCredit = math.min(intField(rawRoutine, "offlineCredit"), 2 * 86400),
+			offlineCreditAt = math.min(
+				InventorySanitize.amount(rawRoutine.offlineCreditAt, 4e9), -- cap intField 1e9 < epoch sekarang
+				os.time()
+			),
+			meditateDay = math.min(
+				intField(rawRoutine, "meditateDay"),
+				RoutineMath.dayOf(os.time())
+			),
+			meditateSeconds = math.min(intField(rawRoutine, "meditateSeconds"), 86400),
 		}
 	end
 	local rawTutorial: any = data.tutorial

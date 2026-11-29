@@ -117,7 +117,20 @@ end
 -- Qi offline sejak terakhir terlihat. `away` detik (diteruskan agar bisa disimulasikan).
 local function offlineGrant(player: Player, data: PlayerData.Data, away: number)
 	local capSeconds = ProductMath.offlineCapSeconds(data.monetization)
-	local qi = RoutineMath.offlineQi(data.tier, EggActions.totalQiPerSecond(data), away, capSeconds)
+	-- Jatah bergulir (M12): kembali berulang tidak menggandakan Qi offline.
+	local now = os.time()
+	local paid, credit = RoutineMath.offlineAllowance(
+		data.routine.offlineCredit,
+		data.routine.offlineCreditAt,
+		now,
+		away,
+		capSeconds
+	)
+	if paid <= 0 then
+		return
+	end
+	local qi = RoutineMath.offlineQi(data.tier, EggActions.totalQiPerSecond(data), paid, capSeconds)
+	data.routine.offlineCredit, data.routine.offlineCreditAt = credit, now
 	if qi <= 0 then
 		return
 	end
@@ -126,7 +139,7 @@ local function offlineGrant(player: Player, data: PlayerData.Data, away: number)
 		notify(player, {
 			action = "offline",
 			ok = true,
-			seconds = math.min(away, capSeconds),
+			seconds = paid,
 			qi = qi,
 		})
 	end)

@@ -98,6 +98,9 @@ end
 if overrides.off then
 	Config.OfflineEfficiency = overrides.off
 end
+if overrides.refill then
+	Config.OfflineCreditRefillSeconds = overrides.refill -- refill=60 meniru TANPA jatah (kembali berulang bebas)
+end
 if overrides.cap then
 	Config.OfflineTierCapFraction = overrides.cap
 end
@@ -563,20 +566,38 @@ for tick = 0, MAX_DAYS * ticksPerDay do
 		for _, q in st.beasts do
 			qps += q
 		end
-		addQi(st, qps * TICK, "binatang")
+		addQi(st, EggMath.capQiPerSecond(qps, st.tier) * TICK, "binatang")
 	else
 		-- Offline: timer tetap berjalan; Qi offline dibayar sekali saat kembali (dihitung di awal sesi berikutnya)
 		-- Tetapi hanya sekali per kembali; tick pertama sesi berikutnya (tickInDay == 0) menghitungnya.
 	end
 
-	-- Awal hari (kembali dari offline): Qi offline satu kali, maks 8 jam, tunduk batas tingkat
-	if tickInDay == 0 and tick > 0 then
+	-- Kembali dari offline (M12): `sessions=N` kembali per hari (N-1 login singkat di tengah jendela offline), tunduk jatah bergulir.
+	local offTicks = ticksPerDay - activeTicksPerDay
+	local sessions = math.max(1, math.floor(overrides.sessions or 1))
+	local returnNow = tick > 0 and tickInDay == 0
+	if not returnNow and not active and sessions > 1 then
+		local sinceOff = tickInDay - activeTicksPerDay
+		for k = 1, sessions - 1 do
+			if sinceOff == math.floor(k * offTicks / sessions) then
+				returnNow = true
+			end
+		end
+	end
+	if returnNow then
 		local qps = 0
 		for _, q in st.beasts do
 			qps += q
 		end
-		local awaySeconds = (ticksPerDay - activeTicksPerDay) * TICK
-		addQi(st, RoutineMath.offlineQi(st.tier, qps, awaySeconds), "offline")
+		qps = EggMath.capQiPerSecond(qps, st.tier)
+		local awaySeconds = offTicks / sessions * TICK
+		local nowS = BASE + now
+		local paid, credit =
+			RoutineMath.offlineAllowance(st.offCredit or 0, st.offCreditAt or 0, nowS, awaySeconds)
+		if paid > 0 then
+			st.offCredit, st.offCreditAt = credit, nowS
+			addQi(st, RoutineMath.offlineQi(st.tier, qps, paid), "offline")
+		end
 	end
 
 	if args[3] == "debug" and tick % 10 == 0 and tick >= 100 and tick < 190 then

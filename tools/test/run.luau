@@ -4357,6 +4357,143 @@ do
 	)
 end
 
+-- M12: pacing (jatah offline bergulir, penurunan meditasi, batas Qi binatang)
+do
+	print("")
+	print("Pacing M12")
+	local RM = shared("RoutineMath")
+	local RA = shared("RoutineActions")
+	local EM = shared("EggMath")
+	local EA = shared("EggActions")
+	local Cfg = shared("Config")
+	local Rl = shared("Data/Realms")
+	local CAP = Cfg.OfflineQiCapSeconds
+	local NOW = 1_800_000_000
+
+	-- Profil baru/lama (creditAt 0): jatah penuh, pembayaran penuh sampai batas jam.
+	local paid, credit = RM.offlineAllowance(0, 0, NOW, 20 * 3600, CAP)
+	check(
+		paid == CAP and credit == 0,
+		"kembali pertama: dibayar penuh sampai batas 8 jam, jatah habis"
+	)
+	-- Kembali 8 jam kemudian: jatah terisi 1/3 (8 jam dari 24), jadi hanya ~2,67 jam, bukan 8 jam lagi.
+	local paid2, credit2 = RM.offlineAllowance(credit, NOW, NOW + 8 * 3600, 8 * 3600, CAP)
+	check(
+		approx(paid2, CAP / 3, 1e-9) and approx(credit2, 0, 1e-9),
+		"kembali 8 jam kemudian: hanya sepertiga jatah"
+	)
+	-- Tiga kembali dalam 24 jam tidak melebihi satu jatah penuh (+ isi ulang), bukan 3x.
+	local total, c, at = 0, 0, NOW
+	for i = 1, 3 do
+		local p, nc = RM.offlineAllowance(c, at, NOW + i * 8 * 3600, 8 * 3600, CAP)
+		total += p
+		c, at = nc, NOW + i * 8 * 3600
+	end
+	check(
+		total <= CAP + 1e-6,
+		"3 kembali per 24 jam: total detik dibayar <= satu jatah penuh (8 jam)"
+	)
+	check(total >= CAP * 2 / 3, "tetapi pemain yang kembali tetap dibayar wajar (>= 2/3 jatah)")
+	-- Sekali sehari: terisi penuh lagi.
+	local paid3 = RM.offlineAllowance(0, NOW, NOW + 24 * 3600, 20 * 3600, CAP)
+	check(paid3 == CAP, "sekali per 24 jam: jatah penuh 8 jam tiap hari")
+	-- Di bawah batas minimum: tanpa efek.
+	local pm, cm = RM.offlineAllowance(5, NOW, NOW + 100, 30, CAP)
+	check(pm == 0 and cm == 5, "kurang dari MinOfflineSeconds tidak memakai jatah")
+	-- Jam mundur, NaN, negatif.
+	local pb = RM.offlineAllowance(100, NOW, NOW - 1000, 8 * 3600, CAP)
+	check(pb <= 100 + 1e-9, "jam mundur: tanpa waktu berlalu (tidak ada isi ulang gratis)")
+	local pn, cn = RM.offlineAllowance(0 / 0, NOW, NOW + 1, 0 / 0, CAP)
+	check(pn == 0 and cn == cn or pn == 0, "away NaN tidak membayar")
+	local pn2 = RM.offlineAllowance(0 / 0, NOW, NOW + 100000, 3600, CAP)
+	check(pn2 >= 0 and pn2 == pn2, "jatah NaN dibersihkan ke 0, hasil terbatas")
+	-- Pemegang jatah 16 jam
+	local pl = RM.offlineAllowance(0, 0, NOW, 20 * 3600, 16 * 3600)
+	check(pl == 16 * 3600, "game pass offline 16 jam: kapasitas 16 jam")
+
+	-- Sanitasi memuat memuat field M12 apa adanya (bug nyata: dulu field baru terhapus saat repair membangun ulang routine).
+	do
+		local ISm = shared("InventorySanitize")
+		local TU = shared("Util/TableUtil")
+		local snap = { routine = RA.newRoutine() }
+		local nowReal = os.time()
+		snap.routine.offlineCredit, snap.routine.offlineCreditAt = 1234, nowReal - 50
+		snap.routine.meditateDay, snap.routine.meditateSeconds = RM.dayOf(nowReal) - 1, 99
+		local keep = TU.deepCopy(snap)
+		ISm.repair(keep)
+		check(
+			keep.routine.offlineCredit == 1234
+				and keep.routine.offlineCreditAt == nowReal - 50
+				and keep.routine.meditateSeconds == 99
+				and keep.routine.meditateDay == RM.dayOf(nowReal) - 1,
+			"repair mempertahankan jatah offline dan meditasi harian"
+		)
+		local bad = { routine = RA.newRoutine() }
+		bad.routine.offlineCredit, bad.routine.offlineCreditAt = 1e15, 2 ^ 40
+		bad.routine.meditateSeconds, bad.routine.meditateDay = -5, 2 ^ 40
+		ISm.repair(bad)
+		check(
+			bad.routine.offlineCredit <= 2 * 86400
+				and bad.routine.offlineCreditAt <= os.time()
+				and bad.routine.meditateSeconds >= 0
+				and bad.routine.meditateDay <= RM.dayOf(os.time()),
+			"repair menjepit nilai rusak (jatah/waktu masa depan)"
+		)
+	end
+
+	-- Meditasi: penuh sampai batas harian lalu turun; hari baru pulih.
+	local routine = RA.newRoutine()
+	local day = RM.dayOf(NOW)
+	local f1 = RA.meditationFactor(routine, day, 1)
+	check(f1 == 1, "meditasi detik pertama hari ini: penuh")
+	routine.meditateSeconds = Cfg.MeditateFullSecondsPerDay
+	local f2 = RA.meditationFactor(routine, day, 1)
+	check(f2 == Cfg.MeditateReducedFactor, "melewati batas harian: hasil turun")
+	routine.meditateSeconds = Cfg.MeditateFullSecondsPerDay - 1
+	local f3 = RA.meditationFactor(routine, day, 2)
+	check(
+		approx(f3, (1 + Cfg.MeditateReducedFactor) / 2, 1e-9),
+		"rentang yang melewati batas: campuran"
+	)
+	local f4 = RA.meditationFactor(routine, day + 1, 1)
+	check(f4 == 1 and routine.meditateSeconds == 1, "hari UTC berikutnya: pulih penuh")
+	-- 24 jam diam: total hasil jauh di bawah 3,8x target harian.
+	local r2, sum = RA.newRoutine(), 0
+	for _ = 1, 24 * 3600 do
+		sum += RA.meditationFactor(r2, day, 1)
+	end
+	local fullHours = sum / 3600
+	check(
+		fullHours < 2 + 22 * Cfg.MeditateReducedFactor + 0.01,
+		`24 jam meditasi = {string.format("%.2f", fullHours)} jam-penuh (<= 7,5)`
+	)
+
+	-- Binatang: total dibatasi laju target tingkat.
+	for tier = 1, Rl.TierCount do
+		local capQps = Rl.expectedQiPerHour(tier) * Cfg.BeastQiCapFraction / 3600
+		check(
+			approx(EM.capQiPerSecond(1e12, tier), capQps, 1e-9),
+			`tingkat {tier}: batas Qi binatang = {Cfg.BeastQiCapFraction * 100}% laju target`
+		)
+	end
+	check(EM.capQiPerSecond(0.001, 8) == 0.001, "di bawah batas: tidak diubah")
+	check(EM.capQiPerSecond(0 / 0, 3) == 0 and EM.capQiPerSecond(-5, 3) == 0, "NaN/negatif -> 0")
+	local d = { tier = 5, beasts = {} }
+	for i = 1, 12 do
+		d.beasts[i] = { beastId = "spirit_crane", rarity = 5, sizeId = 6, hatchedAt = 0 }
+	end
+	local raw = 0
+	for _, b in d.beasts do
+		raw += EM.qiPerSecond(b)
+	end
+	local capped = EA.totalQiPerSecond(d)
+	check(raw > capped * 2, "12 bangau Legendary/Colossal: mentah jauh di atas batas")
+	check(
+		approx(capped, Rl.expectedQiPerHour(5) * Cfg.BeastQiCapFraction / 3600, 1e-9),
+		"EggActions.totalQiPerSecond memakai batas"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

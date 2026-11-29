@@ -188,6 +188,7 @@ summary { cursor: pointer; font-weight: 600; }
     <div class="out" id="eggOut"></div>
     <div class="wrap" id="eggOdds"></div>
   </div>
+  <p id="beastCapNote"></p>
   <h3>Penjaga</h3>
   <div class="wrap"><table id="guardTable"></table></div>
 </section>
@@ -195,6 +196,7 @@ summary { cursor: pointer; font-weight: 600; }
 <section id="offline">
   <div class="eyebrow">Rutin</div>
   <h2>Qi offline, misi, login beruntun</h2>
+  <p>Sejak M12, Qi offline memakai <b>jatah bergulir</b>: kapasitas <span id="creditCap"></span> jam, terisi penuh dalam 24 jam nyata. Kembali berulang tidak menggandakan Qi. Kalkulator di bawah menghitung satu kembali dengan jatah penuh.</p>
   <div class="lab">
     <div class="title">Kalkulator Qi offline</div>
     <div class="controls">
@@ -435,6 +437,7 @@ function eggCalc() {
   $("eggOdds").innerHTML = "<table>" + "<thead><tr><th>Kelangkaan sarang</th><th class='n'>Peluang</th></tr></thead><tbody>" + rw.map((w) => `<tr><td>${rar(w.rarity).name}</td><td class="n">${(w.weight / tot * 100).toFixed(0)}%</td></tr>`).join("") + "</tbody></table>";
 }
 ["bSel", "brSel", "bsSel", "bspd"].forEach((i) => ($(i).oninput = eggCalc)); eggCalc();
+$("beastCapNote").textContent = `Sejak M12, Qi per detik total semua binatang dibatasi ${C.BeastQiCapFraction * 100}% laju Qi/jam target tingkat pemain (lihat Qi/jam target di tabel tingkat). Kalkulator telur menunjukkan nilai satu binatang sebelum batas.`;
 const G = N.Guardian;
 table($("guardTable"), ["Parameter", "Nilai"], [["Radius patroli", G.PatrolRadius + " stud"], ["Kecepatan patroli", G.PatrolSpeed], ["Kecepatan kejar", G.ChaseSpeed], ["Waktu reaksi", G.ReactionSeconds + " dtk"],
   ["Radius tangkap", G.CatchRadius + " stud"], ["Menyerah di jarak", G.GiveUpDistance + " stud"], ["Pingsan setelah menangkap", G.StunSeconds + " dtk"], ["Telur per sarang", N.EggsPerNest], ["Maks telur / binatang", `${N.MaxEggs} / ${N.MaxBeasts}`],
@@ -450,6 +453,7 @@ function offCalc() {
     ["Batas tingkat (" + C.OfflineTierCapFraction * 100 + "%)", fmtN(cap)], ["Efisiensi", C.OfflineEfficiency * 100 + "%"], ["Terkena batas?", raw > cap ? "ya" : "tidak"]]);
 }
 ["oTier", "oBeast", "oHours"].forEach((i) => ($(i).oninput = offCalc)); offCalc();
+$("creditCap").textContent = C.OfflineQiCapSeconds / 3600;
 const rw = (x) => { const p = []; if (x.qiFraction) p.push(`Qi ${(x.qiFraction * 100).toFixed(0)}% level`); if (x.stones) p.push(x.stones + " Stone"); if (x.seeds) p.push(Object.entries(x.seeds).map(([k, v]) => v + " " + k).join(", ")); return p.join(" + "); };
 const M = D.Missions;
 const mrows = (arr) => arr.map((m) => [m.text, `tingkat ${m.minTier}+`, rw(m.reward)]);

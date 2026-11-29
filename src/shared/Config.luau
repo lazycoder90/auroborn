@@ -58,6 +58,12 @@ local Config = {
 	-- Siklus dunia
 	NestResetSeconds = 5 * 60,
 	OfflineQiCapSeconds = 8 * 60 * 60,
+
+	-- Pacing M12 (temuan audit M11): kembali berulang tidak menggandakan Qi, meditasi diam tidak tanpa batas, binatang tidak melampaui target.
+	OfflineCreditRefillSeconds = 24 * 60 * 60, -- jatah detik offline terisi penuh (OfflineQiCapSeconds) dalam waktu ini, bergulir
+	MeditateFullSecondsPerDay = 2 * 60 * 60, -- meditasi hari UTC ini: penuh sampai sekian detik
+	MeditateReducedFactor = 0.25, -- setelah itu, hasil meditasi dikalikan ini sampai hari UTC berikutnya
+	BeastQiCapFraction = 1.2, -- Qi/detik total semua binatang dibatasi pecahan ini dari laju Qi/jam target tingkat pemain
 }
 
 return Config

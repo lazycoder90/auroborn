@@ -115,13 +115,13 @@ function EggActions.collect(data: Data, slot: number, now: number): (BeastItem?,
 	return beast, nil
 end
 
--- Jumlah Qi per detik dari semua binatang yang dimiliki.
+-- Jumlah Qi per detik dari semua binatang yang dimiliki, dibatasi EggMath.capQiPerSecond (M12).
 function EggActions.totalQiPerSecond(data: Data): number
 	local total = 0
 	for _, beast in data.beasts do
 		total += EggMath.qiPerSecond(beast)
 	end
-	return total
+	return EggMath.capQiPerSecond(total, data.tier)
 end
 
 -- Sarang: daftar telur yang tersedia. Murni; waktu diteruskan dari luar.

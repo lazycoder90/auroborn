@@ -19,6 +19,7 @@ local ProductMath = require(Shared.ProductMath)
 local ServerConfig = require(script.Parent.ServerConfig)
 local Routine = require(script.Parent.Routine)
 local Telemetry = require(script.Parent.Telemetry)
+local RoutineActions = require(Shared.RoutineActions)
 local RoutineMath = require(Shared.RoutineMath)
 local SpiritVein = require(script.Parent.SpiritVein)
 
@@ -171,9 +172,13 @@ local function meditationTick()
 			setMeditating(player, false)
 		elseif not CultivationMath.isReady(data) then
 			-- Qi penuh (level 10): tidak ada yang bisa ditambah, jadi tidak ada Qi/misi/lalu lintas replikasi.
+			-- M12: setelah MeditateFullSecondsPerDay detik meditasi dalam sehari UTC, hasil turun (pulih tiap hari).
+			local factor =
+				RoutineActions.meditationFactor(data.routine, RoutineMath.dayOf(os.time()), 1)
+			player:SetAttribute("MeditateReduced", factor < 1)
 			Cultivation.grantQi(
 				player,
-				meditationQiPerSecond(data.tier) * SpiritVein.multiplier(player),
+				meditationQiPerSecond(data.tier) * SpiritVein.multiplier(player) * factor,
 				"meditation"
 			)
 			Routine.record(player, "meditate", 1)

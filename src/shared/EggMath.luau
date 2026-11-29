@@ -2,8 +2,10 @@
 -- Rumus murni telur dan binatang (tanpa layanan Roblox, teruji di Lune).
 
 local Beasts = require(script.Parent.Data.Beasts)
+local Config = require(script.Parent.Config)
 local Nest = require(script.Parent.Data.Nest)
 local Rarities = require(script.Parent.Data.Rarities)
+local Realms = require(script.Parent.Data.Realms)
 local Sizes = require(script.Parent.Data.Sizes)
 local WeightedRandom = require(script.Parent.Util.WeightedRandom)
 
@@ -91,6 +93,17 @@ function EggMath.qiPerSecond(item: Egg): number
 	return beast.baseQiPerSecond
 		* Rarities.get(item.rarity).beastQiMult
 		* Sizes.get(item.sizeId).beastQiMult
+end
+
+-- Batas Qi/detik total semua binatang bagi pemain di `tier` (BeastQiCapFraction x laju Qi/jam target tingkat itu).
+function EggMath.capQiPerSecond(total: number, tier: number): number
+	if total ~= total or total < 0 then
+		return 0
+	end
+	local cap = Realms.expectedQiPerHour(math.clamp(math.floor(tier), 1, Realms.TierCount))
+		* Config.BeastQiCapFraction
+		/ 3600
+	return math.min(total, cap)
 end
 
 return EggMath

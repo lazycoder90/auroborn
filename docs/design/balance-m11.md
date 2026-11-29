@@ -55,6 +55,14 @@ memutuskan apakah perilaku "offline mendominasi" memang diinginkan (permainan id
 - Saran harga Robux awal (placeholder, tanpa data pasar): Finish Now ~25-49, Finish All ~99, Restock ~49, Isi Ulang Sarang ~99, Double Qi ~49, Luck/Swift Potion ~49, jimat ~29-49,
   paket Stone 49/199/499, game pass 149-599, kosmetik 99-199. Sesuaikan dengan data rilis terbatas.
 
+## M12 bagian 1: celah pacing ditutup (diputuskan pemilik 2026-11-29)
+- **Jatah offline bergulir** (`RoutineMath.offlineAllowance`): kapasitas = batas offline (8 jam; 16 jam dengan game pass), terisi penuh dalam 24 jam NYATA. Kembali berulang tidak menggandakan Qi; pemain sekali sehari tetap dapat 8 jam. Profil lama = jatah penuh.
+- **Meditasi** (`RoutineActions.meditationFactor`): penuh sampai 2 jam meditasi per hari UTC, setelah itu x0,25 sampai hari berikutnya (berlaku juga pada pengali Urat Roh; 24 jam diam = 7,5 jam-penuh, bukan 24). Atribut Player `MeditateReduced` disiapkan untuk HUD (belum ditampilkan).
+- **Binatang** (`EggMath.capQiPerSecond`): Qi/detik total semua binatang <= 120% laju Qi/jam target tingkat pemain (online dan offline).
+- Bug nyata ditemukan di Studio: `InventorySanitize` membangun ulang `routine` dan membuang field baru; diperbaiki + tes.
+- Simulasi (`sessions=N` kembali/hari; `refill=60` meniru tanpa jatah), 2,5 jam/hari, rata-rata 5 seed, hari ke Immortal: 1 kembali 119,8 (tidak berubah); **3 kembali: tanpa jatah 61,4, dengan jatah 105,6**; 8 kembali dengan jatah 93,4. Target 73,1. Pemain 5 jam/hari 75,4 dan 1 jam/hari 133,2 tidak berubah (batas binatang dan meditasi tidak mengikat pemain teladan).
+- Masih terbuka untuk M12 berikutnya: penguat bermain aktif (karena offline tetap 66-85% kemajuan), tingkat 6-8 yang lambat (2,2x target di tingkat 7), skor King, tampilan HUD untuk meditasi menurun.
+
 ## Temuan audit independen M11 (belum diputuskan; semua menyangkut pacing, jadi perlu persetujuan pemilik)
 Audit mereproduksi tabel simulasi, lalu menemukan bahwa model **meremehkan** pemain yang cerdas. Angka di atas tetap benar untuk pemain teladan, tetapi bukan batas atas.
 1. **Frekuensi kembali lebih kuat daripada waktu main.** Batas Qi offline (8 jam, 35% total Qi tingkat) berlaku **per kembali**. Di tingkat 4+, satu login 1 menit setelah 8 jam
