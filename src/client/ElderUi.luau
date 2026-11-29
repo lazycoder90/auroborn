@@ -362,7 +362,9 @@ function ElderUi.start()
 		if localPlayer:GetAttribute("IsElder") ~= true then
 			return
 		end
-		for _, name in { "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Store", "Ranking" } do
+		for _, name in
+			{ "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Store", "Ranking", "Realm" }
+		do
 			local other = gui:FindFirstChild(name)
 			if other and other:IsA("Frame") then
 				other.Visible = false

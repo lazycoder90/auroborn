@@ -12,6 +12,8 @@ local ProductMath = require(script.Parent.ProductMath)
 local Products = require(script.Parent.Data.Products)
 local RoutineActions = require(script.Parent.RoutineActions)
 local RoutineMath = require(script.Parent.RoutineMath)
+local SecretRealmMath = require(script.Parent.SecretRealmMath)
+local SecretRealms = require(script.Parent.Data.SecretRealms)
 local Furnace = require(script.Parent.Data.Furnace)
 local FurnaceMath = require(script.Parent.FurnaceMath)
 local Herbs = require(script.Parent.Data.Herbs)
@@ -417,6 +419,28 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 			),
 			meditateSeconds = math.min(intField(rawRoutine, "meditateSeconds"), 86400),
 		}
+	end
+	-- Secret Realm (M12): token/hari tidak boleh negatif atau melebihi batas; hadiah yang diklaim hanya id yang dikenal.
+	do
+		local rawRealm: any = data.realm
+		local clean = SecretRealmMath.newState()
+		if type(rawRealm) == "table" then
+			clean.windowNo = math.min(InventorySanitize.amount(rawRealm.windowNo, 1e6), 1e6)
+			clean.tokens = InventorySanitize.amount(rawRealm.tokens, 1e6)
+			clean.day =
+				math.min(InventorySanitize.amount(rawRealm.day, 1e6), RoutineMath.dayOf(os.time()))
+			clean.dayTokens = InventorySanitize.amount(rawRealm.dayTokens, 1e4)
+			if type(rawRealm.claimed) == "table" then
+				for _, realm in SecretRealms.List do
+					for _, reward in realm.rewards do
+						if rawRealm.claimed[reward.id] == true then
+							clean.claimed[reward.id] = true
+						end
+					end
+				end
+			end
+		end
+		data.realm = clean
 	end
 	local rawTutorial: any = data.tutorial
 	local step = if type(rawTutorial) == "table" then rawTutorial.step else nil

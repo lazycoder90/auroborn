@@ -27,6 +27,8 @@
 --   /pass <key> <on|off>   nyalakan/matikan game pass (Studio)
 --   /kingperiod <detik|off> pendekkan "bulan" King (uji); /kingwindow <detik|off> jendela konfirmasi; /kingfake <userId> <qi> skor palsu
 --   /kingtick  jalankan putaran King sekarang; /kingadmin <on|off> keluar/masuk daftar admin terdaftar (uji)
+--   /realm <hari>          Studio: geser jam jadwal Secret Realm (jendela pertama mulai 2026-11-30 UTC)
+--   /realmtokens <n>       Studio: atur Realm Token (perlu realm terbuka)
 --   /phenomenon <id>       paksa fenomena (clear|spirit_rain|blood_moon|aurora|thunderstorm|eclipse)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -52,6 +54,7 @@ local King = require(script.Parent.King)
 local Phenomenon = require(script.Parent.Phenomenon)
 local ServerConfig = require(script.Parent.ServerConfig)
 local Routine = require(script.Parent.Routine)
+local SecretRealm = require(script.Parent.SecretRealm)
 local PlayerData = require(script.Parent.PlayerData)
 
 local DebugCommands = {}
@@ -300,6 +303,33 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 		end
 		Monetization.setPassDebug(player, key, state == "on")
 		return `pass {key} {state}`
+	end,
+
+	realm = function(_player, _data, args)
+		if not RunService:IsStudio() then
+			return "Studio only"
+		end
+		local n = toNumber(args[1])
+		if n == nil then
+			return "usage: /realm <days-from-now> (0 = normal; the schedule starts at 2026-11-30 UTC)"
+		end
+		SecretRealm.debugShiftDays(n)
+		local w = SecretRealm.windowInfo()
+		return if w then `realm window {w.windowNo}: {w.realm.name}` else "no realm open"
+	end,
+
+	realmtokens = function(_player, data, args)
+		if not RunService:IsStudio() then
+			return "Studio only"
+		end
+		local n = toNumber(args[1])
+		local w = SecretRealm.windowInfo()
+		if n == nil or n < 0 or n > 1e6 or w == nil then
+			return "usage: /realmtokens <0..1000000> (needs an open realm; use /realm first)"
+		end
+		data.realm.windowNo, data.realm.tokens = w.windowNo, math.floor(n)
+		PlayerData.replicate(_player)
+		return `realm tokens = {data.realm.tokens}`
 	end,
 
 	kingperiod = function(_player, _data, args)

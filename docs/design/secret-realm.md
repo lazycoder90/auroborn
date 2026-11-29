@@ -1,0 +1,32 @@
+# Secret Realm (M12): ringkasan desain
+
+Status (2026-11-29): kode selesai dan **diuji di Studio (1 pemain)**: jadwal, gerbang, zona dibangun dari data, panen simpul + jeda, simpul pusat dijaga, tertangkap penjaga, tukar token, equip kosmetik hadiah, panel G.
+**Belum terbukti**: 2+ pemain di zona, perangkat/ponsel, DataStore nyata (token tersimpan di profil), keseimbangan token vs waktu bermain nyata, audit independen (menyusul), seni/suara (zona memakai bagian polos).
+Keputusan pemilik: zona sementara + penjaga + token; hadiah = 1 warna aura + 1 gelar permanen; jadwal otomatis tiap 14 hari UTC.
+
+## Jadwal
+`SecretRealmMath.current(now)`: jendela nomor `floor((now - Epoch) / 14 hari) + 1`, realm = `List[(no-1) % #List + 1]`. Epoch 2026-11-30 00:00 UTC (Senin). Deterministik, sama di semua
+server, tanpa DataStore. Masa tenggang klaim 3 hari setelah realm berakhir. Server memeriksa pergantian tiap 30 dtk (bangun ulang zona, pemain di zona dikembalikan ke hub).
+
+## Isi realm pertama: Frozen Lotus Hollow (`Data/SecretRealms/frozen_lotus_hollow.luau`)
+- Masuk mulai tingkat 2 lewat gerbang di hub (utara, di sela dua jembatan); portal kembali di tepi zona. Zona = pulau 54 stud di (0,0,-300), dibangun kode dari data.
+- Simpul: 5 Rime Blossom (1 token, 40 dtk), 3 Ice Orchid (2 token, 90 dtk), Heart Lotus di pusat (6 token, 10 menit, herbal frost_lotus ukuran Large bermutasi prismatic). Jeda per pemain per simpul.
+- Frost Warden menjaga pusat: jarak pandang 1,6x radius patroli, bereaksi 1,2 dtk setelah melihat pemain, kejar 14 (lari pemain 16), menangkap = pingsan 3 dtk + kembali ke titik masuk.
+- Batas 60 token/hari/pemain. Hadiah: Frostlotus Glow (aura, 60 token), Frostlotus Wanderer (gelar, 100 token). Total simpul biasa 11 token per putaran, jadi aura ±1 hari, gelar ±2 hari bermain.
+- Token realm lama hangus bila pemain mulai mengumpulkan di realm berikutnya; hadiah yang sudah dimiliki permanen (disimpan di `monetization.cosmetics.owned`, dipakai lewat Store P).
+
+## Menambah realm baru
+Salin berkas data (id baru, tata letak, simpul, hadiah), tambahkan kosmetiknya ke `Data/Cosmetics` (tanpa `productKey`), lalu tambahkan ke `SecretRealms.List`. Tes `Secret Realm` memvalidasi hadiah dan simpul.
+
+## Kontrak
+Remote `RealmAction("exchange", rewardId)` dan `GetRealm()`; hasil lewat `ActionResult` (`realm_gather`, `realm_enter`, `realm_caught`, `realm_exchange`). Server memvalidasi: laju, bentuk, data, tingkat, jarak, jeda per simpul, batas harian, jendela masih sah.
+Debug (Studio saja): `/realm <hari>` menggeser jam jadwal, `/realmtokens <n>`.
+
+## Bug yang ditemukan karena uji
+- `InventorySanitize.repair` menghapus field baru profil (dua kali: M12.1 `routine`, dan dijaga sejak awal untuk `realm`); tes memeriksa field dipertahankan.
+- Penjaga awal terlalu cepat dan tanpa jeda reaksi sehingga simpul pusat mustahil dipanen; disetel (lihat atas) dan dibuktikan di Studio (panen pusat berhasil, 6 token + frost_lotus prismatic).
+
+## Tidak dikerjakan / catatan
+- Binatang/telur realm, album koleksi realm lama (pensiun jadi koleksi), seni khusus, suara; tampilan visual zona masih polos.
+- Tidak ada pembatas jumlah pemain per zona (8 pemain max server); simpul tidak terkunci per pemain di dunia (semua melihat simpul siap; jeda diperiksa server per pemain).
+- `tools/release_check.luau` belum memeriksa realm; pastikan epoch dan daftar realm sebelum rilis.

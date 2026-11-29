@@ -4,8 +4,9 @@
 
 local Cosmetics = {}
 
-export type AuraColor = { id: string, name: string, color: string, productKey: string }
-export type Title = { id: string, text: string, productKey: string }
+-- `productKey` kosong = kosmetik hadiah realm (tidak dijual).
+export type AuraColor = { id: string, name: string, color: string, productKey: string? }
+export type Title = { id: string, text: string, productKey: string? }
 
 Cosmetics.AuraColors = {
 	{ id = "gold", name = "Golden Glow", color = "#FFC83C", productKey = "CosmeticAuraGold" },
@@ -18,6 +19,7 @@ Cosmetics.AuraColors = {
 	{ id = "jade", name = "Jade Mist", color = "#4CD9A0", productKey = "CosmeticAuraJade" },
 	{ id = "azure", name = "Azure Tide", color = "#5CB4FF", productKey = "CosmeticAuraAzure" },
 	{ id = "violet", name = "Violet Storm", color = "#B47CFF", productKey = "CosmeticAuraViolet" },
+	{ id = "frost", name = "Frostlotus Glow", color = "#9EE7FF" }, -- hadiah Secret Realm: Frozen Lotus Hollow
 } :: { AuraColor }
 
 Cosmetics.Titles = {
@@ -25,6 +27,7 @@ Cosmetics.Titles = {
 	{ id = "herbalist", text = "Master Herbalist", productKey = "CosmeticTitleHerbalist" },
 	{ id = "beastmaster", text = "Beast Tamer", productKey = "CosmeticTitleBeastTamer" },
 	{ id = "sword_saint", text = "Sword Saint", productKey = "CosmeticTitleSwordSaint" },
+	{ id = "frost_wanderer", text = "Frostlotus Wanderer" }, -- hadiah Secret Realm: Frozen Lotus Hollow
 } :: { Title }
 
 -- productKey -> { kind = "aura" | "title", id }
@@ -33,11 +36,15 @@ Cosmetics.AuraById = {} :: { [string]: AuraColor }
 Cosmetics.TitleById = {} :: { [string]: Title }
 for _, aura in Cosmetics.AuraColors do
 	Cosmetics.AuraById[aura.id] = aura
-	Cosmetics.ByProductKey[aura.productKey] = { kind = "aura", id = aura.id }
+	if aura.productKey then
+		Cosmetics.ByProductKey[aura.productKey] = { kind = "aura", id = aura.id }
+	end
 end
 for _, title in Cosmetics.Titles do
 	Cosmetics.TitleById[title.id] = title
-	Cosmetics.ByProductKey[title.productKey] = { kind = "title", id = title.id }
+	if title.productKey then
+		Cosmetics.ByProductKey[title.productKey] = { kind = "title", id = title.id }
+	end
 end
 
 return Cosmetics

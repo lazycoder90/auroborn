@@ -281,6 +281,7 @@ function HatchUi.start()
 					or sibling.Name == "Quests"
 					or sibling.Name == "Store"
 					or sibling.Name == "Ranking"
+					or sibling.Name == "Realm"
 				)
 			then
 				sibling.Visible = false

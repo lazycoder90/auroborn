@@ -30,17 +30,20 @@ scan("src")
 local function makeNode(path: string)
 	return setmetatable({ __path = path }, {
 		__index = function(_, name)
+			-- Modul init.luau = folder: anaknya ada di folder itu, induknya folder di atasnya (seperti Rojo).
+			local isInit = string.sub(path, -10) == "/init.luau"
+			local base = if isInit then string.sub(path, 1, -11) else path
 			if name == "Parent" then
-				return makeNode((string.gsub(path, "/[^/]+$", "")))
+				return makeNode((string.gsub(base, "/[^/]+$", "")))
 			end
-			local asFile = `{path}/{name}.luau`
-			local asInit = `{path}/{name}/init.luau`
+			local asFile = `{base}/{name}.luau`
+			local asInit = `{base}/{name}/init.luau`
 			if files[asFile] then
 				return makeNode(asFile)
 			elseif files[asInit] then
 				return makeNode(asInit)
 			end
-			return makeNode(`{path}/{name}`)
+			return makeNode(`{base}/{name}`)
 		end,
 	})
 end
@@ -64,7 +67,11 @@ local function load(path: string)
 end
 
 local function shared(name: string)
-	return load(`{SHARED}/{name}.luau`)
+	local path = `{SHARED}/{name}.luau`
+	if not fs.isFile(path) then
+		path = `{SHARED}/{name}/init.luau` -- modul folder (Rojo init.luau)
+	end
+	return load(path)
 end
 
 local serde = require("@lune/serde")
@@ -86,6 +93,7 @@ local MODULES = {
 	"Products",
 	"Monetization",
 	"Auras",
+	"SecretRealms",
 }
 
 -- Salin murni: buang fungsi, siklus, dan indeks ById (duplikat).

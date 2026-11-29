@@ -37,15 +37,12 @@ function AuraLod.assign(
 	local result: { [number]: string } = {}
 	local full, lite = 0, 0
 	for _, entry in sorted do
-		if entry.isLocal then
+		local far = not entry.isLocal
+			and (entry.distance > limit or entry.distance ~= entry.distance)
+		if entry.isLocal or (not far and full < fullBudget) then
 			result[entry.id] = "full"
 			full += 1
-		elseif entry.distance > limit or entry.distance ~= entry.distance then
-			result[entry.id] = "none"
-		elseif full < fullBudget then
-			result[entry.id] = "full"
-			full += 1
-		elseif lite < liteBudget then
+		elseif not far and lite < liteBudget then
 			result[entry.id] = "lite"
 			lite += 1
 		else

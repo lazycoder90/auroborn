@@ -1,6 +1,7 @@
 --!strict
 -- Misi harian/mingguan dan hadiah login (M7). Hadiah tidak pernah menjual tingkat: Spirit Stone, bibit, telur,
--- dan sedikit Qi (pecahan dari biaya level saat ini). Angka awal; diseimbangkan di M11.
+-- dan Qi (pecahan dari biaya level saat ini). M12: Qi misi diperbesar (harian 6-8%, mingguan 12-15%) sebagai penguat bermain aktif;
+-- tetap pecahan biaya level dan sekali per misi, jadi tidak menembus pacing tingkat.
 
 local Missions = {}
 
@@ -33,7 +34,7 @@ Missions.Daily = {
 		target = 5,
 		text = "Plant 5 seeds",
 		minTier = 1,
-		reward = { stones = 30, qiFraction = 0.02 },
+		reward = { stones = 30, qiFraction = 0.06 },
 	},
 	{
 		id = "d_harvest",
@@ -41,7 +42,7 @@ Missions.Daily = {
 		target = 6,
 		text = "Harvest 6 herbs",
 		minTier = 1,
-		reward = { stones = 35, qiFraction = 0.02 },
+		reward = { stones = 35, qiFraction = 0.06 },
 	},
 	{
 		id = "d_buy",
@@ -49,7 +50,7 @@ Missions.Daily = {
 		target = 3,
 		text = "Buy 3 seeds",
 		minTier = 1,
-		reward = { stones = 25, qiFraction = 0.02, seeds = { moonleaf = 1 } },
+		reward = { stones = 25, qiFraction = 0.06, seeds = { moonleaf = 1 } },
 	},
 	{
 		id = "d_earn",
@@ -57,7 +58,7 @@ Missions.Daily = {
 		target = 150,
 		text = "Earn 150 Spirit Stones selling herbs",
 		minTier = 1,
-		reward = { stones = 40, qiFraction = 0.02 },
+		reward = { stones = 40, qiFraction = 0.06 },
 	},
 	{
 		id = "d_earn_big",
@@ -65,7 +66,7 @@ Missions.Daily = {
 		target = 1500,
 		text = "Earn 1,500 Spirit Stones selling herbs",
 		minTier = 3,
-		reward = { stones = 200, qiFraction = 0.03 },
+		reward = { stones = 200, qiFraction = 0.08 },
 	},
 	{
 		id = "d_meditate",
@@ -73,7 +74,7 @@ Missions.Daily = {
 		target = 120,
 		text = "Meditate for 2 minutes",
 		minTier = 1,
-		reward = { stones = 30, qiFraction = 0.03 },
+		reward = { stones = 30, qiFraction = 0.08 },
 	},
 	{
 		id = "d_steal",
@@ -81,7 +82,7 @@ Missions.Daily = {
 		target = 1,
 		text = "Steal an egg from a nest",
 		minTier = 1,
-		reward = { stones = 45, qiFraction = 0.03 },
+		reward = { stones = 45, qiFraction = 0.08 },
 	},
 	{
 		id = "d_hatch",
@@ -89,7 +90,7 @@ Missions.Daily = {
 		target = 1,
 		text = "Hatch a beast",
 		minTier = 1,
-		reward = { stones = 50, qiFraction = 0.03 },
+		reward = { stones = 50, qiFraction = 0.08 },
 	},
 	{
 		id = "d_brew",
@@ -97,7 +98,7 @@ Missions.Daily = {
 		target = 3,
 		text = "Brew 3 pills",
 		minTier = 2,
-		reward = { stones = 60, qiFraction = 0.03 },
+		reward = { stones = 60, qiFraction = 0.08 },
 	},
 } :: { Mission }
 
@@ -108,7 +109,7 @@ Missions.Weekly = {
 		target = 40,
 		text = "Plant 40 seeds",
 		minTier = 1,
-		reward = { stones = 200, qiFraction = 0.08, seeds = { dewgrass = 3 } },
+		reward = { stones = 200, qiFraction = 0.12, seeds = { dewgrass = 3 } },
 	},
 	{
 		id = "w_harvest",
@@ -116,7 +117,7 @@ Missions.Weekly = {
 		target = 40,
 		text = "Harvest 40 herbs",
 		minTier = 1,
-		reward = { stones = 220, qiFraction = 0.08 },
+		reward = { stones = 220, qiFraction = 0.12 },
 	},
 	{
 		id = "w_earn",
@@ -124,7 +125,7 @@ Missions.Weekly = {
 		target = 2500,
 		text = "Earn 2,500 Spirit Stones selling herbs",
 		minTier = 2,
-		reward = { stones = 300, qiFraction = 0.08 },
+		reward = { stones = 300, qiFraction = 0.12 },
 	},
 	{
 		id = "w_meditate",
@@ -132,7 +133,7 @@ Missions.Weekly = {
 		target = 1800,
 		text = "Meditate for 30 minutes",
 		minTier = 1,
-		reward = { stones = 250, qiFraction = 0.10 },
+		reward = { stones = 250, qiFraction = 0.15 },
 	},
 	{
 		id = "w_steal",
@@ -140,7 +141,7 @@ Missions.Weekly = {
 		target = 8,
 		text = "Steal 8 eggs",
 		minTier = 1,
-		reward = { stones = 260, qiFraction = 0.08 },
+		reward = { stones = 260, qiFraction = 0.12 },
 	},
 	{
 		id = "w_hatch",
@@ -148,7 +149,7 @@ Missions.Weekly = {
 		target = 4,
 		text = "Hatch 4 beasts",
 		minTier = 1,
-		reward = { stones = 280, qiFraction = 0.10 },
+		reward = { stones = 280, qiFraction = 0.15 },
 	},
 	{
 		id = "w_brew",
@@ -156,7 +157,7 @@ Missions.Weekly = {
 		target = 15,
 		text = "Brew 15 pills",
 		minTier = 2,
-		reward = { stones = 320, qiFraction = 0.10 },
+		reward = { stones = 320, qiFraction = 0.15 },
 	},
 } :: { Mission }
 

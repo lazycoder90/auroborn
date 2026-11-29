@@ -28,17 +28,20 @@ scan("src")
 local function makeNode(path: string)
 	return setmetatable({ __path = path }, {
 		__index = function(_, name)
+			-- Modul init.luau = folder: anaknya ada di folder itu, induknya folder di atasnya (seperti Rojo).
+			local isInit = string.sub(path, -10) == "/init.luau"
+			local base = if isInit then string.sub(path, 1, -11) else path
 			if name == "Parent" then
-				return makeNode((string.gsub(path, "/[^/]+$", "")))
+				return makeNode((string.gsub(base, "/[^/]+$", "")))
 			end
-			local asFile = `{path}/{name}.luau`
-			local asInit = `{path}/{name}/init.luau`
+			local asFile = `{base}/{name}.luau`
+			local asInit = `{base}/{name}/init.luau`
 			if files[asFile] then
 				return makeNode(asFile)
 			elseif files[asInit] then
 				return makeNode(asInit)
 			end
-			return makeNode(`{path}/{name}`)
+			return makeNode(`{base}/{name}`)
 		end,
 	})
 end
@@ -62,7 +65,11 @@ local function load(path: string)
 end
 
 local function shared(name: string)
-	return load(`{SHARED}/{name}.luau`)
+	local path = `{SHARED}/{name}.luau`
+	if not fs.isFile(path) then
+		path = `{SHARED}/{name}/init.luau` -- modul folder (Rojo init.luau)
+	end
+	return load(path)
 end
 
 local failures = 0
@@ -4096,8 +4103,12 @@ do
 	local seenColor, seenText = {}, {}
 	for _, aura in CosD.AuraColors do
 		check(
-			ProdD.ByKey[aura.productKey] ~= nil and ProdD.ByKey[aura.productKey].kind == "product",
-			`aura {aura.id}: produk {aura.productKey} ada`
+			aura.productKey == nil
+				or (
+					ProdD.ByKey[aura.productKey] ~= nil
+					and ProdD.ByKey[aura.productKey].kind == "product"
+				),
+			`aura {aura.id}: produk ada (atau hadiah realm tanpa produk)`
 		)
 		check(
 			string.match(aura.color, "^#%x%x%x%x%x%x$") ~= nil and not seenColor[aura.color],
@@ -4106,7 +4117,10 @@ do
 		seenColor[aura.color] = true
 	end
 	for _, title in CosD.Titles do
-		check(ProdD.ByKey[title.productKey] ~= nil, `gelar {title.id}: produk ada`)
+		check(
+			title.productKey == nil or ProdD.ByKey[title.productKey] ~= nil,
+			`gelar {title.id}: produk ada (atau hadiah realm tanpa produk)`
+		)
 		check(
 			#title.text >= 3 and #title.text <= 24 and not seenText[title.text],
 			`gelar {title.id}: teks 3-24 karakter dan unik`
@@ -4491,6 +4505,161 @@ do
 	check(
 		approx(capped, Rl.expectedQiPerHour(5) * Cfg.BeastQiCapFraction / 3600, 1e-9),
 		"EggActions.totalQiPerSecond memakai batas"
+	)
+end
+
+-- M12: Secret Realm (jadwal, token, tukar hadiah)
+do
+	print("")
+	print("Secret Realm")
+	local SM = shared("SecretRealmMath")
+	local SRD = shared("Data/SecretRealms")
+	local PMx = shared("ProductMath")
+	local ISx = shared("InventorySanitize")
+	local TUx = shared("Util/TableUtil")
+	local E0, W = SRD.EpochSeconds, SRD.WindowSeconds
+
+	check(SM.current(E0 - 1) == nil, "sebelum epoch: tidak ada realm")
+	local w1 = SM.current(E0)
+	check(
+		w1 ~= nil and w1.windowNo == 1 and w1.startsAt == E0 and w1.endsAt == E0 + W,
+		"epoch = awal jendela 1"
+	)
+	check(
+		w1 ~= nil and SM.current(E0 + W - 1).windowNo == 1 and SM.current(E0 + W).windowNo == 2,
+		"pergantian jendela tepat di 14 hari"
+	)
+	check(SM.current(0 / 0) == nil and SM.current(-5) == nil, "waktu NaN/negatif: tidak ada realm")
+	check(w1 ~= nil and w1.claimEndsAt == w1.endsAt + SRD.ClaimGraceSeconds, "masa tenggang klaim")
+	check(os.date("!%w", E0) == "1", "epoch jatuh pada hari Senin UTC")
+	for _, realm in SRD.List do
+		check(
+			#SM.validateRealm(realm) == 0,
+			`realm {realm.id}: hadiah valid ({table.concat(SM.validateRealm(realm), "; ")})`
+		)
+		for _, node in realm.nodes do
+			local herbs = shared("Data/Herbs")
+			check(
+				herbs.ById[node.herb.id] ~= nil and node.tokens > 0 and node.cooldownSeconds > 0,
+				`realm {realm.id}: simpul {node.id} valid`
+			)
+		end
+		local total = 0
+		for _, node in realm.nodes do
+			total += node.count * node.tokens
+		end
+		local cheapest = math.huge
+		for _, r in realm.rewards do
+			cheapest = math.min(cheapest, r.cost)
+		end
+		check(
+			total >= 5 and cheapest <= realm.dailyTokenCap * 3,
+			`realm {realm.id}: hadiah termurah bisa dicapai dalam <= 3 hari`
+		)
+	end
+	-- Pergiliran: realm berikutnya dari daftar (dengan 1 realm = realm yang sama, nomor jendela naik).
+	check(SM.windowByNo(1).realm == SM.windowByNo(1 + #SRD.List).realm, "daftar realm bergilir")
+
+	-- Token: batas harian, reset hari, hangus bila jendela berganti.
+	local st = SM.newState()
+	local win = SM.current(E0 + 100)
+	local day = SM.dayOf(E0 + 100)
+	local cap = win.realm.dailyTokenCap
+	check(SM.award(st, win, day, 5) == 5 and st.tokens == 5, "award: token bertambah")
+	check(
+		SM.award(st, win, day, cap) == cap - 5 and st.tokens == cap,
+		"award: dibatasi batas harian"
+	)
+	check(SM.award(st, win, day, 1) == 0, "award: setelah batas harian = 0")
+	check(
+		SM.award(st, win, day + 1, 3) == 3 and st.tokens == cap + 3,
+		"award: hari baru menyegarkan batas"
+	)
+	check(
+		SM.award(st, win, day + 1, -4) == 0 and SM.award(st, win, day + 1, 0 / 0) == 0,
+		"award: negatif/NaN ditolak"
+	)
+	local win2 = SM.windowByNo(2)
+	SM.award(st, win2, day + 15, 2)
+	check(st.windowNo == 2 and st.tokens == 2, "jendela baru: token lama hangus")
+
+	-- Tukar hadiah.
+	local function newData()
+		local d = { realm = SM.newState(), monetization = PMx.newState() }
+		return d
+	end
+	local d = newData()
+	check(
+		select(2, SM.exchange(d, E0 + 10, "aura_frost")) == "no_realm",
+		"tukar tanpa token/jendela: no_realm"
+	)
+	SM.award(d.realm, win, day, 10)
+	local ok1, why1 = SM.exchange(d, E0 + 10, "aura_frost")
+	check(not ok1 and why1 == "not_enough", "tukar dengan token kurang: ditolak")
+	d.realm.tokens = 200
+	check(select(2, SM.exchange(d, E0 + 10, "nope")) == "unknown_reward", "id hadiah asing ditolak")
+	check(select(2, SM.exchange(d, E0 + 10, 123)) == "unknown_reward", "id bukan string ditolak")
+	local ok2 = SM.exchange(d, E0 + 10, "aura_frost")
+	check(
+		ok2 and d.realm.tokens == 140 and d.monetization.cosmetics.owned["aura:frost"] == true,
+		"tukar berhasil: token berkurang, kosmetik dimiliki"
+	)
+	local ok3, why3 = SM.exchange(d, E0 + 10, "aura_frost")
+	check(
+		not ok3 and why3 == "already_owned" and d.realm.tokens == 140,
+		"tukar dua kali: ditolak tanpa biaya"
+	)
+	local okExp, whyExp = SM.exchange(d, w1.claimEndsAt, "title_wanderer")
+	check(
+		not okExp and whyExp == "expired" and d.realm.tokens == 140,
+		"setelah masa tenggang: kedaluwarsa"
+	)
+	local okGrace = SM.exchange(d, w1.endsAt + 100, "title_wanderer")
+	check(
+		okGrace and d.monetization.cosmetics.owned["title:frost_wanderer"] == true,
+		"masa tenggang: masih bisa ditukar"
+	)
+	-- Equip kosmetik hadiah memakai jalur yang sama dengan kosmetik berbayar.
+	local eq = PMx.equip(d.monetization, "aura", "frost")
+	check(
+		eq == true and d.monetization.cosmetics.aura == "frost",
+		"kosmetik hadiah realm dapat dipakai"
+	)
+
+	-- Simpul: jeda per pemain.
+	check(
+		SM.nodeReady(nil, 100, 40) and not SM.nodeReady(100, 120, 40) and SM.nodeReady(100, 140, 40),
+		"nodeReady: jeda per simpul"
+	)
+	check(SM.nodeReady(500, 100, 40), "nodeReady: jam mundur tidak mengunci")
+
+	-- Sanitasi: field realm dipertahankan; sampah dijepit; id hadiah asing dibuang.
+	local pd = { realm = SM.newState() }
+	pd.realm.windowNo, pd.realm.tokens, pd.realm.claimed = 3, 77, { aura_frost = true, hack = true }
+	local keep = TUx.deepCopy(pd)
+	ISx.repair(keep)
+	check(
+		keep.realm.tokens == 77
+			and keep.realm.windowNo == 3
+			and keep.realm.claimed.aura_frost == true
+			and keep.realm.claimed.hack == nil,
+		"repair: realm dipertahankan, id asing dibuang"
+	)
+	local junk =
+		{ realm = { windowNo = -4, tokens = 1e30, day = 2 ^ 40, dayTokens = 0 / 0, claimed = "x" } }
+	ISx.repair(junk)
+	check(
+		junk.realm.tokens <= 1e6
+			and junk.realm.windowNo >= 0
+			and junk.realm.dayTokens == 0
+			and next(junk.realm.claimed) == nil,
+		"repair: sampah realm dijepit"
+	)
+	local missing = {}
+	ISx.repair(missing)
+	check(
+		type(missing.realm) == "table" and missing.realm.tokens == 0,
+		"repair: profil lama tanpa realm diberi default"
 	)
 end
 

@@ -278,14 +278,14 @@ function StoreUi.start()
 			kind: string,
 			id: string,
 			title: string,
-			productKey: string,
+			productKey: string?,
 			accent: Color3
 		)
-			local product = Products.ByKey[productKey]
-			if product == nil then
-				return
-			end
+			local product = if productKey then Products.ByKey[productKey] else nil
 			local owned = mon.cosmetics.owned[`{kind}:{id}`] == true
+			if product == nil and not owned then
+				return -- hadiah realm yang belum dimiliki tidak dijual di sini
+			end
 			local equipped = (if kind == "aura" then mon.cosmetics.aura else mon.cosmetics.title)
 				== id
 			local r = row(list, order, accent)
@@ -293,7 +293,8 @@ function StoreUi.start()
 			local status = if equipped
 				then "Equipped"
 				elseif owned then "Owned"
-				else product.description
+				elseif product then product.description
+				else "Secret Realm reward"
 			label(r, status, UDim2.fromOffset(16, 24), UDim2.new(1, -130, 0, 18), 12, MUTED, false)
 			if owned then
 				button(
@@ -308,7 +309,7 @@ function StoreUi.start()
 							:FireServer(kind, if equipped then nil else id)
 					end
 				)
-			else
+			elseif product and productKey then
 				local available = product.robloxId ~= 0 or RunService:IsStudio()
 				button(
 					r,
@@ -402,7 +403,7 @@ function StoreUi.start()
 	end)
 
 	local function toggle()
-		for _, name in { "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Ranking" } do
+		for _, name in { "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Ranking", "Realm" } do
 			local other = gui:FindFirstChild(name)
 			if other and other:IsA("Frame") then
 				other.Visible = false

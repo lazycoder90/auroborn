@@ -74,6 +74,11 @@ Setelah id terisi:
 - [ ] Pastikan `KingPeriodSeconds` dan `KingConfirmWindowSeconds` bernilai `nil` (dijaga `release_check`).
 - [ ] Uji gerbang admin di server nyata: akun non-admin harus ditolak untuk semua aksi `ElderAction` (log `[Elder] ditolak`).
 
+## 4b. Secret Realm (M12)
+- [ ] [PEMILIK] Jadwal: epoch jendela pertama = 2026-11-30 00:00 UTC (`Data/SecretRealms/init.luau`); ubah bila tanggal rilis berbeda. Pastikan realm berikutnya sudah ada sebelum jendela pertama berakhir (daftar 1 realm = realm yang sama berulang).
+- [ ] [PEMILIK] Uji dengan 2+ pemain di zona (penjaga, simpul, jeda per pemain) dan di ponsel (prompt tahan 0,6 dtk).
+- [ ] [PEMILIK] Seni dan suara zona/gerbang (saat ini bagian polos).
+
 ## 5. Perangkat dan kinerja
 Sudah (di Studio, mesin pengembang): uji 8 pemain tingkat 8 (semua aura terberat) -> server Heartbeat p50 16,7 ms, p99 17,7 ms, maksimum 27,9 ms; 2.646 instance Workspace;
 tidak ada galat. FPS klien di uji itu **tidak representatif** (8 klien Studio di satu mesin).
@@ -92,4 +97,4 @@ Saran thumbnail: tangkapan layar aura tingkat 8 + patung King di hub (alur untuk
 - Pertimbangan sebelum publik: nama final, ikon/thumbnail, uji beli, uji persistensi, penyeimbangan (keputusan di `docs/design/balance-m11.md`).
 
 ## 8. Yang sengaja tertunda
-Album koleksi, berkah senior, lintasan latihan, Season Pass (M12), suara dan model buatan sendiri, konsol.
+Album koleksi (termasuk realm yang sudah pensiun), berkah senior, lintasan latihan, suara dan model buatan sendiri, konsol.

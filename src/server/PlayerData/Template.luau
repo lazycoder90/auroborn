@@ -10,6 +10,7 @@ local FurnaceActions = require(Shared.FurnaceActions)
 local GardenMath = require(Shared.GardenMath)
 local ProductMath = require(Shared.ProductMath)
 local RoutineActions = require(Shared.RoutineActions)
+local SecretRealmMath = require(Shared.SecretRealmMath)
 
 export type Plot = GardenMath.Plot
 export type Brew = FurnaceActions.Brew
@@ -60,6 +61,7 @@ export type Data = {
 	monetization: ProductMath.State, -- tanda terima, pass, boost, jimat (M8)
 	king: { claimed: { [string]: boolean }, formerKing: boolean }, -- hadiah periode yang sudah diambil; lencana Former King (M10)
 	routine: Routine, -- login beruntun, misi harian/mingguan
+	realm: SecretRealmMath.State, -- token dan hadiah Secret Realm (M12)
 	tutorial: { step: number }, -- alur 5 menit pertama (6 = selesai)
 
 	-- Waktu
@@ -100,6 +102,7 @@ local Template: Data = {
 	monetization = ProductMath.newState(),
 	king = { claimed = {}, formerKing = false },
 	routine = RoutineActions.newRoutine(),
+	realm = SecretRealmMath.newState(),
 	tutorial = { step = 1 },
 
 	createdAt = 0,
