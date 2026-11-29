@@ -216,6 +216,7 @@ function RealmUi.start()
 				"Store",
 				"Ranking",
 				"Season",
+				"Training",
 				"Elder",
 			}
 		do

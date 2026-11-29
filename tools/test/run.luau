@@ -5238,6 +5238,122 @@ do
 	)
 end
 
+-- M15: lintasan latihan
+do
+	print("")
+	print("Lintasan latihan")
+	local TM = shared("TrainingMath")
+	local TD = shared("Data/Training")
+	local ISt = shared("InventorySanitize")
+	local PMt = shared("ProductMath")
+	-- Geometri
+	local x1, z1 = TM.position(1)
+	local x2, z2 = TM.position(2)
+	check(approx(math.sqrt(x1 * x1 + z1 * z1), TD.Radius, 1e-9), "checkpoint 1 di radius lintasan")
+	check(
+		approx(math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2), TM.legLength(), 1e-9),
+		"panjang ruas = jarak antar checkpoint berurutan"
+	)
+	check(
+		#TM.order() == TD.Checkpoints and TM.order()[#TM.order()] == 1 and TM.order()[1] == 2,
+		"urutan: 2..N lalu kembali ke 1"
+	)
+	check(
+		TD.Radius < 35 and TD.PassRadius * 2 < TM.legLength(),
+		"lintasan di dalam hub; jari-jari lewat tidak menutupi ruas"
+	)
+	-- Peringkat
+	check(
+		TM.rankFor(25) == 0
+			and TM.rankFor(20) == 1
+			and TM.rankFor(16) == 2
+			and TM.rankFor(10.5) == 5
+			and TM.rankFor(8) == 5,
+		"rankFor: batas inklusif, makin cepat makin tinggi"
+	)
+	check(TM.rankFor(0 / 0) == 0 and TM.rankFor(-3) == 0, "rankFor: NaN/negatif = 0")
+	check(
+		approx(TM.agilityMultiplier(5), 1.1, 1e-9)
+			and TM.agilityMultiplier(99) == 1.1
+			and TM.agilityMultiplier(-4) == 1
+			and TM.agilityMultiplier(0 / 0) == 1,
+		"agility: +2%/peringkat, maks +10%"
+	)
+	-- Kelayakan: peringkat 5 harus mungkin pada kecepatan maksimum tanpa bonus, dan waktu minimum anti-teleport di bawahnya
+	local pathMin = (TM.legLength() - 2 * TD.PassRadius) * TD.Checkpoints
+	check(
+		pathMin / 16 < TD.RankSeconds[5],
+		`peringkat 5 ({TD.RankSeconds[5]} dtk) layak dicapai pada 16 stud/dtk (min lurus {string.format(
+			"%.1f",
+			pathMin / 16
+		)} dtk)`
+	)
+	check(
+		TD.MinRunSeconds <= pathMin / (16 * 1.1 * 1.2),
+		"MinRunSeconds tidak menolak lari sah tercepat (Agility + ramuan)"
+	)
+	-- Selesai
+	local st = TM.newState()
+	local r1 = TM.complete(st, 4)
+	check(
+		not r1.accepted and st.runs == 0 and st.best == 0,
+		"terlalu cepat (< MinRunSeconds) ditolak tanpa mengubah state"
+	)
+	local r2 = TM.complete(st, 18)
+	check(
+		r2.accepted
+			and r2.rank == 1
+			and r2.newRank
+			and r2.stones == TD.RankStones[1]
+			and st.best == 18,
+		"lari 18 dtk: peringkat 1, Stone peringkat 1"
+	)
+	local r3 = TM.complete(st, 19)
+	check(
+		r3.accepted and not r3.newRank and r3.stones == 0 and st.best == 18 and st.runs == 2,
+		"lebih lambat: terbaik tetap, tanpa Stone"
+	)
+	local r4 = TM.complete(st, 10.6)
+	check(
+		r4.rank == 4 and r4.stones == TD.RankStones[2] + TD.RankStones[3] + TD.RankStones[4],
+		"melompat ke peringkat 4: Stone semua peringkat yang dilewati"
+	)
+	local r5 = TM.complete(st, 10.6)
+	check(
+		r5.stones == 0 and not r5.newRank,
+		"peringkat yang sama lagi: tanpa Stone (tidak bisa diulang untuk Stone)"
+	)
+	check(
+		not TM.complete(st, 0 / 0).accepted and not TM.complete(st, 999).accepted,
+		"NaN dan di atas MaxRunSeconds ditolak"
+	)
+	-- Sanitasi
+	local keep = { training = { best = 12, rank = 3, runs = 9 } }
+	ISt.repair(keep)
+	check(
+		keep.training.best == 12 and keep.training.rank == 3 and keep.training.runs == 9,
+		"repair: data latihan sah dipertahankan"
+	)
+	local lie = { training = { best = 25, rank = 5, runs = -1 } }
+	ISt.repair(lie)
+	check(
+		lie.training.rank == 0 and lie.training.runs == 0,
+		"repair: peringkat tidak boleh lebih tinggi dari yang dibuktikan waktu terbaik"
+	)
+	local junk = { training = { best = 1, rank = 99, runs = 0 / 0 } }
+	ISt.repair(junk)
+	check(
+		junk.training.best == 0 and junk.training.rank == 0,
+		"repair: waktu terbaik mustahil (di bawah minimum) dibuang"
+	)
+	local none = {}
+	ISt.repair(none)
+	check(
+		none.training ~= nil and none.training.best == 0,
+		"repair: profil lama tanpa latihan diberi default"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

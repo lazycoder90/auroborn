@@ -12,6 +12,7 @@ local ProductMath = require(Shared.ProductMath)
 local RoutineActions = require(Shared.RoutineActions)
 local SecretRealmMath = require(Shared.SecretRealmMath)
 local SeasonMath = require(Shared.SeasonMath)
+local TrainingMath = require(Shared.TrainingMath)
 
 export type Plot = GardenMath.Plot
 export type Brew = FurnaceActions.Brew
@@ -64,6 +65,7 @@ export type Data = {
 	routine: Routine, -- login beruntun, misi harian/mingguan
 	realm: SecretRealmMath.State, -- token dan hadiah Secret Realm (M12)
 	season: SeasonMath.State, -- poin dan hadiah Season Pass (M12)
+	training: TrainingMath.State, -- waktu terbaik dan peringkat Agility (M15)
 	tutorial: { step: number }, -- alur 5 menit pertama (6 = selesai)
 
 	-- Waktu
@@ -106,6 +108,7 @@ local Template: Data = {
 	routine = RoutineActions.newRoutine(),
 	realm = SecretRealmMath.newState(),
 	season = SeasonMath.newState(),
+	training = TrainingMath.newState(),
 	tutorial = { step = 1 },
 
 	createdAt = 0,

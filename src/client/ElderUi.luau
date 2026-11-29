@@ -373,6 +373,7 @@ function ElderUi.start()
 				"Ranking",
 				"Realm",
 				"Season",
+				"Training",
 			}
 		do
 			local other = gui:FindFirstChild(name)

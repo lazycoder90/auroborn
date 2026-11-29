@@ -237,7 +237,18 @@ function SeasonUi.start()
 
 	local function toggle()
 		for _, name in
-			{ "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Store", "Ranking", "Realm", "Elder" }
+			{
+				"Bag",
+				"Shop",
+				"Furnace",
+				"Hatchery",
+				"Quests",
+				"Store",
+				"Ranking",
+				"Realm",
+				"Training",
+				"Elder",
+			}
 		do
 			local other = gui:FindFirstChild(name)
 			if other and other:IsA("Frame") then

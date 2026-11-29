@@ -211,7 +211,18 @@ function KingUi.start()
 
 	local function toggle()
 		for _, name in
-			{ "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Store", "Realm", "Season", "Elder" }
+			{
+				"Bag",
+				"Shop",
+				"Furnace",
+				"Hatchery",
+				"Quests",
+				"Store",
+				"Realm",
+				"Season",
+				"Training",
+				"Elder",
+			}
 		do
 			local other = gui:FindFirstChild(name)
 			if other and other:IsA("Frame") then

@@ -413,6 +413,7 @@ function StoreUi.start()
 				"Ranking",
 				"Realm",
 				"Season",
+				"Training",
 				"Elder",
 			}
 		do

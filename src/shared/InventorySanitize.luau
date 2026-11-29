@@ -16,6 +16,8 @@ local RoutineMath = require(script.Parent.RoutineMath)
 local SecretRealmMath = require(script.Parent.SecretRealmMath)
 local SeasonData = require(script.Parent.Data.Season)
 local SeasonMath = require(script.Parent.SeasonMath)
+local TrainingData = require(script.Parent.Data.Training)
+local TrainingMath = require(script.Parent.TrainingMath)
 local SecretRealms = require(script.Parent.Data.SecretRealms)
 local Furnace = require(script.Parent.Data.Furnace)
 local FurnaceMath = require(script.Parent.FurnaceMath)
@@ -521,6 +523,26 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 			end
 		end
 		data.season = clean
+	end
+	-- Lintasan latihan (M15): waktu terbaik dan peringkat dijepit ke rentang sah; peringkat harus konsisten dengan waktu terbaik.
+	do
+		local rawTraining: any = data.training
+		local clean = TrainingMath.newState()
+		if type(rawTraining) == "table" then
+			local best = rawTraining.best
+			if
+				type(best) == "number"
+				and best == best
+				and best >= TrainingData.MinRunSeconds
+				and best <= TrainingData.MaxRunSeconds
+			then
+				clean.best = best
+			end
+			clean.runs = math.min(InventorySanitize.amount(rawTraining.runs, 1e9), 1e9)
+			local rank = InventorySanitize.amount(rawTraining.rank, TrainingData.MaxRank)
+			clean.rank = math.min(math.floor(rank), TrainingMath.rankFor(clean.best))
+		end
+		data.training = clean
 	end
 	local rawTutorial: any = data.tutorial
 	local step = if type(rawTutorial) == "table" then rawTutorial.step else nil

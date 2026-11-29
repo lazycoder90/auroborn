@@ -239,6 +239,7 @@ function RoutineUi.start()
 					or sibling.Name == "Ranking"
 					or sibling.Name == "Realm"
 					or sibling.Name == "Season"
+					or sibling.Name == "Training"
 					or sibling.Name == "Elder"
 				)
 			then

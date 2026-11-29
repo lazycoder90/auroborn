@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local ProductMath = require(Shared.ProductMath)
+local TrainingMath = require(Shared.TrainingMath)
 local PlayerData = require(script.Parent.PlayerData)
 
 local Movement = {}
@@ -17,7 +18,8 @@ local BASE_SPEED = 16
 function Movement.targetSpeed(player: Player): number
 	local data = PlayerData.get(player)
 	local mult = if data then ProductMath.runMultiplier(data.monetization, os.time()) else 1
-	return BASE_SPEED * mult
+	local agility = if data then TrainingMath.agilityMultiplier(data.training.rank) else 1 -- peringkat Agility (M15)
+	return BASE_SPEED * mult * agility
 end
 
 function Movement.refresh(player: Player)
