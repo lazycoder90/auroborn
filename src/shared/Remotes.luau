@@ -23,6 +23,7 @@ local EVENTS = {
 	"FurnaceCollect", -- klien -> server: (slot: number, 0 = ambil semua yang siap)
 	"UsePill", -- klien -> server: (kunci pil "qi|N", jumlah: number?)
 	"EatHerb", -- klien -> server: (kunci herbal, jumlah: number?) makan mentah, hanya tingkat awal
+	"PromptPurchase", -- klien -> server: (kunci produk/pass, parameter?) minta tampilkan pembelian
 	"ClaimMission", -- klien -> server: (lingkup "daily"|"weekly", id misi)
 	"NestTake", -- klien -> server: (beastId: string) ambil 1 telur dari sarang
 	"EggPlace", -- klien -> server: (indeks telur di tas, slot altar)
@@ -35,6 +36,7 @@ local FUNCTIONS = {
 	"AttemptBreakthrough", -- klien -> server: (berhasil dimulai, alasan)
 	"GetCultivation", -- klien -> server: ringkasan kultivasi awal (menunggu data siap)
 	"GetShopStock", -- klien -> server: snapshot stok toko awal
+	"GetNextStock", -- klien -> server: stok rotasi berikutnya (hanya pemilik game pass Shop Foresight)
 }
 
 local Remotes = {}

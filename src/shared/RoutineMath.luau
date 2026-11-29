@@ -26,14 +26,19 @@ end
 
 -- Qi offline untuk `away` detik: (binatang + meditasi dasar) x lama (dibatasi 8 jam) x efisiensi.
 -- Di bawah MinOfflineSeconds, atau lama tak valid, hasilnya 0. Dibatasi OfflineTierCapFraction dari total Qi tingkat.
-function RoutineMath.offlineQi(tier: number, beastQiPerSecond: number, away: number): number
+function RoutineMath.offlineQi(
+	tier: number,
+	beastQiPerSecond: number,
+	away: number,
+	capSeconds: number?
+): number
 	if type(away) ~= "number" or away ~= away or away < Config.MinOfflineSeconds then
 		return 0
 	end
 	if beastQiPerSecond ~= beastQiPerSecond or beastQiPerSecond < 0 then
 		beastQiPerSecond = 0
 	end
-	local seconds = math.min(away, Config.OfflineQiCapSeconds)
+	local seconds = math.min(away, capSeconds or Config.OfflineQiCapSeconds)
 	local rate = beastQiPerSecond + RoutineMath.meditationQiPerSecond(tier)
 	local raw = seconds * rate * Config.OfflineEfficiency
 	return math.min(raw, Realms.getTier(tier).totalQi * Config.OfflineTierCapFraction)

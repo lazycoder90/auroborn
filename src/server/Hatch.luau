@@ -20,6 +20,7 @@ local Remotes = require(Shared.Remotes)
 local Cultivation = require(script.Parent.Cultivation)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local ProductMath = require(Shared.ProductMath)
 local Routine = require(script.Parent.Routine)
 local World = require(script.Parent.World)
 
@@ -34,7 +35,11 @@ local function isInteger(value: unknown): boolean
 end
 
 local function sync(player: Player, data: PlayerData.Data)
-	World.syncAltar(player, data.hatchery, EggMath.hatchSlots(data.tier))
+	World.syncAltar(
+		player,
+		data.hatchery,
+		EggMath.hatchSlots(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
+	)
 	player:SetAttribute("BeastQiPerSecond", EggActions.totalQiPerSecond(data))
 end
 
@@ -55,7 +60,13 @@ local function onPlace(player: Player, eggIndex: unknown, slot: unknown)
 	if not World.isNear(player, World.altarPosition(player), Config.AltarInteractDistance) then
 		return fail("too_far")
 	end
-	local ok, reason = EggActions.place(data, eggIndex :: number, slot :: number, os.time(), nil)
+	local ok, reason = EggActions.place(
+		data,
+		eggIndex :: number,
+		slot :: number,
+		os.time(),
+		ProductMath.timerSpeed(data.monetization)
+	)
 	if not ok then
 		return fail(reason or "denied")
 	end

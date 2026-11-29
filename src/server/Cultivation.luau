@@ -14,6 +14,7 @@ local CultivationMath = require(Shared.CultivationMath)
 local Realms = require(Shared.Data.Realms)
 local Remotes = require(Shared.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
+local ProductMath = require(Shared.ProductMath)
 local Routine = require(script.Parent.Routine)
 local RoutineMath = require(Shared.RoutineMath)
 local SpiritVein = require(script.Parent.SpiritVein)
@@ -66,13 +67,20 @@ end
 -- Pengali Qi dari penguat/pass. Belum ada penguat di M2; titik sambung untuk M8.
 -- Sumber Qi yang TIDAK ikut pengali pemula: hadiah/offline sudah dibatasi pecahan tingkat (batas 25% tidak boleh
 -- digandakan), dan hadiah harian tidak perlu digandakan.
-local UNMULTIPLIED_SOURCES: { [string]: boolean } = { offline = true, login = true, mission = true }
+local UNMULTIPLIED_SOURCES: { [string]: boolean } = {
+	offline = true,
+	login = true,
+	mission = true,
+	breakthrough_witness = true, -- bonus saksi tetap 5% biaya level (tidak digandakan)
+}
 
 local function qiMultiplier(player: Player, source: string?): number
 	if source and UNMULTIPLIED_SOURCES[source] then
 		return 1
 	end
-	return Routine.newbieMultiplier(player)
+	local data = PlayerData.get(player)
+	local boost = if data then ProductMath.qiBoost(data.monetization, os.time()) else 1
+	return Routine.newbieMultiplier(player) * boost
 end
 
 -- Memberi Qi. Mengembalikan jumlah level yang naik (0 bila data belum siap).
@@ -118,12 +126,44 @@ local function isStill(player: Player): boolean
 	return humanoid.MoveDirection.Magnitude < 0.05 and humanoid.FloorMaterial ~= Enum.Material.Air
 end
 
+local stillTicks: { [Player]: number } = {}
+local autoSuppressed: { [Player]: boolean } = {} -- pemain mematikan meditasi sendiri: jangan dinyalakan lagi sampai bergerak
+local AUTO_MEDITATE_STILL_TICKS = 3
+
+-- Game pass Auto Meditate: diam 3 detik berturut-turut -> mulai bermeditasi sendiri.
+local function autoMeditateTick()
+	for _, player in Players:GetPlayers() do
+		local data = PlayerData.get(player)
+		if
+			data
+			and data.monetization.passes.AutoMeditate == true
+			and not meditating[player]
+			and not breakingThrough[player]
+			and not autoSuppressed[player]
+			and isStill(player)
+		then
+			stillTicks[player] = (stillTicks[player] or 0) + 1
+			if stillTicks[player] >= AUTO_MEDITATE_STILL_TICKS then
+				stillTicks[player] = nil
+				setMeditating(player, true)
+			end
+		else
+			stillTicks[player] = nil
+			if not isStill(player) then
+				autoSuppressed[player] = nil -- bergerak: auto-meditasi boleh aktif lagi saat diam berikutnya
+			end
+		end
+	end
+end
+
 local function meditationTick()
+	autoMeditateTick()
 	for player in meditating do
 		local data = PlayerData.get(player)
 		if data == nil or breakingThrough[player] or not isStill(player) then
 			setMeditating(player, false)
-		else
+		elseif not CultivationMath.isReady(data) then
+			-- Qi penuh (level 10): tidak ada yang bisa ditambah, jadi tidak ada Qi/misi/lalu lintas replikasi.
 			Cultivation.grantQi(
 				player,
 				meditationQiPerSecond(data.tier) * SpiritVein.multiplier(player),
@@ -192,7 +232,12 @@ local function resolveBreakthrough(player: Player, tierFrom: number, unfreeze: (
 	local ok = CultivationMath.checkBreakthrough(data, now)
 	local success = false
 	if ok then
-		success = CultivationMath.resolveBreakthrough(data, now, math.random())
+		-- Jimat anti-gagal: bila terobosan gagal, tanpa biaya (pil kembali, tanpa jeda) dan jimat terpakai.
+		local protected = data.monetization.talismans.antiFail > 0
+		success = CultivationMath.resolveBreakthrough(data, now, math.random(), protected)
+		if not success and protected then
+			data.monetization.talismans.antiFail -= 1
+		end
 	end
 
 	publish(player, data)
@@ -221,6 +266,10 @@ function Cultivation.attemptBreakthrough(player: Player): (boolean, string?)
 	end
 	if breakingThrough[player] then
 		return false, "busy"
+	end
+	-- Pingsan (disambar penjaga) membekukan WalkSpeed; terobosan di tengah pingsan membuat kecepatan pemain macet di 0.
+	if player:GetAttribute("Stunned") == true then
+		return false, "stunned"
 	end
 	local ok, reason = CultivationMath.checkBreakthrough(data, os.time())
 	if not ok then
@@ -263,6 +312,8 @@ function Cultivation.start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		meditating[player] = nil
+		stillTicks[player] = nil
+		autoSuppressed[player] = nil
 		-- breakingThrough dibersihkan oleh resolveBreakthrough saat adegan selesai.
 	end)
 
@@ -276,6 +327,9 @@ function Cultivation.start()
 		end
 		if value and not isStill(player) then
 			return
+		end
+		if value == false and data.monetization.passes.AutoMeditate == true then
+			autoSuppressed[player] = true
 		end
 		setMeditating(player, value)
 	end)

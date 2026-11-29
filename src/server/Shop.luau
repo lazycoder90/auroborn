@@ -157,6 +157,24 @@ function Shop.start()
 	state = newState(ShopMath.slotIndex(os.time(), Config.ShopRotationSeconds), 0)
 
 	Remotes.event("ShopBuy").OnServerEvent:Connect(onBuy)
+	-- Pratinjau stok berikutnya: hanya pemilik game pass Shop Foresight (diperiksa di server).
+	Remotes.func("GetNextStock").OnServerInvoke = function(player: Player)
+		if not Limiter.consume(player, 1) then
+			return nil
+		end
+		local data = PlayerData.get(player)
+		if data == nil or data.monetization.passes.SeeNextStock ~= true then
+			return nil
+		end
+		local entries = {}
+		for _, entry in Shop.peekNext() do
+			table.insert(
+				entries,
+				{ herbId = entry.herbId, price = entry.price, stock = entry.stock }
+			)
+		end
+		return { slot = state.slot + 1, entries = entries }
+	end
 	Remotes.func("GetShopStock").OnServerInvoke = function(player: Player)
 		if not Limiter.consume(player, 1) then
 			return nil

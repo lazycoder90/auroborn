@@ -9,6 +9,7 @@ local Furnace = require(script.Parent.Data.Furnace)
 local FurnaceMath = require(script.Parent.FurnaceMath)
 local Herbs = require(script.Parent.Data.Herbs)
 local ItemKey = require(script.Parent.ItemKey)
+local ProductMath = require(script.Parent.ProductMath)
 local Realms = require(script.Parent.Data.Realms)
 
 local FurnaceActions = {}
@@ -22,6 +23,7 @@ export type Brew = {
 
 export type Data = {
 	tier: number,
+	monetization: ProductMath.State?,
 	level: number,
 	qi: number,
 	herbs: { [string]: number },
@@ -70,7 +72,8 @@ function FurnaceActions.brewQi(
 	now: number,
 	speed: number?
 ): (boolean, string?)
-	local capacity = FurnaceMath.slotCapacity(data.tier)
+	local capacity =
+		FurnaceMath.slotCapacity(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
 	if capacity == 0 then
 		return false, "locked"
 	end
@@ -133,7 +136,8 @@ end
 -- Menyeduh Pil Terobosan sesuai resep tingkat saat ini. Semua syarat diperiksa SEBELUM herbal dikonsumsi.
 -- Alasan: "locked", "bad_slot", "occupied", "no_recipe", "already_have", "already_brewing", "not_enough_herbs".
 function FurnaceActions.brewBreakthrough(data: Data, slot: number, now: number): (boolean, string?)
-	local capacity = FurnaceMath.slotCapacity(data.tier)
+	local capacity =
+		FurnaceMath.slotCapacity(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
 	if capacity == 0 then
 		return false, "locked"
 	end

@@ -67,6 +67,15 @@ local REASONS: { [string]: string } = {
 	beasts_full = "You cannot keep more beasts.",
 	empty = "Nothing in that slot.",
 	bad_egg = "That egg is not available.",
+	restricted = "This item is not available for your account.",
+	not_available = "Not available yet.",
+	deferred = "Coming soon.",
+	already_owned = "You already own this.",
+	no_timer = "There is no running timer to finish.",
+	no_cooldown = "There is no cooldown to skip.",
+	cooldown = "That was used very recently. Try again in a moment.",
+	unknown_product = "Unknown product.",
+	bad_param = "Invalid choice.",
 	bad_scope = "Invalid mission list.",
 	bad_mission = "That mission is not active.",
 	not_complete = "Mission not complete yet.",
@@ -185,6 +194,8 @@ function GardenUi.start()
 	-- menekannya membuat klik hilang. Tanda tangan = ringkasan semua yang tampil.
 	local lastBagSignature = ""
 	local lastShopSignature = ""
+	local nextStock: { slot: number, entries: { { herbId: string, price: number, stock: number } } }? =
+		nil
 
 	local function rebuildBag()
 		local data = GardenState.data
@@ -490,7 +501,8 @@ function GardenUi.start()
 		local left = stock.endsAt - workspace:GetServerTimeNow()
 		shopSub.Text =
 			`New stock in {NumberFormat.clock(left)}  -  stock is shared by everyone on this server`
-		local parts = { tostring(stock.slot), tostring(data.spiritStones) }
+		local foresight = data.monetization ~= nil and data.monetization.passes.SeeNextStock == true
+		local parts = { tostring(stock.slot), tostring(data.spiritStones), tostring(foresight) }
 		for _, e in stock.entries do
 			table.insert(parts, `{e.herbId}:{e.remaining}:{e.boughtByYou}`)
 		end
@@ -573,6 +585,37 @@ function GardenUi.start()
 				end
 			)
 		end
+
+		-- Game pass Shop Foresight: pratinjau stok rotasi berikutnya.
+		if data.monetization and data.monetization.passes.SeeNextStock == true then
+			if nextStock == nil or nextStock.slot ~= stock.slot + 1 then
+				task.spawn(function()
+					local result = Remotes.func("GetNextStock"):InvokeServer()
+					if result then
+						nextStock = result
+						lastShopSignature = ""
+					end
+				end)
+			end
+			if nextStock and nextStock.slot == stock.slot + 1 then
+				sectionHeader(shopList, "Next rotation (Shop Foresight)", #stock.entries + 1)
+				for i, entry in nextStock.entries do
+					local herb = Herbs.get(entry.herbId)
+					local nr = row(shopList, #stock.entries + 1 + i, rarityColor(entry.herbId))
+					label(
+						nr,
+						`{herb.name}  -  {Rarities.get(herb.rarity).name}  -  {NumberFormat.compact(
+							entry.price
+						)} stones  -  stock {entry.stock}`,
+						UDim2.fromOffset(16, 0),
+						UDim2.new(1, -24, 1, 0),
+						13,
+						TEXT,
+						false
+					)
+				end
+			end
+		end
 	end
 
 	local function refreshStats()
@@ -602,7 +645,7 @@ function GardenUi.start()
 	end
 
 	local function hideFurnacePanel()
-		for _, name in { "Furnace", "Hatchery", "Quests" } do
+		for _, name in { "Furnace", "Hatchery", "Quests", "Store" } do
 			local panel = gui:FindFirstChild(name)
 			if panel and panel:IsA("Frame") then
 				panel.Visible = false
@@ -673,6 +716,16 @@ function GardenUi.start()
 				say(`Sold {result.count} for {NumberFormat.compact(result.earned)} Spirit Stones`)
 			elseif result.action == "relief" then
 				say("A kind elder gifts you a seed.")
+			elseif result.action == "purchase" then
+				say(
+					if result.simulated
+						then "Purchase complete (Studio simulation)"
+						else "Purchase complete - thank you!"
+				)
+			elseif result.action == "talisman" then
+				say("Your Protection Talisman saved you from the guardian!")
+			elseif result.action == "announce" then
+				say(result.text)
 			elseif result.action == "login" then
 				say(
 					`Day {result.cycleDay or result.streak} login reward ({result.streak}-day streak): +{result.stones} Spirit Stones{if result.egg

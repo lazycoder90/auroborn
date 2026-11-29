@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local FurnaceActions = require(Shared:WaitForChild("FurnaceActions"))
 local FurnaceData = require(Shared:WaitForChild("Data"):WaitForChild("Furnace"))
 local FurnaceMath = require(Shared:WaitForChild("FurnaceMath"))
+local ProductMath = require(Shared:WaitForChild("ProductMath"))
 local ItemKey = require(Shared:WaitForChild("ItemKey"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Rarities = require(Shared:WaitForChild("Data"):WaitForChild("Rarities"))
@@ -72,7 +73,10 @@ function FurnaceUi.start()
 		if data == nil then
 			return
 		end
-		local capacity = FurnaceMath.slotCapacity(data.tier)
+		local capacity = FurnaceMath.slotCapacity(
+			data.tier,
+			ProductMath.hasPass(data.monetization, "ExtraSlots")
+		)
 		local brews: { [string]: FurnaceActions.Brew } = data.furnace or {}
 		local now = workspace:GetServerTimeNow()
 
@@ -178,6 +182,19 @@ function FurnaceUi.start()
 						true,
 						function()
 							Remotes.event("FurnaceCollect"):FireServer(slot)
+						end
+					)
+				else
+					button(
+						r,
+						"Finish (R$)",
+						UDim2.new(1, -112, 0.5, -14),
+						UDim2.fromOffset(100, 28),
+						Color3.fromRGB(170, 120, 40),
+						true,
+						function()
+							Remotes.event("PromptPurchase")
+								:FireServer("FinishTimer", { kind = "furnace", slot = slot })
 						end
 					)
 				end
@@ -324,6 +341,7 @@ function FurnaceUi.start()
 					or sibling.Name == "Shop"
 					or sibling.Name == "Hatchery"
 					or sibling.Name == "Quests"
+					or sibling.Name == "Store"
 				)
 			then
 				sibling.Visible = false

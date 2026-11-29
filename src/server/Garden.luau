@@ -23,6 +23,8 @@ local Remotes = require(Shared.Remotes)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
 local Phenomenon = require(script.Parent.Phenomenon)
+local Policy = require(script.Parent.Policy)
+local ProductMath = require(Shared.ProductMath)
 local Routine = require(script.Parent.Routine)
 local TutorialMath = require(Shared.TutorialMath)
 local Shop = require(script.Parent.Shop)
@@ -37,7 +39,7 @@ local function notify(player: Player, payload: { [string]: any })
 end
 
 local function capacityOf(data: Data): number
-	return GardenMath.plotCapacity(data.tier)
+	return GardenMath.plotCapacity(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
 end
 
 local function sync(player: Player, data: Data)
@@ -156,9 +158,13 @@ local function onPlotAction(player: Player, plotIndex: unknown, herbId: unknown)
 		return fail("unknown_herb")
 	end
 	local id = herbId :: string
-	local sizeId = GardenMath.rollSize(nil, nil)
+	-- Kebijakan: pemain yang dibatasi tidak mendapat bonus hoki walau memilikinya.
+	local restricted = Policy.isRestricted(player)
+	local luck = if restricted then 1 else ProductMath.luckBoost(data.monetization, now)
+	local sizeId = GardenMath.rollSize(nil, luck)
 	-- Tanam pertama pemain baru matang cepat (tutorial: tidak menunggu lama di menit pertama).
 	local speed = TutorialMath.growSpeed(data.tutorial.step, id, sizeId)
+		* ProductMath.timerSpeed(data.monetization)
 	local ok, reason = GardenActions.plant(data, index, id, sizeId, now, speed)
 	if not ok then
 		return fail(reason or "denied")
@@ -167,7 +173,11 @@ local function onPlotAction(player: Player, plotIndex: unknown, herbId: unknown)
 	Routine.record(player, "plant", 1)
 	Routine.tutorialEvent(player, "plant")
 	local planted = data.plots[tostring(index)]
-	local mutated = Phenomenon.rollNewPlot(planted, now)
+	local mutated = Phenomenon.rollNewPlot(
+		planted,
+		now,
+		(if restricted then 1 else ProductMath.mutationLuck(data.monetization, now))
+	)
 	sync(player, data)
 	PlayerData.replicate(player)
 	notify(player, {

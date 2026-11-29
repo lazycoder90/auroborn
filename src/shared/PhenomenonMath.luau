@@ -57,7 +57,8 @@ function PhenomenonMath.rollPlot(
 	plot: Plot,
 	phenomenonId: string,
 	now: number,
-	rng: () -> number
+	rng: () -> number,
+	chanceMult: number?
 ): boolean
 	local phenomenon = Phenomena.ById[phenomenonId]
 	if phenomenon == nil or phenomenon.mutationId == nil or phenomenon.mutationChance <= 0 then
@@ -69,7 +70,8 @@ function PhenomenonMath.rollPlot(
 	if Mutations.ById[phenomenon.mutationId] == nil then
 		return false
 	end
-	if rng() < phenomenon.mutationChance then
+	-- `chanceMult` (ramuan hoki) menaikkan peluang, tetap dibatasi 100%.
+	if rng() < math.min(1, phenomenon.mutationChance * (chanceMult or 1)) then
 		plot.mutationId = phenomenon.mutationId
 		return true
 	end
@@ -81,11 +83,12 @@ function PhenomenonMath.rollAll(
 	plots: { [string]: Plot },
 	phenomenonId: string,
 	now: number,
-	rng: () -> number
+	rng: () -> number,
+	chanceMult: number?
 ): number
 	local count = 0
 	for _, plot in plots do
-		if PhenomenonMath.rollPlot(plot, phenomenonId, now, rng) then
+		if PhenomenonMath.rollPlot(plot, phenomenonId, now, rng, chanceMult) then
 			count += 1
 		end
 	end

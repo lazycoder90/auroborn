@@ -8,6 +8,7 @@ local Config = require(Shared.Config)
 local EggActions = require(Shared.EggActions)
 local FurnaceActions = require(Shared.FurnaceActions)
 local GardenMath = require(Shared.GardenMath)
+local ProductMath = require(Shared.ProductMath)
 local RoutineActions = require(Shared.RoutineActions)
 
 export type Plot = GardenMath.Plot
@@ -56,6 +57,7 @@ export type Data = {
 	hatchery: { [string]: Incubation }, -- kunci "1".."2" (slot altar tetas)
 
 	-- Rutinitas & pemain baru (M7)
+	monetization: ProductMath.State, -- tanda terima, pass, boost, jimat (M8)
 	routine: Routine, -- login beruntun, misi harian/mingguan
 	tutorial: { step: number }, -- alur 5 menit pertama (6 = selesai)
 
@@ -94,6 +96,7 @@ local Template: Data = {
 	beasts = {},
 	hatchery = {},
 
+	monetization = ProductMath.newState(),
 	routine = RoutineActions.newRoutine(),
 	tutorial = { step = 1 },
 

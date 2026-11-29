@@ -2914,6 +2914,485 @@ do
 	)
 end
 
+-- M8: produk Robux (logika murni)
+do
+	print("M8 produk dan tanda terima")
+	local PMath = shared("ProductMath")
+	local MD8 = shared("Data/Monetization")
+	local Prod = shared("Data/Products")
+	local C8 = shared("Config")
+	local CM8 = shared("CultivationMath")
+	local FM8 = shared("FurnaceMath")
+	local EM8 = shared("EggMath")
+	local GM8 = shared("GardenMath")
+	local RM8 = shared("RoutineMath")
+	local IS8 = shared("InventorySanitize")
+	local now = 1000000
+
+	local function newData()
+		return {
+			tier = 4,
+			spiritStones = 100,
+			plots = {},
+			furnace = {},
+			hatchery = {},
+			breakthroughReadyAt = 0,
+			monetization = PMath.newState(),
+		}
+	end
+
+	-- Integritas data produk
+	for _, product in Prod.List do
+		check(
+			product.robloxId >= 0 and product.robloxId == math.floor(product.robloxId),
+			`produk {product.key}: robloxId bilangan bulat >= 0 (0 = belum dibuat)`
+		)
+	end
+	for key in MD8.StonePacks do
+		check(
+			Prod.ByKey[key] ~= nil and Prod.ByKey[key].kind == "product",
+			`paket {key} ada di Products`
+		)
+	end
+	for key in MD8.PaidRandom do
+		check(Prod.ByKey[key] ~= nil, `produk acak-berbayar {key} ada`)
+	end
+	for key in MD8.Deferred do
+		check(Prod.ByKey[key] ~= nil, `produk ditunda {key} ada`)
+	end
+	check(
+		MD8.StonePacks.StonePackSmall < MD8.StonePacks.StonePackMedium
+			and MD8.StonePacks.StonePackMedium < MD8.StonePacks.StonePackLarge,
+		"paket Stone makin besar"
+	)
+	check(MD8.StonePacks.StonePackLarge <= C8.MaxStones, "paket Stone di bawah batas")
+	-- Tidak ada produk yang menjual tingkat kultivasi
+	for _, product in Prod.List do
+		check(
+			not string.find(string.lower(product.description), "tier")
+				and not string.find(string.lower(product.key), "tier"),
+			`produk {product.key}: tidak menjual tingkat`
+		)
+	end
+
+	-- Tanda terima: tidak bisa dicatat dua kali; dibatasi jumlahnya (yang tertua dibuang)
+	local st = PMath.newState()
+	check(
+		PMath.recordReceipt(st, "A1", 10) and not PMath.recordReceipt(st, "A1", 11),
+		"tanda terima: kedua kali ditolak"
+	)
+	for i = 1, MD8.ReceiptKeep + 50 do
+		PMath.recordReceipt(st, "R" .. i, 100 + i)
+	end
+	local count = 0
+	for _ in st.receipts do
+		count += 1
+	end
+	check(count == MD8.ReceiptKeep, `tanda terima dibatasi {MD8.ReceiptKeep} ({count})`)
+	check(
+		st.receipts["R" .. (MD8.ReceiptKeep + 50)] ~= nil and st.receipts["A1"] == nil,
+		"yang tertua dibuang, yang terbaru dipertahankan"
+	)
+
+	-- ID Roblox yang sudah diisi harus unik (satu id = satu produk)
+	local seenIds = {}
+	for _, product in Prod.List do
+		if product.robloxId ~= 0 then
+			check(not seenIds[product.robloxId], `robloxId {product.robloxId} unik`)
+			seenIds[product.robloxId] = true
+		end
+	end
+	-- Pemangkasan tanda terima dengan waktu SAMA: tanda terima terbaru tidak boleh terbuang
+	local sameTime = PMath.newState()
+	for i = 1, MD8.ReceiptKeep + 30 do
+		PMath.recordReceipt(sameTime, "S" .. i, 500)
+	end
+	check(
+		sameTime.receipts["S" .. (MD8.ReceiptKeep + 30)] ~= nil,
+		"pemangkasan waktu sama: tanda terima yang baru dicatat tetap ada"
+	)
+	local sameCount = 0
+	for _ in sameTime.receipts do
+		sameCount += 1
+	end
+	check(sameCount == MD8.ReceiptKeep, "pemangkasan waktu sama tetap menjaga batas jumlah")
+	-- Paket Stone
+	local d = newData()
+	check(
+		PMath.grant(d, "StonePackSmall", nil, now)
+			and d.spiritStones == 100 + MD8.StonePacks.StonePackSmall,
+		"paket kecil menambah Stone"
+	)
+	d.spiritStones = C8.MaxStones - 10
+	PMath.grant(d, "StonePackLarge", nil, now)
+	check(d.spiritStones == C8.MaxStones, "paket dibatasi MaxStones")
+
+	-- Boost: durasi ditumpuk, bukan diganti
+	d = newData()
+	PMath.grant(d, "DoubleQi", nil, now)
+	check(
+		d.monetization.boosts.doubleQiUntil == now + MD8.DoubleQiSeconds
+			and PMath.qiBoost(d.monetization, now) == 2,
+		"DoubleQi aktif 2x"
+	)
+	PMath.grant(d, "DoubleQi", nil, now + 10)
+	check(
+		d.monetization.boosts.doubleQiUntil == now + 2 * MD8.DoubleQiSeconds,
+		"DoubleQi kedua menyambung (menumpuk)"
+	)
+	check(
+		PMath.qiBoost(d.monetization, now + 2 * MD8.DoubleQiSeconds) == 1,
+		"DoubleQi berakhir tepat pada waktunya"
+	)
+	PMath.grant(d, "LuckPotion", nil, now)
+	check(
+		PMath.luckBoost(d.monetization, now) == MD8.LuckPotionBoost
+			and PMath.mutationLuck(d.monetization, now) == MD8.LuckMutationMultiplier,
+		"ramuan hoki mengangkat ukuran dan mutasi"
+	)
+	d.monetization.passes.LuckBoost = true
+	check(
+		approx(PMath.luckBoost(d.monetization, now), MD8.LuckPotionBoost * MD8.LuckPassBoost, 1e-9),
+		"hoki ramuan dan pass saling mengalikan"
+	)
+	check(
+		PMath.luckBoost(d.monetization, now + 10 * MD8.LuckSeconds) == MD8.LuckPassBoost,
+		"setelah ramuan habis tersisa pass"
+	)
+	PMath.grant(d, "RunPotion", nil, now)
+	d.monetization.passes.RunBoost = true
+	check(
+		approx(
+			PMath.runMultiplier(d.monetization, now),
+			MD8.RunPotionMultiplier * MD8.RunPassMultiplier,
+			1e-9
+		),
+		"lari: ramuan x pass"
+	)
+	check(
+		PMath.runMultiplier(PMath.newState(), now) == 1
+			and PMath.qiBoost(nil, now) == 1
+			and PMath.timerSpeed(nil) == 1
+			and PMath.luckBoost(nil, now) == 1,
+		"tanpa keadaan: semua pengali 1"
+	)
+
+	-- Jimat
+	PMath.grant(d, "ProtectTalisman", nil, now)
+	PMath.grant(d, "AntiFailTalisman", nil, now)
+	PMath.grant(d, "AntiFailTalisman", nil, now)
+	check(
+		d.monetization.talismans.protect == 1 and d.monetization.talismans.antiFail == 2,
+		"jimat bertambah satu per pembelian"
+	)
+
+	-- Pass: kapasitas, kecepatan, offline
+	local pm = PMath.newState()
+	check(
+		FM8.slotCapacity(2, false) == 1
+			and FM8.slotCapacity(2, true) == 2
+			and FM8.slotCapacity(1, true) == 0,
+		"pass slot: tungku 2 slot sejak tingkat 2, tetap terkunci di tingkat 1"
+	)
+	check(EM8.hatchSlots(1, false) == 1 and EM8.hatchSlots(1, true) == 2, "pass slot: altar 2 slot")
+	check(
+		GM8.plotCapacity(1, false) == C8.StartingPlots
+			and GM8.plotCapacity(1, true)
+				== math.min(C8.StartingPlots + C8.ExtraPlots, C8.PlotsPerIsland),
+		"pass slot: petak tambahan sejak tingkat 1"
+	)
+	check(PMath.timerSpeed(pm) == 1, "tanpa pass: timer normal")
+	pm.passes.FasterTimers = true
+	check(PMath.timerSpeed(pm) == MD8.FasterTimersMultiplier, "pass: timer 25% lebih cepat")
+	check(
+		GM8.growSeconds("moonleaf", 3, PMath.timerSpeed(pm)) < GM8.growSeconds("moonleaf", 3, 1),
+		"pass mempercepat tanam sungguhan"
+	)
+	check(PMath.offlineCapSeconds(pm) == C8.OfflineQiCapSeconds, "offline normal 8 jam")
+	pm.passes.LongOffline = true
+	check(PMath.offlineCapSeconds(pm) == MD8.LongOfflineSeconds, "pass: offline 16 jam")
+	check(
+		RM8.offlineQi(5, 0, 16 * 3600, MD8.LongOfflineSeconds) > RM8.offlineQi(5, 0, 16 * 3600, nil),
+		"offline 16 jam menghasilkan lebih banyak (tingkat 5)"
+	)
+	local capLimited = RM8.offlineQi(1, 0, 16 * 3600, MD8.LongOfflineSeconds)
+	check(
+		capLimited <= shared("Data/Realms").getTier(1).totalQi * C8.OfflineTierCapFraction + 1e-9,
+		"pass offline tetap tunduk batas pecahan tingkat"
+	)
+
+	-- Selesaikan timer
+	d = newData()
+	check(
+		select(2, PMath.grant(d, "FinishTimer", nil, now)) == "no_timer",
+		"FinishTimer tanpa timer: ditolak (Robux tidak terbuang)"
+	)
+	check(
+		select(2, PMath.grant(d, "FinishAllTimers", nil, now)) == "no_timer",
+		"FinishAllTimers tanpa timer: ditolak"
+	)
+	d.plots["1"] = { readyAt = now + 100 }
+	d.plots["2"] = { readyAt = now - 5 }
+	d.furnace["1"] = { readyAt = now + 900 }
+	d.hatchery["1"] = { readyAt = now + 400 }
+	local timers = PMath.runningTimers(d, now)
+	check(
+		#timers == 3 and timers[1].kind == "furnace" and timers[3].kind == "plot",
+		"runningTimers: hanya yang berjalan, urut terlama dulu"
+	)
+	check(
+		PMath.grant(d, "FinishTimer", nil, now)
+			and d.furnace["1"].readyAt == now
+			and d.plots["1"].readyAt == now + 100,
+		"FinishTimer tanpa target: yang paling lama saja"
+	)
+	check(
+		PMath.grant(d, "FinishTimer", { kind = "plot", slot = 1 }, now)
+			and d.plots["1"].readyAt == now,
+		"FinishTimer dengan target tepat"
+	)
+	check(
+		select(2, PMath.grant(d, "FinishTimer", { kind = "plot", slot = 2 }, now)) == "no_timer",
+		"target yang sudah siap: ditolak"
+	)
+	check(
+		select(2, PMath.grant(d, "FinishTimer", { kind = "plot", slot = 5 }, now)) == "no_timer",
+		"target kosong: ditolak"
+	)
+	check(
+		PMath.grant(d, "FinishAllTimers", nil, now) and d.hatchery["1"].readyAt == now,
+		"FinishAllTimers menyelesaikan sisanya"
+	)
+	for _, bad in
+		{
+			"x",
+			5,
+			{ kind = "plot" },
+			{ kind = "nope", slot = 1 },
+			{ kind = "plot", slot = 0 },
+			{ kind = "plot", slot = 7 },
+			{ kind = "plot", slot = 1.5 },
+			{ kind = "plot", slot = 0 / 0 },
+		}
+	do
+		check(
+			not PMath.validParam("FinishTimer", bad),
+			`parameter FinishTimer tidak valid ditolak ({typeof(bad)})`
+		)
+	end
+	check(
+		PMath.validParam("FinishTimer", nil)
+			and PMath.validParam("CallPhenomenon", "aurora")
+			and not PMath.validParam("CallPhenomenon", nil)
+			and not PMath.validParam("DoubleQi", 5),
+		"validParam per produk"
+	)
+
+	-- Slot terkunci tidak bisa dipilih (Robux tidak terbuang pada timer yang tak terlihat)
+	do
+		local ld = newData()
+		ld.tier = 1
+		ld.plots["5"] = { readyAt = now + 500 } -- petak 5 terkunci di tingkat 1 tanpa pass
+		ld.plots["1"] = { readyAt = now + 50 }
+		ld.furnace["1"] = { readyAt = now + 800 } -- tungku terkunci di tingkat 1
+		check(
+			#PMath.runningTimers(ld, now) == 1 and PMath.runningTimers(ld, now)[1].slot == "1",
+			"timer di slot terkunci tidak dihitung"
+		)
+		check(
+			select(2, PMath.grant(ld, "FinishTimer", { kind = "plot", slot = 5 }, now))
+				== "no_timer",
+			"FinishTimer ke slot terkunci: ditolak"
+		)
+		ld.monetization.passes.ExtraSlots = true
+		check(#PMath.runningTimers(ld, now) == 2, "dengan ExtraSlots, petak 5 terbuka dan dihitung")
+	end
+
+	-- Kredit: pembelian berbayar yang tak lagi bermakna tidak hilang dan tidak macet
+	do
+		local cd = newData()
+		local st1, why1 = PMath.grantOrCredit(cd, "FinishTimer", nil, now)
+		check(
+			st1 == "credited" and why1 == "no_timer" and cd.monetization.credits.finish == 1,
+			"FinishTimer tanpa timer saat tanda terima: menjadi kredit"
+		)
+		local st2 = PMath.grantOrCredit(cd, "BreakthroughRetry", nil, now)
+		check(
+			st2 == "credited" and cd.monetization.credits.retry == 1,
+			"BreakthroughRetry tanpa jeda: menjadi kredit"
+		)
+		check(
+			PMath.grantOrCredit(cd, "FinishTimer", { kind = "x", slot = 1 }, now) == "credited"
+				and cd.monetization.credits.finish == 2,
+			"parameter rusak: menjadi kredit (bukan macet)"
+		)
+		check(
+			PMath.grantOrCredit(cd, "DoubleQi", nil, now) == "applied",
+			"produk biasa: langsung diberikan"
+		)
+		check(
+			PMath.grantOrCredit(cd, "ExtraSlots", nil, now) == "failed",
+			"game pass bukan produk: gagal"
+		)
+		check(
+			select(2, PMath.useCredit(cd, "FinishTimer", nil, now)) == "no_timer"
+				and cd.monetization.credits.finish == 2,
+			"kredit tidak terpakai bila efek belum bermakna"
+		)
+		cd.plots["1"] = { readyAt = now + 100 }
+		check(
+			PMath.useCredit(cd, "FinishTimer", nil, now)
+				and cd.monetization.credits.finish == 1
+				and cd.plots["1"].readyAt == now,
+			"kredit dipakai gratis saat bermakna"
+		)
+		cd.breakthroughReadyAt = now + 900
+		check(
+			PMath.useCredit(cd, "BreakthroughRetry", nil, now)
+				and cd.monetization.credits.retry == 0
+				and cd.breakthroughReadyAt == 0,
+			"kredit retry menghapus jeda"
+		)
+		check(
+			select(2, PMath.useCredit(cd, "BreakthroughRetry", nil, now)) == "no_credit",
+			"tanpa kredit: no_credit"
+		)
+		check(
+			select(2, PMath.useCredit(cd, "DoubleQi", nil, now)) == "no_credit",
+			"produk tanpa kredit: no_credit"
+		)
+	end
+
+	-- Coba lagi terobosan
+	d = newData()
+	check(
+		select(2, PMath.grant(d, "BreakthroughRetry", nil, now)) == "no_cooldown",
+		"BreakthroughRetry tanpa jeda: ditolak"
+	)
+	d.breakthroughReadyAt = now + 1000
+	check(
+		PMath.grant(d, "BreakthroughRetry", nil, now) and d.breakthroughReadyAt == 0,
+		"BreakthroughRetry menghapus jeda"
+	)
+
+	-- Produk global/tak dikenal/pass tidak dikerjakan oleh grant data
+	check(
+		select(2, PMath.grant(d, "RestockShop", nil, now)) == "not_data_product",
+		"produk global ditangani server, bukan grant data"
+	)
+	check(
+		select(2, PMath.grant(d, "tidak_ada", nil, now)) == "unknown_product",
+		"produk tak dikenal ditolak"
+	)
+	check(
+		select(2, PMath.grant(d, "ExtraSlots", nil, now)) == "unknown_product",
+		"game pass bukan produk sekali pakai"
+	)
+	check(
+		PMath.isPaidRandom("LuckPotion") and not PMath.isPaidRandom("DoubleQi"),
+		"penandaan acak-berbayar"
+	)
+	check(
+		PMath.isPaidRandom("RestockShop") and PMath.isPaidRandom("RefillNest"),
+		"restock dan isi ulang sarang (hasil diundi acak) juga tunduk kebijakan"
+	)
+
+	-- Jimat anti-gagal pada terobosan: gagal tanpa biaya
+	local bs = {
+		tier = 2,
+		level = 10,
+		qi = 0,
+		pills = { breakthrough = 1 },
+		breakthroughReadyAt = 0,
+		lastBreakthroughAt = 0,
+		firstBreakthroughDone = true,
+	}
+	local ok1 = CM8.resolveBreakthrough(bs, now, 0.9999, true)
+	check(
+		ok1 == false and bs.pills.breakthrough == 1 and bs.breakthroughReadyAt == 0 and bs.tier == 2,
+		"anti-gagal: pil kembali, tanpa jeda, tingkat tetap"
+	)
+	local bs2 = {
+		tier = 2,
+		level = 10,
+		qi = 0,
+		pills = { breakthrough = 1 },
+		breakthroughReadyAt = 0,
+		lastBreakthroughAt = 0,
+		firstBreakthroughDone = true,
+	}
+	CM8.resolveBreakthrough(bs2, now, 0.9999, false)
+	check(
+		bs2.pills.breakthrough == 0 and bs2.breakthroughReadyAt > now,
+		"tanpa jimat: gagal tetap membebani (pil hilang, ada jeda)"
+	)
+	local bs3 = {
+		tier = 1,
+		level = 10,
+		qi = 0,
+		pills = { breakthrough = 1 },
+		breakthroughReadyAt = 0,
+		lastBreakthroughAt = 0,
+		firstBreakthroughDone = false,
+	}
+	check(
+		CM8.resolveBreakthrough(bs3, now, 0, true) and bs3.tier == 2 and bs3.pills.breakthrough == 0,
+		"jimat tidak mengubah keberhasilan (pil tetap terpakai saat sukses)"
+	)
+
+	-- Sanitasi keadaan monetisasi
+	local dirty = {
+		herbs = {},
+		seeds = {},
+		plots = {},
+		pills = {},
+		furnace = {},
+		eggs = {},
+		beasts = {},
+		hatchery = {},
+		spiritStones = 1,
+		monetization = {
+			receipts = { ok1 = 5, [7] = 3, big = "x", nan = 0 / 0 },
+			passes = { ExtraSlots = true, SeasonPremium = "ya", Ngawur = true, RestockShop = true },
+			boosts = { doubleQiUntil = 1e18, luckUntil = 0 / 0, runUntil = -50 },
+			talismans = { protect = -4, antiFail = 1e12 },
+		},
+	}
+	IS8.repair(dirty)
+	local mon = dirty.monetization
+	check(
+		mon.receipts.ok1 == 5
+			and mon.receipts[7] == nil
+			and mon.receipts.big == nil
+			and mon.receipts.nan == nil,
+		"sanitasi: hanya tanda terima valid"
+	)
+	check(
+		mon.passes.ExtraSlots == true
+			and mon.passes.SeasonPremium == nil
+			and mon.passes.Ngawur == nil
+			and mon.passes.RestockShop == nil,
+		"sanitasi: hanya game pass sah yang bernilai persis true"
+	)
+	check(
+		mon.boosts.doubleQiUntil <= os.time() + 30 * 86400
+			and mon.boosts.luckUntil == 0
+			and mon.boosts.runUntil == 0,
+		"sanitasi: waktu boost dijepit (masa depan jauh/NaN/negatif)"
+	)
+	check(mon.credits.finish == 0 and mon.credits.call == 0, "sanitasi: kredit ada dan bersih")
+	check(
+		mon.talismans.protect == 0 and mon.talismans.antiFail == C8.MaxItemCount,
+		"sanitasi: jimat dijepit 0..MaxItemCount"
+	)
+	local old8 = { spiritStones = 5, seeds = {}, herbs = {}, plots = {} }
+	IS8.repair(old8)
+	check(
+		type(old8.monetization) == "table" and old8.monetization.talismans.protect == 0,
+		"profil lama: keadaan monetisasi dibuat bersih"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

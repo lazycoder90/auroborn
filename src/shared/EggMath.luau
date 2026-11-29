@@ -52,8 +52,10 @@ function EggMath.nestUnlocked(beastId: string, tier: number): boolean
 end
 
 -- Jumlah slot altar tetas menurut tingkat.
-function EggMath.hatchSlots(tier: number): number
-	return if tier >= Nest.HatchExtraSlotTier then Nest.HatchSlotsExtra else Nest.HatchSlotsBase
+function EggMath.hatchSlots(tier: number, extraSlots: boolean?): number
+	return if tier >= Nest.HatchExtraSlotTier or extraSlots == true
+		then Nest.HatchSlotsExtra
+		else Nest.HatchSlotsBase
 end
 
 -- Lama tetas (detik, bulat >= 1): baseHatchSeconds x size.timeMult / kecepatan.

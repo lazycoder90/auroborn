@@ -4,6 +4,7 @@
 
 local EggMath = require(script.Parent.EggMath)
 local Nest = require(script.Parent.Data.Nest)
+local ProductMath = require(script.Parent.ProductMath)
 
 local EggActions = {}
 
@@ -21,6 +22,7 @@ export type Incubation = {
 }
 export type Data = {
 	tier: number,
+	monetization: ProductMath.State?,
 	eggs: { Egg },
 	beasts: { BeastItem },
 	hatchery: { [string]: Incubation },
@@ -49,7 +51,11 @@ function EggActions.place(
 	if type(slot) ~= "number" or slot ~= slot or slot ~= math.floor(slot) then
 		return false, "bad_slot"
 	end
-	if slot < 1 or slot > EggMath.hatchSlots(data.tier) then
+	if
+		slot < 1
+		or slot
+			> EggMath.hatchSlots(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
+	then
 		return false, "bad_slot"
 	end
 	if
@@ -83,7 +89,14 @@ function EggActions.collect(data: Data, slot: number, now: number): (BeastItem?,
 	local inc = data.hatchery[key]
 	if inc == nil then
 		return nil,
-			if slot >= 1 and slot <= EggMath.hatchSlots(data.tier) then "empty" else "bad_slot"
+			if slot >= 1
+					and slot
+						<= EggMath.hatchSlots(
+							data.tier,
+							ProductMath.hasPass(data.monetization, "ExtraSlots")
+						)
+				then "empty"
+				else "bad_slot"
 	end
 	if now < inc.readyAt then
 		return nil, "not_ready"

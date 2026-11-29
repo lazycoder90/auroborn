@@ -169,7 +169,7 @@ Products.List = {
 		kind = "gamepass",
 		robloxId = 0,
 		name = "Fortune",
-		description = "+10% luck.",
+		description = "Slightly better odds of larger herb sizes (10% heavier weight on large sizes).",
 	},
 	{
 		key = "SeasonPremium",

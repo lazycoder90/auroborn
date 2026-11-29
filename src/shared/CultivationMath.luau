@@ -96,7 +96,8 @@ end
 function CultivationMath.resolveBreakthrough(
 	state: BreakthroughState,
 	now: number,
-	roll: number
+	roll: number,
+	protected: boolean?
 ): boolean
 	local tier = Realms.getTier(state.tier)
 	local pillKey = CultivationMath.BREAKTHROUGH_PILL
@@ -112,6 +113,11 @@ function CultivationMath.resolveBreakthrough(
 		return true
 	end
 
+	if protected == true then
+		-- Jimat anti-gagal: kegagalan tidak membebani apa pun (pil dikembalikan, tanpa jeda).
+		state.pills[pillKey] = (state.pills[pillKey] or 0) + 1
+		return false
+	end
 	state.breakthroughReadyAt = now + tier.failCooldownSeconds
 	return false
 end

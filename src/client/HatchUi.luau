@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = Shared:WaitForChild("Data")
 local Beasts = require(Data:WaitForChild("Beasts"))
 local EggMath = require(Shared:WaitForChild("EggMath"))
+local ProductMath = require(Shared:WaitForChild("ProductMath"))
 local NestData = require(Data:WaitForChild("Nest"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Rarities = require(Data:WaitForChild("Rarities"))
@@ -48,7 +49,8 @@ function HatchUi.start()
 		if data == nil then
 			return
 		end
-		local capacity = EggMath.hatchSlots(data.tier)
+		local capacity =
+			EggMath.hatchSlots(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
 		local hatchery = data.hatchery or {}
 		local now = workspace:GetServerTimeNow()
 
@@ -129,6 +131,19 @@ function HatchUi.start()
 						true,
 						function()
 							Remotes.event("HatchCollect"):FireServer(slot)
+						end
+					)
+				elseif now < inc.readyAt then
+					button(
+						r,
+						"Finish (R$)",
+						UDim2.new(1, -112, 0.5, -14),
+						UDim2.fromOffset(100, 28),
+						Color3.fromRGB(170, 120, 40),
+						true,
+						function()
+							Remotes.event("PromptPurchase")
+								:FireServer("FinishTimer", { kind = "hatch", slot = slot })
 						end
 					)
 				end
@@ -264,6 +279,7 @@ function HatchUi.start()
 					or sibling.Name == "Shop"
 					or sibling.Name == "Furnace"
 					or sibling.Name == "Quests"
+					or sibling.Name == "Store"
 				)
 			then
 				sibling.Visible = false

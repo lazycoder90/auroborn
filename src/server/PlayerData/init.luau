@@ -295,6 +295,25 @@ function PlayerData.replicate(player: Player)
 	end
 end
 
+-- Menyimpan satu pemain sekarang (dipakai setelah pembelian Robux). Mengembalikan true bila tersimpan
+-- (atau Studio tanpa DataStore). Menunggu (yield).
+function PlayerData.saveNow(player: Player): boolean
+	local session = sessions[player]
+	if session == nil then
+		return false
+	end
+	-- Simpanan yang sedang berjalan mengambil snapshot SEBELUM perubahan terbaru: tunggu selesai, lalu simpan ulang
+	-- (kalau tidak, save() mengembalikan true tanpa menyimpan data terbaru).
+	local deadline = os.clock() + 30
+	while session.saving and os.clock() < deadline do
+		task.wait(0.1)
+	end
+	if session.saving then
+		return false
+	end
+	return save(player, session, false)
+end
+
 -- Menyimpan semua pemain segera (dipakai saat server mati).
 function PlayerData.saveAll(release: boolean)
 	local pending = 0

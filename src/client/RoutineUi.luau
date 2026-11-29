@@ -227,6 +227,7 @@ function RoutineUi.start()
 					or sibling.Name == "Shop"
 					or sibling.Name == "Furnace"
 					or sibling.Name == "Hatchery"
+					or sibling.Name == "Store"
 				)
 			then
 				sibling.Visible = false

@@ -13,12 +13,13 @@ FurnaceMath.BREAKTHROUGH_KEY = "breakthrough" -- sama dengan CultivationMath.BRE
 export type PillInfo = { kind: "qi" | "breakthrough", qi: number? }
 
 -- Jumlah slot tungku pada tingkat kultivasi tertentu (0 = tungku belum terbuka).
-function FurnaceMath.slotCapacity(tier: number): number
+-- `extraSlots` (game pass Extra Slots) memberi slot kedua sejak tungku terbuka.
+function FurnaceMath.slotCapacity(tier: number, extraSlots: boolean?): number
 	if tier < Furnace.UnlockTier then
 		return 0
 	end
 	local slots = 1
-	if tier >= Furnace.ExtraSlotTier then
+	if tier >= Furnace.ExtraSlotTier or extraSlots == true then
 		slots += 1
 	end
 	return math.min(slots, Furnace.MaxSlots)

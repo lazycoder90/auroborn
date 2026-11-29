@@ -7,6 +7,9 @@ local Config = require(script.Parent.Config)
 local EggMath = require(script.Parent.EggMath)
 local Missions = require(script.Parent.Data.Missions)
 local Nest = require(script.Parent.Data.Nest)
+local Monetization = require(script.Parent.Data.Monetization)
+local ProductMath = require(script.Parent.ProductMath)
+local Products = require(script.Parent.Data.Products)
 local RoutineActions = require(script.Parent.RoutineActions)
 local RoutineMath = require(script.Parent.RoutineMath)
 local Furnace = require(script.Parent.Data.Furnace)
@@ -243,6 +246,60 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 		table.insert(repairs, "hatchery: bukan tabel, dikosongkan")
 	end
 	data.hatchery = hatchery
+
+	-- Monetisasi (M8): tanda terima, pass, boost, jimat.
+	local rawMon: any = data.monetization
+	local mon = ProductMath.newState()
+	if type(rawMon) == "table" then
+		if type(rawMon.receipts) == "table" then
+			local kept = 0
+			for id, t in rawMon.receipts :: { [any]: any } do
+				if
+					type(id) == "string"
+					and #id <= 64
+					and type(t) == "number"
+					and t == t
+					and kept < Monetization.ReceiptKeep
+				then
+					mon.receipts[id] = t
+					kept += 1
+				end
+			end
+		end
+		if type(rawMon.passes) == "table" then
+			for key, owned in rawMon.passes :: { [any]: any } do
+				local product = if type(key) == "string" then Products.ByKey[key] else nil
+				if product and product.kind == "gamepass" and owned == true then
+					mon.passes[key] = true
+				end
+			end
+		end
+		if type(rawMon.boosts) == "table" then
+			-- Waktu berakhir di masa depan jauh (data rusak) dijepit ke 30 hari dari sekarang (pembelian bertumpuk sah tetap muat).
+			local horizon = os.time() + 30 * 86400
+			for _, name in { "doubleQiUntil", "luckUntil", "runUntil" } do
+				local v = rawMon.boosts[name]
+				if type(v) == "number" and v == v and v ~= math.huge then
+					mon.boosts[name] = math.clamp(v, 0, horizon)
+				end
+			end
+		end
+		if type(rawMon.talismans) == "table" then
+			mon.talismans.protect =
+				InventorySanitize.amount(rawMon.talismans.protect, Config.MaxItemCount)
+			mon.talismans.antiFail =
+				InventorySanitize.amount(rawMon.talismans.antiFail, Config.MaxItemCount)
+		end
+		if type(rawMon.credits) == "table" then
+			for _, name in { "finish", "finishAll", "retry", "call" } do
+				(mon.credits :: any)[name] =
+					InventorySanitize.amount(rawMon.credits[name], Config.MaxItemCount)
+			end
+		end
+	elseif rawMon ~= nil then
+		table.insert(repairs, "monetization: bukan tabel, direset")
+	end
+	data.monetization = mon
 
 	-- Rutinitas (M7): login beruntun, misi harian/mingguan, langkah tutorial.
 	local function intField(source: any, key: string): number

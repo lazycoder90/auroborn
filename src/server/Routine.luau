@@ -12,7 +12,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
-local Config = require(Shared.Config)
 local CultivationMath = require(Shared.CultivationMath)
 local EggActions = require(Shared.EggActions)
 local Missions = require(Shared.Data.Missions)
@@ -22,6 +21,7 @@ local RoutineMath = require(Shared.RoutineMath)
 local TutorialMath = require(Shared.TutorialMath)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local ProductMath = require(Shared.ProductMath)
 
 local Routine = {}
 
@@ -114,7 +114,8 @@ end
 
 -- Qi offline sejak terakhir terlihat. `away` detik (diteruskan agar bisa disimulasikan).
 local function offlineGrant(player: Player, data: PlayerData.Data, away: number)
-	local qi = RoutineMath.offlineQi(data.tier, EggActions.totalQiPerSecond(data), away)
+	local capSeconds = ProductMath.offlineCapSeconds(data.monetization)
+	local qi = RoutineMath.offlineQi(data.tier, EggActions.totalQiPerSecond(data), away, capSeconds)
 	if qi <= 0 then
 		return
 	end
@@ -123,7 +124,7 @@ local function offlineGrant(player: Player, data: PlayerData.Data, away: number)
 		notify(player, {
 			action = "offline",
 			ok = true,
-			seconds = math.min(away, Config.OfflineQiCapSeconds),
+			seconds = math.min(away, capSeconds),
 			qi = qi,
 		})
 	end)

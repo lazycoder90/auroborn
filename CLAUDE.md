@@ -6,7 +6,7 @@ A monthly "Cultivation King" is crowned with a statue in the hub. Robux buys tim
 
 The approved milestone plan (M0-M12), pacing targets, and decisions live outside the repo at
 `~/.claude/plans/pasted-content-id-69ad-berikan-saya-reactive-whisper.md`. Read it before starting a milestone.
-Status at the time of writing: M0-M7 done (M3-M7 verified in Studio, single player); M8 (monetization) is next. Deferred: M5 training track, M7 collection album and senior blessing.
+Status at the time of writing: M0-M8 done (M3-M8 verified in Studio, single player; M8 only via simulated purchases, no real Robux purchase yet); M9 (Elder panel, aura tiers 5-8, remaining content) is next. Deferred: M5 training track, M7 collection album and senior blessing, Season Pass (M12).
 
 ## Technology Stack
 

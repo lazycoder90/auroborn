@@ -23,6 +23,7 @@ local Remotes = require(Shared.Remotes)
 local Cultivation = require(script.Parent.Cultivation)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local ProductMath = require(Shared.ProductMath)
 local Routine = require(script.Parent.Routine)
 local World = require(script.Parent.World)
 
@@ -39,7 +40,11 @@ local function isInteger(value: unknown): boolean
 end
 
 local function sync(player: Player, data: Data)
-	World.syncFurnace(player, data.furnace, FurnaceMath.slotCapacity(data.tier))
+	World.syncFurnace(
+		player,
+		data.furnace,
+		FurnaceMath.slotCapacity(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
+	)
 end
 
 local function onBrew(player: Player, slot: unknown, kind: unknown, itemKey: unknown)
@@ -70,7 +75,13 @@ local function onBrew(player: Player, slot: unknown, kind: unknown, itemKey: unk
 	local now = os.time()
 	local ok, reason
 	if kind == "qi" then
-		ok, reason = FurnaceActions.brewQi(data, slot :: number, itemKey :: string, now, nil)
+		ok, reason = FurnaceActions.brewQi(
+			data,
+			slot :: number,
+			itemKey :: string,
+			now,
+			ProductMath.timerSpeed(data.monetization)
+		)
 	else
 		ok, reason = FurnaceActions.brewBreakthrough(data, slot :: number, now)
 	end

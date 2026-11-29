@@ -14,6 +14,8 @@ local PhenomenonMath = require(Shared.PhenomenonMath)
 local Phenomena = require(Shared.Data.Phenomena)
 local Remotes = require(Shared.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
+local Policy = require(script.Parent.Policy)
+local ProductMath = require(Shared.ProductMath)
 
 local Phenomenon = {}
 
@@ -35,7 +37,11 @@ function Phenomenon.current(): PhenomenonMath.Current
 end
 
 -- Satu undian mutasi untuk petak yang baru ditanam, sesuai fenomena aktif.
-function Phenomenon.rollNewPlot(plot: PhenomenonMath.Plot, now: number): boolean
+function Phenomenon.rollNewPlot(
+	plot: PhenomenonMath.Plot,
+	now: number,
+	chanceMult: number?
+): boolean
 	local current = Phenomenon.current()
 	-- Pergantian belum diumumkan loop (jendela <= 1 dtk): announce akan mengundi petak ini, jangan undi dua kali.
 	if `{current.id}@{current.startedAt}` ~= lastKey then
@@ -43,7 +49,7 @@ function Phenomenon.rollNewPlot(plot: PhenomenonMath.Plot, now: number): boolean
 	end
 	return PhenomenonMath.rollPlot(plot, current.id, now, function()
 		return rng:NextNumber()
-	end)
+	end, chanceMult)
 end
 
 -- Debug: paksa fenomena `id` mulai sekarang (selama durasinya).
@@ -77,9 +83,17 @@ local function announce(current: PhenomenonMath.Current, rollNow: boolean)
 	for _, player in Players:GetPlayers() do
 		local playerData = PlayerData.get(player)
 		if playerData then
-			local count = PhenomenonMath.rollAll(playerData.plots, current.id, now, function()
-				return rng:NextNumber()
-			end)
+			local count = PhenomenonMath.rollAll(
+				playerData.plots,
+				current.id,
+				now,
+				function()
+					return rng:NextNumber()
+				end,
+				if Policy.isRestricted(player)
+					then 1
+					else ProductMath.mutationLuck(playerData.monetization, now)
+			)
 			if count > 0 then
 				Phenomenon.onRolled(player)
 				Remotes.event("ActionResult"):FireClient(player, {

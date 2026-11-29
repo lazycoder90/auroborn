@@ -6,6 +6,8 @@ local Cultivation = require(script.Parent.Cultivation)
 local DebugCommands = require(script.Parent.DebugCommands)
 local Hatch = require(script.Parent.Hatch)
 local Nest = require(script.Parent.Nest)
+local Monetization = require(script.Parent.Monetization)
+local Movement = require(script.Parent.Movement)
 local Phenomenon = require(script.Parent.Phenomenon)
 local Routine = require(script.Parent.Routine)
 local SpiritVein = require(script.Parent.SpiritVein)
@@ -29,6 +31,9 @@ Routine.grantQi = Cultivation.grantQi
 Routine.start()
 Phenomenon.start()
 SpiritVein.start()
+Monetization.onChanged = Movement.refresh
+Movement.start()
+Monetization.start()
 DebugCommands.start()
 
 print(`[{Config.GameName}] server started (max {Config.MaxPlayers} players)`)

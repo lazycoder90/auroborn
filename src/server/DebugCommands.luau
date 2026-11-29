@@ -21,6 +21,10 @@
 --   /away <detik>          simulasikan kembali setelah offline selama itu (Qi offline)
 --   /mission <jenis> <n>   catat kemajuan misi (plant|harvest|earn|buy|brew|steal|hatch|meditate)
 --   /tutorial <1-6>        set langkah tutorial
+--   /buy <key> [a] [b]     simulasikan pembelian produk (Studio): FinishTimer <plot|furnace|hatch> <slot>, CallPhenomenon <id>
+--   /receipt <key> [param] proses tanda terima baru langsung (uji kredit / efek tak bermakna)
+--   /buyagain <key>        ulangi tanda terima simulasi terakhir (uji anti pembelian ganda)
+--   /pass <key> <on|off>   nyalakan/matikan game pass (Studio)
 --   /phenomenon <id>       paksa fenomena (clear|spirit_rain|blood_moon|aurora|thunderstorm|eclipse)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,6 +45,7 @@ local EggMath = require(Shared.EggMath)
 local Garden = require(script.Parent.Garden)
 local Hatch = require(script.Parent.Hatch)
 local Nest = require(script.Parent.Nest)
+local Monetization = require(script.Parent.Monetization)
 local Phenomenon = require(script.Parent.Phenomenon)
 local Routine = require(script.Parent.Routine)
 local PlayerData = require(script.Parent.PlayerData)
@@ -249,6 +254,48 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 		data.tutorial.step = step
 		Routine.refresh(player)
 		return `tutorial step {step}`
+	end,
+
+	buy = function(player, _data, args)
+		local key = args[1]
+		if type(key) ~= "string" then
+			return "usage: /buy <key> [a] [b]"
+		end
+		local param: unknown = nil
+		if key == "FinishTimer" and args[2] ~= nil then
+			param = { kind = args[2], slot = toNumber(args[3]) or 1 }
+		elseif key == "CallPhenomenon" then
+			param = args[2]
+		end
+		Monetization.prompt(player, key, param) -- jalur yang sama dengan tombol toko (hasil lewat ActionResult)
+		return `purchase requested: {key}`
+	end,
+
+	receipt = function(player, _data, args)
+		local key = args[1]
+		if type(key) ~= "string" then
+			return "usage: /receipt <key> [param]"
+		end
+		local result, reason = Monetization.debugReceipt(player, key, args[2])
+		return `receipt -> {result} {reason or ""}`
+	end,
+
+	buyagain = function(player, _data, args)
+		local key = args[1]
+		if type(key) ~= "string" then
+			return "usage: /buyagain <key>"
+		end
+		local result, reason = Monetization.replayLast(player, key, nil)
+		return `replay -> {result} {reason or ""}`
+	end,
+
+	pass = function(player, _data, args)
+		local key, state = args[1], args[2]
+		if type(key) ~= "string" or (state ~= "on" and state ~= "off") then
+			return "usage: /pass <key> <on|off>"
+		end
+		Monetization.setPassDebug(player, key, state == "on")
+		return `pass {key} {state}`
 	end,
 
 	phenomenon = function(_player, _data, args)

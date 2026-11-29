@@ -19,9 +19,9 @@ export type Plot = {
 }
 
 -- Jumlah petak yang terbuka pada tingkat kultivasi tertentu.
-function GardenMath.plotCapacity(tier: number): number
+function GardenMath.plotCapacity(tier: number, extraSlots: boolean?): number
 	local capacity = Config.StartingPlots
-	if tier >= Config.ExtraPlotsTier then
+	if tier >= Config.ExtraPlotsTier or extraSlots == true then
 		capacity += Config.ExtraPlots
 	end
 	return math.min(capacity, Config.PlotsPerIsland)

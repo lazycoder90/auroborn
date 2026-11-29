@@ -16,10 +16,12 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local EggActions = require(Shared.EggActions)
 local EggMath = require(Shared.EggMath)
+local MonetizationData = require(Shared.Data.Monetization)
 local NestData = require(Shared.Data.Nest)
 local Remotes = require(Shared.Remotes)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local ProductMath = require(Shared.ProductMath)
 local Routine = require(script.Parent.Routine)
 local World = require(script.Parent.World)
 
@@ -30,7 +32,9 @@ local CARRY_MAX_SECONDS = 180 -- telur curian kembali ke sarang bila tak sampai 
 type Carry = { egg: EggMath.Egg, fromBeast: string, since: number }
 
 local nests: { [string]: EggActions.NestState } = {}
-local carrying: { [Player]: Carry } = {}
+-- Telur curian per pemain (1; atau 2 dengan game pass Carry Two).
+local carrying: { [Player]: { Carry } } = {}
+local protectedUntil: { [Player]: number } = {} -- jimat pelindung aktif sampai os.clock() ini
 
 local function notify(player: Player, payload: { [string]: any })
 	Remotes.event("ActionResult"):FireClient(player, payload)
@@ -53,22 +57,33 @@ local function refill(beastId: string)
 	end
 end
 
--- Melepas telur curian dan mengembalikannya ke sarang asal (tertangkap, mati, keluar, kehabisan waktu).
+local function setCarryAttributes(player: Player)
+	local list = carrying[player]
+	player:SetAttribute("CarryingEgg", if list and list[1] then list[1].fromBeast else nil)
+	player:SetAttribute("CarryCount", if list then #list else nil)
+end
+
+-- Melepas SEMUA telur curian dan mengembalikannya ke sarang asal (tertangkap, mati, keluar, kehabisan waktu).
 local function dropCarry(player: Player, reason: string)
-	local carry = carrying[player]
-	if carry == nil then
+	local list = carrying[player]
+	if list == nil then
 		return
 	end
 	carrying[player] = nil
-	player:SetAttribute("CarryingEgg", nil)
-	local state = nests[carry.fromBeast]
-	local returned = false
-	if state then
-		returned = EggActions.returnToNest(state, carry.egg)
-		syncMound(carry.fromBeast)
+	protectedUntil[player] = nil
+	setCarryAttributes(player)
+	local allReturned = true
+	for _, carry in list do
+		local state = nests[carry.fromBeast]
+		local returned = false
+		if state then
+			returned = EggActions.returnToNest(state, carry.egg)
+			syncMound(carry.fromBeast)
+		end
+		allReturned = allReturned and returned
 	end
 	if player.Parent ~= nil then
-		notify(player, { action = "egg_lost", ok = true, reason = reason, returned = returned })
+		notify(player, { action = "egg_lost", ok = true, reason = reason, returned = allReturned })
 	end
 end
 
@@ -88,26 +103,49 @@ local function stun(player: Player)
 	end)
 end
 
-local function deliver(player: Player, carry: Carry)
+local function deliver(player: Player, list: { Carry })
 	local data = PlayerData.get(player)
 	if data == nil then
 		return
 	end
-	local ok = EggActions.addEgg(data, carry.egg)
-	if not ok then
-		dropCarry(player, "bag_full") -- tas penuh: telur kembali ke sarang, tidak hilang
+	carrying[player] = nil
+	protectedUntil[player] = nil
+	setCarryAttributes(player)
+	local delivered = 0
+	local allReturned = true
+	local first: Carry? = nil
+	for _, carry in list do
+		if EggActions.addEgg(data, carry.egg) then
+			delivered += 1
+			first = first or carry
+		else
+			-- Tas penuh: telur kembali ke sarang, tidak hilang.
+			local state = nests[carry.fromBeast]
+			local returned = false
+			if state then
+				returned = EggActions.returnToNest(state, carry.egg)
+				syncMound(carry.fromBeast)
+			end
+			allReturned = allReturned and returned
+		end
+	end
+	if delivered == 0 then
+		notify(
+			player,
+			{ action = "egg_lost", ok = true, reason = "bag_full", returned = allReturned }
+		)
 		return
 	end
-	carrying[player] = nil
-	player:SetAttribute("CarryingEgg", nil)
 	PlayerData.replicate(player)
-	Routine.record(player, "steal", 1)
+	Routine.record(player, "steal", delivered)
+	local shown = first :: Carry
 	notify(player, {
 		action = "egg_deliver",
 		ok = true,
-		beastId = carry.egg.beastId,
-		rarity = carry.egg.rarity,
-		sizeId = carry.egg.sizeId,
+		count = delivered,
+		beastId = shown.egg.beastId,
+		rarity = shown.egg.rarity,
+		sizeId = shown.egg.sizeId,
 	})
 end
 
@@ -133,13 +171,15 @@ local function onTake(player: Player, beastId: unknown)
 	if not EggMath.nestUnlocked(beastId, data.tier) then
 		return fail("locked")
 	end
-	if carrying[player] ~= nil then
+	local list = carrying[player] or {}
+	local capacity = if ProductMath.hasPass(data.monetization, "CarryTwo") then 2 else 1
+	if #list >= capacity then
 		return fail("already_carrying")
 	end
 	if player:GetAttribute("Stunned") == true then
 		return fail("stunned")
 	end
-	if #data.eggs >= NestData.MaxEggs then
+	if #data.eggs + #list >= NestData.MaxEggs then
 		return fail("eggs_full")
 	end
 	if not World.isNear(player, parts.mound.Position, Config.NestInteractDistance) then
@@ -149,8 +189,9 @@ local function onTake(player: Player, beastId: unknown)
 	if egg == nil then
 		return fail("nest_empty")
 	end
-	carrying[player] = { egg = egg, fromBeast = beastId, since = os.clock() }
-	player:SetAttribute("CarryingEgg", beastId)
+	table.insert(list, { egg = egg, fromBeast = beastId, since = os.clock() })
+	carrying[player] = list
+	setCarryAttributes(player)
 	syncMound(beastId)
 	notify(player, {
 		action = "nest_take",
@@ -188,16 +229,20 @@ local function stepGuardian(beastId: string, dt: number, now: number)
 	local target: Player? = nil
 	local targetRoot: BasePart? = nil
 	local closest = math.huge
-	for player, carry in carrying do
-		if carry.fromBeast == beastId and os.clock() - carry.since >= g.ReactionSeconds then
-			local root = livingRoot(player)
-			if root then
-				local distFromNest = (flat(root.Position) - flat(parts.mound.Position)).Magnitude
-				local distToGuardian = (flat(root.Position) - flat(guardian.Position)).Magnitude
-				if distFromNest <= g.GiveUpDistance and distToGuardian < closest then
-					closest = distToGuardian
-					target, targetRoot = player, root
-				end
+	for player, list in carrying do
+		local chasing = false
+		for _, carry in list do
+			if carry.fromBeast == beastId and os.clock() - carry.since >= g.ReactionSeconds then
+				chasing = true
+			end
+		end
+		local root = if chasing then livingRoot(player) else nil
+		if root then
+			local distFromNest = (flat(root.Position) - flat(parts.mound.Position)).Magnitude
+			local distToGuardian = (flat(root.Position) - flat(guardian.Position)).Magnitude
+			if distFromNest <= g.GiveUpDistance and distToGuardian < closest then
+				closest = distToGuardian
+				target, targetRoot = player, root
 			end
 		end
 	end
@@ -206,10 +251,24 @@ local function stepGuardian(beastId: string, dt: number, now: number)
 	if target and targetRoot then
 		guardian:SetAttribute("State", "chase")
 		if closest <= g.CatchRadius then
-			dropCarry(target, "caught")
-			stun(target)
-			guardian:SetAttribute("State", "patrol")
-			return
+			local protectedNow = (protectedUntil[target] or 0) > os.clock()
+			if not protectedNow then
+				local data = PlayerData.get(target)
+				if data and data.monetization.talismans.protect > 0 then
+					-- Jimat pelindung: tertangkap sekali tanpa kehilangan telur; penjaga tak bisa menangkap beberapa detik.
+					data.monetization.talismans.protect -= 1
+					protectedUntil[target] = os.clock() + MonetizationData.ProtectGraceSeconds
+					PlayerData.replicate(target)
+					notify(target, { action = "talisman", ok = true })
+					protectedNow = true
+				end
+			end
+			if not protectedNow then
+				dropCarry(target, "caught")
+				stun(target)
+				guardian:SetAttribute("State", "patrol")
+				return
+			end
 		end
 		local direction = flat(targetRoot.Position) - flat(position)
 		-- Berhenti sebelum tepat di atas target (lookAt ke titik yang sama menghasilkan CFrame tidak valid saat dt besar).
@@ -275,13 +334,14 @@ function Nest.start()
 			return
 		end
 		checkTimer = 0
-		for player, carry in carrying do
+		for player, list in carrying do
+			local oldest = list[1]
 			if livingRoot(player) == nil then
 				dropCarry(player, "died")
-			elseif os.clock() - carry.since > CARRY_MAX_SECONDS then
+			elseif oldest and os.clock() - oldest.since > CARRY_MAX_SECONDS then
 				dropCarry(player, "timeout")
 			elseif World.onOwnIsland(player) then
-				deliver(player, carry)
+				deliver(player, list)
 			end
 		end
 	end)
