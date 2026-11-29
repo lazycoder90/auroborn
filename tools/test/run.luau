@@ -2486,6 +2486,434 @@ do
 	check(claims[1].id == 1 and claims[2].id == 2, "winners tidak mengubah daftar masukan")
 end
 
+-- M7: rutinitas, Qi offline, login, misi, tutorial
+do
+	print("M7 rutinitas dan pemula")
+	local RM = shared("RoutineMath")
+	local RA = shared("RoutineActions")
+	local TM = shared("TutorialMath")
+	local MD = shared("Data/Missions")
+	local C7 = shared("Config")
+	local R7 = shared("Data/Realms")
+	local H7 = shared("Data/Herbs")
+
+	-- Integritas data misi
+	local kindSet = {}
+	for _, k in MD.Kinds do
+		kindSet[k] = true
+	end
+	for _, pool in { MD.Daily, MD.Weekly } do
+		local ids = {}
+		for _, m in pool do
+			check(not ids[m.id] and kindSet[m.kind], `misi {m.id}: id unik dan jenis dikenal`)
+			ids[m.id] = true
+			check(
+				m.target > 0 and m.target == math.floor(m.target),
+				`misi {m.id}: target bulat > 0`
+			)
+			check(
+				m.reward.stones >= 0 and m.reward.qiFraction >= 0 and m.reward.qiFraction <= 0.2,
+				`misi {m.id}: hadiah wajar (Qi <= 20% biaya level)`
+			)
+			for herbId in m.reward.seeds or {} do
+				check(H7.ById[herbId] ~= nil, `misi {m.id}: bibit hadiah {herbId} ada`)
+			end
+		end
+	end
+	check(#MD.Daily >= 6 and #MD.Weekly >= 5, "kolam misi cukup besar untuk variasi")
+	check(#MD.Login == 7 and MD.Login[7].egg ~= nil, "hadiah login: siklus 7 hari, hari ke-7 telur")
+	check(shared("EggMath").isValidEgg(MD.Login[7].egg), "telur hadiah login valid")
+	for tierId = 1, R7.TierCount do
+		local anyEligible = false
+		for _, m in MD.Daily do
+			if m.minTier <= tierId then
+				anyEligible = true
+			end
+		end
+		check(anyEligible, `tingkat {tierId}: ada misi harian yang memenuhi syarat`)
+	end
+
+	-- Hari dan pekan UTC
+	check(
+		RM.dayOf(0) == 0 and RM.dayOf(86399) == 0 and RM.dayOf(86400) == 1,
+		"dayOf batas tengah malam UTC"
+	)
+	-- 2026-11-30 adalah Senin; 2026-11-29 Minggu
+	local monday = 1796000000 - (1796000000 % 86400) -- hari yang mengandung ts itu (00:00 UTC)
+	local weekdayIndex = (RM.dayOf(monday) + 3) % 7 -- 0=Senin (hari 0 = Kamis, indeks 3)
+	local mondayStart = monday - weekdayIndex * 86400
+	check(
+		RM.weekOf(mondayStart) == RM.weekOf(mondayStart + 6 * 86400 + 86399),
+		"satu pekan = Senin sampai Minggu"
+	)
+	check(
+		RM.weekOf(mondayStart + 7 * 86400) == RM.weekOf(mondayStart) + 1,
+		"pekan berganti tiap Senin"
+	)
+	check(
+		RM.weekOf(mondayStart - 1) == RM.weekOf(mondayStart) - 1,
+		"Minggu 23:59:59 masih pekan sebelumnya"
+	)
+
+	-- Qi offline
+	check(
+		RM.offlineQi(1, 0, 59) == 0
+			and RM.offlineQi(1, 0, 0 / 0) == 0
+			and RM.offlineQi(1, 0, -5) == 0,
+		"offline < 60 dtk / NaN / negatif: 0"
+	)
+	local med1 = RM.meditationQiPerSecond(5) -- tingkat 5: batas tingkat tidak mengikat
+	check(
+		approx(RM.offlineQi(5, 0, 3600), 3600 * med1 * C7.OfflineEfficiency, 1e-9),
+		"offline 1 jam tanpa binatang = meditasi dasar x 50%"
+	)
+	check(
+		approx(RM.offlineQi(5, 0.1, 3600), 3600 * (med1 + 0.1) * 0.5, 1e-9),
+		"offline menambah laju binatang"
+	)
+	check(
+		RM.offlineQi(3, 0.2, 100 * 3600) == RM.offlineQi(3, 0.2, C7.OfflineQiCapSeconds),
+		"offline dibatasi 8 jam"
+	)
+	check(
+		RM.offlineQi(3, 0 / 0, 3600) == RM.offlineQi(3, 0, 3600)
+			and RM.offlineQi(3, -5, 3600) == RM.offlineQi(3, 0, 3600),
+		"laju binatang NaN/negatif dianggap 0"
+	)
+	-- Qi offline tidak boleh melompati tingkat: dibatasi pecahan total Qi tingkat itu, termasuk dengan binatang kuat
+	local capBinds = 0
+	for tierId = 1, R7.TierCount do
+		local total = R7.getTier(tierId).totalQi
+		local gain = RM.offlineQi(tierId, 0, C7.OfflineQiCapSeconds)
+		local strong = RM.offlineQi(tierId, 100, C7.OfflineQiCapSeconds)
+		check(
+			gain <= total * C7.OfflineTierCapFraction + 1e-9,
+			`tingkat {tierId}: offline 8 jam <= {C7.OfflineTierCapFraction * 100}% total Qi tingkat`
+		)
+		check(
+			strong <= total * C7.OfflineTierCapFraction + 1e-9,
+			`tingkat {tierId}: binatang sangat kuat tetap terbatas`
+		)
+		if approx(gain, total * C7.OfflineTierCapFraction, 1e-6) then
+			capBinds += 1
+		end
+	end
+	check(
+		capBinds >= 1 and capBinds < R7.TierCount,
+		`batas tingkat mengikat hanya di tingkat awal ({capBinds} dari {R7.TierCount} tingkat)`
+	)
+
+	-- Bonus pemula
+	local t0 = 1000000
+	check(
+		RM.newbieMultiplier(t0, t0 + 1) == 2
+			and RM.newbieMultiplier(t0, t0 + C7.NewbieBonusSeconds - 1) == 2,
+		"pemula: 2x sepanjang 3 hari"
+	)
+	check(RM.newbieMultiplier(t0, t0 + C7.NewbieBonusSeconds) == 1, "tepat 3 hari: bonus berakhir")
+	check(
+		RM.newbieMultiplier(0, t0) == 1 and RM.newbieMultiplier(t0, t0 - 5) == 1,
+		"createdAt 0 / jam mundur: tanpa bonus"
+	)
+
+	-- Login beruntun
+	local s1, new1 = RM.updateStreak(0, 0, 100)
+	check(s1 == 1 and new1, "login pertama: streak 1")
+	local s2, new2 = RM.updateStreak(100, 1, 101)
+	check(s2 == 2 and new2, "hari berurutan: streak naik")
+	local s3, new3 = RM.updateStreak(101, 2, 101)
+	check(s3 == 2 and not new3, "hari sama: tidak berubah")
+	local s4, new4 = RM.updateStreak(101, 5, 103)
+	check(s4 == 1 and new4, "bolos sehari: streak reset ke 1")
+	local s5, new5 = RM.updateStreak(105, 4, 100)
+	check(s5 == 4 and not new5, "jam mundur: tidak berubah dan tidak ada hadiah ganda")
+	check(
+		RM.loginReward(1) == MD.Login[1]
+			and RM.loginReward(7) == MD.Login[7]
+			and RM.loginReward(8) == MD.Login[1],
+		"hadiah login berputar tiap 7 hari"
+	)
+	check(
+		RM.loginReward(0) == MD.Login[1] and RM.loginReward(15) == MD.Login[1],
+		"streak 0 / 15 aman"
+	)
+
+	-- Pemilihan dan pergantian misi
+	local pick1 = RA.pick(MD.Daily, 1, 3, 777)
+	local pick2 = RA.pick(MD.Daily, 1, 3, 777)
+	check(
+		#pick1 == 3 and table.concat(pick1, ",") == table.concat(pick2, ","),
+		"pick: 3 misi dan deterministik menurut seed"
+	)
+	check(
+		pick1[1] ~= pick1[2] and pick1[2] ~= pick1[3] and pick1[1] ~= pick1[3],
+		"pick: misi berbeda"
+	)
+	for seed = 1, 300 do
+		for _, id in RA.pick(MD.Daily, 1, 3, seed) do
+			check(MD.ById[id].minTier <= 1, "pick tingkat 1 tidak memberi misi yang belum terbuka")
+		end
+	end
+	local variety = {}
+	for seed = 1, 200 do
+		variety[table.concat(RA.pick(MD.Daily, 3, 3, seed), ",")] = true
+	end
+	local varietyCount = 0
+	for _ in variety do
+		varietyCount += 1
+	end
+	check(varietyCount > 20, `pick bervariasi antar seed ({varietyCount} kombinasi dari 200)`)
+
+	local routine = RA.newRoutine()
+	local dailyNew, weeklyNew = RA.rollover(routine, 86400 * 10, 1, 42)
+	check(
+		dailyNew and weeklyNew and #routine.daily.ids == 3 and #routine.weekly.ids == 3,
+		"rollover pertama mengisi harian dan mingguan"
+	)
+	local dailyAgain = RA.rollover(routine, 86400 * 10 + 500, 1, 42)
+	check(not dailyAgain, "hari yang sama: tidak diganti")
+	RA.record(routine, routine.daily.ids[1] and MD.ById[routine.daily.ids[1]].kind or "plant", 1)
+	local nextDay = RA.rollover(routine, 86400 * 11, 1, 42)
+	check(nextDay, "hari berikutnya: misi harian diganti")
+	for _, id in routine.daily.ids do
+		check(
+			routine.daily.progress[id] == 0 and routine.daily.claimed[id] == false,
+			"misi baru dimulai dari 0 dan belum diklaim"
+		)
+	end
+	check(
+		RA.rollover(routine, 86400 * 11, 1, 42) == false,
+		"tidak mengganti lagi di hari yang sama"
+	)
+	check(
+		select(1, RA.rollover(routine, 86400 * 5, 1, 42)) == false and routine.dailyDay == 11,
+		"jam mundur: tidak mengganti ke hari lampau"
+	)
+
+	-- Pencatatan dan klaim
+	local r2 = RA.newRoutine()
+	r2.dailyDay, r2.weeklyWeek = 0, 0
+	RA.rollover(r2, 86400 * 20, 3, 5)
+	local firstId = r2.daily.ids[1]
+	local mission = MD.ById[firstId]
+	local kind = mission.kind
+	RA.record(r2, kind, 0 / 0)
+	RA.record(r2, kind, -3)
+	RA.record(r2, kind, math.huge)
+	RA.record(r2, kind, 0)
+	check(r2.daily.progress[firstId] == 0, "jumlah NaN/negatif/tak hingga/0 diabaikan")
+	local rewardEarly, whyEarly = RA.claim(r2, "daily", firstId)
+	check(
+		rewardEarly == nil and whyEarly == "not_complete" and r2.daily.claimed[firstId] == false,
+		"klaim sebelum selesai: not_complete"
+	)
+	RA.record(r2, kind, mission.target * 5)
+	check(r2.daily.progress[firstId] == mission.target, "kemajuan dibatasi target")
+	check(select(2, RA.claim(r2, "monthly", firstId)) == "bad_scope", "lingkup asing: bad_scope")
+	check(select(2, RA.claim(r2, "daily", "tidak_ada")) == "bad_mission", "id asing: bad_mission")
+	local weeklyOnly = nil
+	for _, m in MD.Weekly do
+		if table.find(r2.weekly.ids, m.id) == nil then
+			weeklyOnly = m.id
+		end
+	end
+	check(
+		select(2, RA.claim(r2, "daily", weeklyOnly :: string)) == "bad_mission",
+		"misi mingguan tidak bisa diklaim lewat lingkup harian"
+	)
+	local got = RA.claim(r2, "daily", firstId)
+	check(
+		got == mission.reward and r2.daily.claimed[firstId] == true,
+		"klaim selesai: hadiah dikembalikan dan ditandai"
+	)
+	check(
+		select(2, RA.claim(r2, "daily", firstId)) == "already_claimed",
+		"klaim kedua: already_claimed (tidak ganda)"
+	)
+	RA.record(r2, kind, 5)
+	check(r2.daily.progress[firstId] == mission.target, "misi yang sudah diklaim tidak maju lagi")
+
+	-- Penerapan hadiah
+	local pd = { tier = 1, eggs = {}, beasts = {}, hatchery = {}, spiritStones = 10, seeds = {} }
+	local qi = RA.applyReward(
+		pd,
+		{ stones = 100, qiFraction = 0.05, seeds = { moonleaf = 2 }, egg = MD.Login[7].egg },
+		1000
+	)
+	check(
+		pd.spiritStones == 110 and pd.seeds.moonleaf == 2 and #pd.eggs == 1 and qi == 50,
+		"applyReward: stone, bibit, telur, Qi 5% dari biaya level"
+	)
+	for _ = 1, 20 do
+		table.insert(pd.eggs, MD.Login[7].egg)
+	end
+	pd.eggs = { table.unpack(pd.eggs, 1, 12) }
+	local before2 = pd.spiritStones
+	RA.applyReward(pd, { stones = 0, qiFraction = 0, egg = MD.Login[7].egg }, 1000)
+	check(
+		#pd.eggs == 12 and pd.spiritStones == before2 + 50,
+		"tas telur penuh: telur diganti 50 Spirit Stone (tidak hilang)"
+	)
+	check(RA.applyReward(pd, { stones = 0, qiFraction = 0 }, 1000) == 0, "tanpa pecahan Qi: 0")
+	check(
+		RA.applyReward(pd, { stones = 0, qiFraction = 0.0001 }, 10) == 1,
+		"Qi minimal 1 bila ada pecahan"
+	)
+	pd.spiritStones = C7.MaxStones - 5
+	RA.applyReward(pd, { stones = 1000, qiFraction = 0 }, 1)
+	check(pd.spiritStones == C7.MaxStones, "Spirit Stone dibatasi MaxStones")
+
+	-- Tutorial
+	check(
+		TM.advance(1, "plant") == 2 and TM.advance(2, "harvest") == 3 and TM.advance(3, "eat") == 4,
+		"tutorial maju berurutan"
+	)
+	check(
+		TM.advance(1, "harvest") == 1 and TM.advance(2, "plant") == 2,
+		"kejadian di luar urutan tidak memajukan"
+	)
+	check(
+		TM.advance(TM.DONE, "plant") == TM.DONE and TM.advance(99, "plant") == 99,
+		"langkah selesai/asing tidak berubah"
+	)
+	check(
+		TM.advance(4, "ready") == 5 and TM.advance(5, "breakthrough") == TM.DONE,
+		"tutorial selesai setelah terobosan"
+	)
+	check(
+		TM.sync(1, 2, false) == TM.DONE
+			and TM.sync(3, 1, true) == 5
+			and TM.sync(2, 1, false) == 2
+			and TM.sync(6, 1, false) == 6,
+		"sync menyesuaikan dengan keadaan nyata"
+	)
+	check(TM.growSpeed(2, "moonleaf", 3) == 1, "hanya tanam pertama yang dipercepat")
+	local fastSeconds =
+		shared("GardenMath").growSeconds("moonleaf", 3, TM.growSpeed(1, "moonleaf", 3))
+	check(
+		fastSeconds == C7.TutorialGrowSeconds,
+		`tanam pertama matang tepat {C7.TutorialGrowSeconds} dtk ({fastSeconds})`
+	)
+	for sizeId = 1, 6 do
+		local secs = shared("GardenMath").growSeconds(
+			"moonleaf",
+			sizeId,
+			TM.growSpeed(1, "moonleaf", sizeId)
+		)
+		check(
+			secs >= C7.TutorialGrowSeconds - 1 and secs <= C7.TutorialGrowSeconds,
+			`ukuran {sizeId}: tanam pertama ~{C7.TutorialGrowSeconds} dtk ({secs})`
+		)
+	end
+
+	-- Sanitasi rutinitas
+	local IS7 = shared("InventorySanitize")
+	local dirty = {
+		herbs = {},
+		seeds = {},
+		plots = {},
+		pills = {},
+		furnace = {},
+		eggs = {},
+		beasts = {},
+		hatchery = {},
+		spiritStones = 1,
+		routine = {
+			lastLoginDay = 0 / 0,
+			streak = -4,
+			dailyDay = 5,
+			weeklyWeek = 2,
+			daily = {
+				ids = {
+					"d_plant",
+					"w_plant",
+					"d_plant",
+					"ngawur",
+					5,
+					"d_harvest",
+					"d_buy",
+					"d_meditate",
+				},
+				progress = { d_plant = 999, d_harvest = -1, d_buy = "x" },
+				claimed = { d_plant = true, d_harvest = "ya" },
+			},
+			weekly = "rusak",
+		},
+		tutorial = { step = 3.5 },
+	}
+	IS7.repair(dirty)
+	check(
+		dirty.routine.lastLoginDay == 0 and dirty.routine.streak == 0,
+		"sanitasi: NaN/negatif pada hari/streak menjadi 0"
+	)
+	check(
+		table.concat(dirty.routine.daily.ids, ",") == "d_plant,d_harvest,d_buy",
+		"sanitasi: hanya id harian valid, unik, maks 3"
+	)
+	check(
+		dirty.routine.daily.progress.d_plant == MD.ById.d_plant.target
+			and dirty.routine.daily.progress.d_harvest == 0
+			and dirty.routine.daily.progress.d_buy == 0,
+		"sanitasi: kemajuan dibatasi 0..target, nilai rusak 0"
+	)
+	check(
+		dirty.routine.daily.claimed.d_plant == true
+			and dirty.routine.daily.claimed.d_harvest == false,
+		"sanitasi: claimed hanya true bila persis true"
+	)
+	check(#dirty.routine.weekly.ids == 0, "sanitasi: mingguan rusak dikosongkan")
+	check(dirty.tutorial.step == 1, "sanitasi: langkah tutorial tak valid direset ke 1")
+	-- Hari/pekan di masa depan dijepit (tidak mengunci misi/login selamanya)
+	local future = {
+		herbs = {},
+		seeds = {},
+		plots = {},
+		pills = {},
+		furnace = {},
+		eggs = {},
+		beasts = {},
+		hatchery = {},
+		spiritStones = 1,
+		routine = {
+			lastLoginDay = 99999999,
+			streak = 1e9,
+			dailyDay = 99999999,
+			weeklyWeek = 99999999,
+			daily = {},
+			weekly = {},
+		},
+	}
+	IS7.repair(future)
+	local nowDay, nowWeek = RM.dayOf(os.time()), RM.weekOf(os.time())
+	check(
+		future.routine.dailyDay <= nowDay
+			and future.routine.lastLoginDay <= nowDay
+			and future.routine.weeklyWeek <= nowWeek,
+		"sanitasi: hari/pekan masa depan dijepit ke sekarang"
+	)
+	local lockedRoutine = future.routine
+	RA.rollover(lockedRoutine, os.time() + 86400, 1, 9)
+	check(
+		#lockedRoutine.daily.ids == 3,
+		"setelah dijepit, pergantian hari berikutnya tetap menghasilkan misi (tidak terkunci)"
+	)
+	local nextStreak, nextNew =
+		RM.updateStreak(lockedRoutine.lastLoginDay, 5, RM.dayOf(os.time()) + 1)
+	check(nextNew and nextStreak >= 1, "login berikutnya tidak terkunci")
+	check(
+		TM.growSpeed(1, "jade_bamboo", 3) == 1 and TM.growSpeed(1, "moonleaf", 3) > 1,
+		"tanam cepat hanya untuk bibit pemula (bukan bibit mahal)"
+	)
+	local legacy = { spiritStones = 5, seeds = {}, herbs = {}, plots = {} }
+	IS7.repair(legacy)
+	check(
+		type(legacy.routine) == "table"
+			and legacy.tutorial.step == 1
+			and #legacy.routine.daily.ids == 0,
+		"profil lama: rutinitas dan tutorial dibuat bersih"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

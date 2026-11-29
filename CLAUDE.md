@@ -6,7 +6,7 @@ A monthly "Cultivation King" is crowned with a statue in the hub. Robux buys tim
 
 The approved milestone plan (M0-M12), pacing targets, and decisions live outside the repo at
 `~/.claude/plans/pasted-content-id-69ad-berikan-saya-reactive-whisper.md`. Read it before starting a milestone.
-Status at the time of writing: M0-M6 done (M3-M6 verified in Studio, single player); M7 (offline Qi, daily routine, new-player flow) is next. The M5 training track was deferred.
+Status at the time of writing: M0-M7 done (M3-M7 verified in Studio, single player); M8 (monetization) is next. Deferred: M5 training track, M7 collection album and senior blessing.
 
 ## Technology Stack
 

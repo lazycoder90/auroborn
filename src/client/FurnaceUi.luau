@@ -317,7 +317,15 @@ function FurnaceUi.start()
 	end)
 	FurnaceVisuals.handlers.Open = function()
 		for _, sibling in gui:GetChildren() do
-			if sibling:IsA("Frame") and (sibling.Name == "Bag" or sibling.Name == "Shop") then
+			if
+				sibling:IsA("Frame")
+				and (
+					sibling.Name == "Bag"
+					or sibling.Name == "Shop"
+					or sibling.Name == "Hatchery"
+					or sibling.Name == "Quests"
+				)
+			then
 				sibling.Visible = false
 			end
 		end

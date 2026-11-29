@@ -26,6 +26,10 @@ local COMMANDS = {
 	"hatchdone",
 	"nestrefill",
 	"phenomenon",
+	"dayskip",
+	"away",
+	"mission",
+	"tutorial",
 }
 
 function DebugCommands.start()

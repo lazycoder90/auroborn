@@ -5,7 +5,10 @@
 
 local Config = require(script.Parent.Config)
 local EggMath = require(script.Parent.EggMath)
+local Missions = require(script.Parent.Data.Missions)
 local Nest = require(script.Parent.Data.Nest)
+local RoutineActions = require(script.Parent.RoutineActions)
+local RoutineMath = require(script.Parent.RoutineMath)
 local Furnace = require(script.Parent.Data.Furnace)
 local FurnaceMath = require(script.Parent.FurnaceMath)
 local Herbs = require(script.Parent.Data.Herbs)
@@ -240,6 +243,80 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 		table.insert(repairs, "hatchery: bukan tabel, dikosongkan")
 	end
 	data.hatchery = hatchery
+
+	-- Rutinitas (M7): login beruntun, misi harian/mingguan, langkah tutorial.
+	local function intField(source: any, key: string): number
+		return InventorySanitize.amount(if type(source) == "table" then source[key] else nil, 1e9)
+	end
+	local function cleanSet(
+		raw: any,
+		pool: { Missions.Mission },
+		max: number
+	): RoutineActions.MissionSet
+		local set = RoutineActions.newSet()
+		if type(raw) ~= "table" or type(raw.ids) ~= "table" then
+			return set
+		end
+		local allowed: { [string]: boolean } = {}
+		for _, mission in pool do
+			allowed[mission.id] = true
+		end
+		for _, id in raw.ids :: { any } do
+			if
+				type(id) == "string"
+				and allowed[id]
+				and table.find(set.ids, id) == nil
+				and #set.ids < max
+			then
+				table.insert(set.ids, id)
+				local target = Missions.ById[id].target
+				local progress = if type(raw.progress) == "table" then raw.progress[id] else nil
+				set.progress[id] = if type(progress) == "number" and progress == progress
+					then math.clamp(progress, 0, target)
+					else 0
+				set.claimed[id] = type(raw.claimed) == "table" and raw.claimed[id] == true
+			end
+		end
+		return set
+	end
+	local rawRoutine: any = data.routine
+	if type(rawRoutine) ~= "table" then
+		if rawRoutine ~= nil then
+			table.insert(repairs, "routine: bukan tabel, direset")
+		end
+		data.routine = RoutineActions.newRoutine()
+	else
+		data.routine = {
+			-- Hari/pekan di masa depan (data rusak, jam salah) akan mengunci pergantian misi dan hadiah login: dijepit ke sekarang.
+			lastLoginDay = math.min(
+				intField(rawRoutine, "lastLoginDay"),
+				RoutineMath.dayOf(os.time())
+			),
+			streak = intField(rawRoutine, "streak"),
+			dailyDay = math.min(intField(rawRoutine, "dailyDay"), RoutineMath.dayOf(os.time())),
+			daily = cleanSet(rawRoutine.daily, Missions.Daily, Missions.DailyCount),
+			weeklyWeek = math.min(
+				intField(rawRoutine, "weeklyWeek"),
+				RoutineMath.weekOf(os.time())
+			),
+			weekly = cleanSet(rawRoutine.weekly, Missions.Weekly, Missions.WeeklyCount),
+		}
+	end
+	local rawTutorial: any = data.tutorial
+	local step = if type(rawTutorial) == "table" then rawTutorial.step else nil
+	if
+		type(step) ~= "number"
+		or step ~= step
+		or step ~= math.floor(step)
+		or step < 1
+		or step > 6
+	then
+		if rawTutorial ~= nil then
+			table.insert(repairs, "tutorial: langkah tidak valid, direset")
+		end
+		step = 1
+	end
+	data.tutorial = { step = step }
 
 	return repairs
 end

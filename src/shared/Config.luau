@@ -48,6 +48,13 @@ local Config = {
 	FurnaceInteractDistance = 22, -- jarak maksimum ke tungku pulau sendiri (diperiksa di server)
 	ReliefSeedHerbId = "moonleaf", -- bibit bantuan bila pemain buntu (tanpa uang, bibit, herbal, atau tanaman)
 
+	-- Rutinitas & pemain baru (M7)
+	OfflineTierCapFraction = 0.25, -- sekali kembali, Qi offline maksimal pecahan ini dari total Qi tingkat (tingkat awal tidak terlewati)
+	OfflineEfficiency = 0.5, -- Qi offline = (binatang + meditasi dasar) x lama x ini
+	MinOfflineSeconds = 60, -- kurang dari ini tidak dihitung (mencegah keluar-masuk cepat)
+	NewbieBonusSeconds = 3 * 24 * 60 * 60, -- bonus pemula berlaku sejak profil dibuat
+	NewbieQiMultiplier = 2,
+
 	-- Siklus dunia
 	NestResetSeconds = 5 * 60,
 	OfflineQiCapSeconds = 8 * 60 * 60,

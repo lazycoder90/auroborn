@@ -67,6 +67,10 @@ local REASONS: { [string]: string } = {
 	beasts_full = "You cannot keep more beasts.",
 	empty = "Nothing in that slot.",
 	bad_egg = "That egg is not available.",
+	bad_scope = "Invalid mission list.",
+	bad_mission = "That mission is not active.",
+	not_complete = "Mission not complete yet.",
+	already_claimed = "Already claimed.",
 	not_allowed = "You can only eat raw herbs at the Mortal tier.",
 	bad_count = "Invalid amount.",
 }
@@ -598,7 +602,7 @@ function GardenUi.start()
 	end
 
 	local function hideFurnacePanel()
-		for _, name in { "Furnace", "Hatchery" } do
+		for _, name in { "Furnace", "Hatchery", "Quests" } do
 			local panel = gui:FindFirstChild(name)
 			if panel and panel:IsA("Frame") then
 				panel.Visible = false
@@ -669,6 +673,28 @@ function GardenUi.start()
 				say(`Sold {result.count} for {NumberFormat.compact(result.earned)} Spirit Stones`)
 			elseif result.action == "relief" then
 				say("A kind elder gifts you a seed.")
+			elseif result.action == "login" then
+				say(
+					`Day {result.cycleDay or result.streak} login reward ({result.streak}-day streak): +{result.stones} Spirit Stones{if result.egg
+						then " and a rare egg!"
+						else ""}`
+				)
+			elseif result.action == "offline" then
+				say(
+					`Welcome back! Your cultivation continued while you were away: +{NumberFormat.compact(
+						result.qi
+					)} Qi`
+				)
+			elseif result.action == "claim" then
+				say(
+					`Mission reward: +{result.stones} Spirit Stones{if result.qi > 0
+						then ` and +{NumberFormat.compact(result.qi)} Qi`
+						else ""}`
+				)
+			elseif result.action == "tutorial" then
+				if result.step >= 6 then
+					say("Well done! You have broken through - the path of cultivation lies ahead.")
+				end
 			elseif result.action == "mutation" then
 				say(`The sky mutated {result.count} of your growing herb(s)!`)
 			elseif result.action == "nest_take" then

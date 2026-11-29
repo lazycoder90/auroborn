@@ -8,10 +8,12 @@ local Config = require(Shared.Config)
 local EggActions = require(Shared.EggActions)
 local FurnaceActions = require(Shared.FurnaceActions)
 local GardenMath = require(Shared.GardenMath)
+local RoutineActions = require(Shared.RoutineActions)
 
 export type Plot = GardenMath.Plot
 export type Brew = FurnaceActions.Brew
 export type Incubation = EggActions.Incubation
+export type Routine = RoutineActions.Routine
 
 export type EggItem = {
 	beastId: string,
@@ -53,6 +55,10 @@ export type Data = {
 	beasts: { BeastItem },
 	hatchery: { [string]: Incubation }, -- kunci "1".."2" (slot altar tetas)
 
+	-- Rutinitas & pemain baru (M7)
+	routine: Routine, -- login beruntun, misi harian/mingguan
+	tutorial: { step: number }, -- alur 5 menit pertama (6 = selesai)
+
 	-- Waktu
 	createdAt: number,
 	lastSeen: number, -- untuk Qi offline
@@ -78,7 +84,7 @@ local Template: Data = {
 
 	spiritStones = Config.StartingSpiritStones,
 
-	seeds = {},
+	seeds = { moonleaf = 1 }, -- bibit pertama pemain baru (tutorial); profil lama tidak terpengaruh
 	herbs = {},
 	pills = {},
 	eggs = {},
@@ -87,6 +93,9 @@ local Template: Data = {
 	furnace = {},
 	beasts = {},
 	hatchery = {},
+
+	routine = RoutineActions.newRoutine(),
+	tutorial = { step = 1 },
 
 	createdAt = 0,
 	lastSeen = 0,

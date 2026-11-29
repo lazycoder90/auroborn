@@ -23,6 +23,7 @@ local Remotes = require(Shared.Remotes)
 local Cultivation = require(script.Parent.Cultivation)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local Routine = require(script.Parent.Routine)
 local World = require(script.Parent.World)
 
 local Furnace = {}
@@ -79,6 +80,7 @@ local function onBrew(player: Player, slot: unknown, kind: unknown, itemKey: unk
 	sync(player, data)
 	PlayerData.replicate(player)
 	local brew = data.furnace[tostring(slot)]
+	Routine.record(player, "brew", 1)
 	notify(
 		player,
 		{ action = "brew", ok = true, kind = kind, seconds = brew.readyAt - brew.startedAt }
@@ -190,6 +192,7 @@ local function onEat(player: Player, itemKey: unknown, count: unknown)
 	end
 	local levels = Cultivation.grantQi(player, qi, "raw_herb")
 	PlayerData.replicate(player)
+	Routine.tutorialEvent(player, "eat")
 	notify(player, { action = "eat", ok = true, count = eaten, qi = qi, levels = levels })
 end
 

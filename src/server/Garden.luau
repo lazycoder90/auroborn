@@ -23,6 +23,8 @@ local Remotes = require(Shared.Remotes)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
 local Phenomenon = require(script.Parent.Phenomenon)
+local Routine = require(script.Parent.Routine)
+local TutorialMath = require(Shared.TutorialMath)
 local Shop = require(script.Parent.Shop)
 local World = require(script.Parent.World)
 
@@ -115,6 +117,8 @@ local function onPlotAction(player: Player, plotIndex: unknown, herbId: unknown)
 		sync(player, data)
 		ensureRelief(player, data)
 		PlayerData.replicate(player)
+		Routine.record(player, "harvest", harvested)
+		Routine.tutorialEvent(player, "harvest")
 		notify(player, { action = "harvest", ok = true, count = harvested })
 		return
 	end
@@ -138,6 +142,8 @@ local function onPlotAction(player: Player, plotIndex: unknown, herbId: unknown)
 		sync(player, data)
 		ensureRelief(player, data)
 		PlayerData.replicate(player)
+		Routine.record(player, "harvest", 1)
+		Routine.tutorialEvent(player, "harvest")
 		notify(player, { action = "harvest", ok = true, count = 1, key = key })
 		return
 	end
@@ -151,11 +157,15 @@ local function onPlotAction(player: Player, plotIndex: unknown, herbId: unknown)
 	end
 	local id = herbId :: string
 	local sizeId = GardenMath.rollSize(nil, nil)
-	local ok, reason = GardenActions.plant(data, index, id, sizeId, now, nil)
+	-- Tanam pertama pemain baru matang cepat (tutorial: tidak menunggu lama di menit pertama).
+	local speed = TutorialMath.growSpeed(data.tutorial.step, id, sizeId)
+	local ok, reason = GardenActions.plant(data, index, id, sizeId, now, speed)
 	if not ok then
 		return fail(reason or "denied")
 	end
 	-- Fenomena aktif: satu undian mutasi untuk tanaman baru ini.
+	Routine.record(player, "plant", 1)
+	Routine.tutorialEvent(player, "plant")
 	local planted = data.plots[tostring(index)]
 	local mutated = Phenomenon.rollNewPlot(planted, now)
 	sync(player, data)
@@ -204,6 +214,7 @@ local function onSell(player: Player, key: unknown, count: unknown)
 		return fail("nothing_to_sell")
 	end
 
+	Routine.record(player, "earn", earned)
 	ensureRelief(player, data)
 	PlayerData.replicate(player)
 	notify(player, { action = "sell", ok = true, count = sold, earned = earned })

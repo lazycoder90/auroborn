@@ -17,6 +17,10 @@
 --   /egg [beastId] [rarity 1-6] [size 1-6]   beri telur ke tas (mis. /egg spirit_wolf 3 4)
 --   /hatchdone             semua telur di altar langsung menetas
 --   /nestrefill            isi ulang semua sarang sekarang
+--   /dayskip [week]        simulasikan hari (atau pekan) berikutnya: misi baru + hadiah login
+--   /away <detik>          simulasikan kembali setelah offline selama itu (Qi offline)
+--   /mission <jenis> <n>   catat kemajuan misi (plant|harvest|earn|buy|brew|steal|hatch|meditate)
+--   /tutorial <1-6>        set langkah tutorial
 --   /phenomenon <id>       paksa fenomena (clear|spirit_rain|blood_moon|aurora|thunderstorm|eclipse)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,6 +42,7 @@ local Garden = require(script.Parent.Garden)
 local Hatch = require(script.Parent.Hatch)
 local Nest = require(script.Parent.Nest)
 local Phenomenon = require(script.Parent.Phenomenon)
+local Routine = require(script.Parent.Routine)
 local PlayerData = require(script.Parent.PlayerData)
 
 local DebugCommands = {}
@@ -205,6 +210,45 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 	nestrefill = function(_player, _data, _args)
 		Nest.forceRefill()
 		return "nests refilled"
+	end,
+
+	dayskip = function(player, data, args)
+		local r = data.routine
+		r.lastLoginDay = math.max(0, r.lastLoginDay - 1)
+		r.dailyDay = math.max(0, r.dailyDay - 1)
+		if args[1] == "week" then
+			r.weeklyWeek = math.max(0, r.weeklyWeek - 1)
+		end
+		Routine.refresh(player)
+		return `day advanced; streak {r.streak}`
+	end,
+
+	away = function(player, _data, args)
+		local seconds = toNumber(args[1])
+		if seconds == nil or seconds < 0 then
+			return "usage: /away <seconds>"
+		end
+		Routine.simulateAway(player, seconds)
+		return `simulated {seconds}s away`
+	end,
+
+	mission = function(player, _data, args)
+		local kind, n = args[1], toNumber(args[2])
+		if type(kind) ~= "string" or n == nil then
+			return "usage: /mission <kind> <amount>"
+		end
+		Routine.record(player, kind, n)
+		return `recorded {kind} +{n}`
+	end,
+
+	tutorial = function(player, data, args)
+		local step = toNumber(args[1])
+		if step == nil or step < 1 or step > 6 or step ~= math.floor(step) then
+			return "usage: /tutorial <1-6>"
+		end
+		data.tutorial.step = step
+		Routine.refresh(player)
+		return `tutorial step {step}`
 	end,
 
 	phenomenon = function(_player, _data, args)

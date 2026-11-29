@@ -259,7 +259,12 @@ function HatchUi.start()
 		for _, sibling in gui:GetChildren() do
 			if
 				sibling:IsA("Frame")
-				and (sibling.Name == "Bag" or sibling.Name == "Shop" or sibling.Name == "Furnace")
+				and (
+					sibling.Name == "Bag"
+					or sibling.Name == "Shop"
+					or sibling.Name == "Furnace"
+					or sibling.Name == "Quests"
+				)
 			then
 				sibling.Visible = false
 			end

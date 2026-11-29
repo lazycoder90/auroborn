@@ -20,6 +20,7 @@ local Remotes = require(Shared.Remotes)
 local Cultivation = require(script.Parent.Cultivation)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local Routine = require(script.Parent.Routine)
 local World = require(script.Parent.World)
 
 local Hatch = {}
@@ -111,6 +112,7 @@ local function onCollect(player: Player, slot: unknown)
 	sync(player, data)
 	PlayerData.replicate(player)
 	local beast = last :: EggActions.BeastItem
+	Routine.record(player, "hatch", count)
 	notify(player, {
 		action = "hatch_collect",
 		ok = true,

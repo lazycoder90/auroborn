@@ -16,6 +16,7 @@ local Remotes = require(Shared.Remotes)
 local ShopMath = require(Shared.ShopMath)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local Routine = require(script.Parent.Routine)
 local World = require(script.Parent.World)
 local Players = game:GetService("Players")
 
@@ -129,6 +130,7 @@ local function onBuy(player: Player, herbId: unknown, quantity: unknown)
 	mine[herbId] = alreadyBought + quantity
 	state.bought[player.UserId] = mine
 
+	Routine.record(player, "buy", quantity)
 	PlayerData.replicate(player)
 	Remotes.event("ActionResult"):FireClient(player, {
 		action = "buy",

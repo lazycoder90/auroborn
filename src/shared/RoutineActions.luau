@@ -1,0 +1,195 @@
+--!strict
+-- Perubahan data rutinitas sebagai fungsi murni (teruji di Lune): pergantian hari/pekan, pencatatan kemajuan misi,
+-- klaim hadiah, dan penerapan hadiah. Tidak ada yield.
+
+local Config = require(script.Parent.Config)
+local EggActions = require(script.Parent.EggActions)
+local Missions = require(script.Parent.Data.Missions)
+local RoutineMath = require(script.Parent.RoutineMath)
+local SeededRandom = require(script.Parent.Util.SeededRandom)
+local ShopMath = require(script.Parent.ShopMath)
+
+local RoutineActions = {}
+
+export type MissionSet = {
+	ids: { string },
+	progress: { [string]: number },
+	claimed: { [string]: boolean },
+}
+
+export type Routine = {
+	lastLoginDay: number,
+	streak: number,
+	dailyDay: number,
+	daily: MissionSet,
+	weeklyWeek: number,
+	weekly: MissionSet,
+}
+
+local SALT_DAILY = 13
+local SALT_WEEKLY = 17
+
+function RoutineActions.newSet(): MissionSet
+	return { ids = {}, progress = {}, claimed = {} }
+end
+
+function RoutineActions.newRoutine(): Routine
+	return {
+		lastLoginDay = 0,
+		streak = 0,
+		dailyDay = 0,
+		daily = RoutineActions.newSet(),
+		weeklyWeek = 0,
+		weekly = RoutineActions.newSet(),
+	}
+end
+
+-- Memilih `count` misi berbeda dari `pool` yang terbuka bagi `tier`, deterministik menurut `seed`.
+function RoutineActions.pick(
+	pool: { Missions.Mission },
+	tier: number,
+	count: number,
+	seed: number
+): { string }
+	local eligible: { string } = {}
+	for _, mission in pool do
+		if mission.minTier <= tier then
+			table.insert(eligible, mission.id)
+		end
+	end
+	local rng = SeededRandom.new(seed)
+	for i = #eligible, 2, -1 do -- Fisher-Yates
+		local j = math.floor(rng() * i) + 1
+		eligible[i], eligible[j] = eligible[j], eligible[i]
+	end
+	local picked = {}
+	for i = 1, math.min(count, #eligible) do
+		picked[i] = eligible[i]
+	end
+	return picked
+end
+
+local function freshSet(
+	pool: { Missions.Mission },
+	tier: number,
+	count: number,
+	seed: number
+): MissionSet
+	local set = RoutineActions.newSet()
+	set.ids = RoutineActions.pick(pool, tier, count, seed)
+	for _, id in set.ids do
+		set.progress[id] = 0
+		set.claimed[id] = false
+	end
+	return set
+end
+
+-- Mengganti misi harian/mingguan bila hari/pekan berganti (jam mundur diabaikan). Mengembalikan (harian baru, mingguan baru).
+function RoutineActions.rollover(
+	routine: Routine,
+	now: number,
+	tier: number,
+	userId: number
+): (boolean, boolean)
+	local day, week = RoutineMath.dayOf(now), RoutineMath.weekOf(now)
+	local dailyChanged, weeklyChanged = false, false
+	if day > routine.dailyDay then
+		routine.dailyDay = day
+		routine.daily = freshSet(
+			Missions.Daily,
+			tier,
+			Missions.DailyCount,
+			ShopMath.seedForSlot(day, SALT_DAILY + userId % 1000003)
+		)
+		dailyChanged = true
+	end
+	if week > routine.weeklyWeek then
+		routine.weeklyWeek = week
+		routine.weekly = freshSet(
+			Missions.Weekly,
+			tier,
+			Missions.WeeklyCount,
+			ShopMath.seedForSlot(week, SALT_WEEKLY + userId % 1000003)
+		)
+		weeklyChanged = true
+	end
+	return dailyChanged, weeklyChanged
+end
+
+local function recordInSet(set: MissionSet, kind: string, amount: number)
+	for _, id in set.ids do
+		local mission = Missions.ById[id]
+		if mission and mission.kind == kind and not set.claimed[id] then
+			set.progress[id] = math.min(mission.target, (set.progress[id] or 0) + amount)
+		end
+	end
+end
+
+-- Mencatat kemajuan. Jumlah tidak valid (NaN, <= 0, tak hingga) diabaikan.
+function RoutineActions.record(routine: Routine, kind: string, amount: number)
+	if type(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then
+		return
+	end
+	recordInSet(routine.daily, kind, amount)
+	recordInSet(routine.weekly, kind, amount)
+end
+
+-- Mengklaim satu misi. Mengembalikan (hadiah?, alasan). Alasan: bad_scope, bad_mission, not_complete, already_claimed.
+function RoutineActions.claim(
+	routine: Routine,
+	scope: string,
+	id: string
+): (Missions.Reward?, string?)
+	local set
+	if scope == "daily" then
+		set = routine.daily
+	elseif scope == "weekly" then
+		set = routine.weekly
+	else
+		return nil, "bad_scope"
+	end
+	local mission = Missions.ById[id]
+	if mission == nil or table.find(set.ids, id) == nil then
+		return nil, "bad_mission"
+	end
+	if set.claimed[id] then
+		return nil, "already_claimed"
+	end
+	if (set.progress[id] or 0) < mission.target then
+		return nil, "not_complete"
+	end
+	set.claimed[id] = true
+	return mission.reward, nil
+end
+
+export type RewardData = EggActions.Data & {
+	spiritStones: number,
+	seeds: { [string]: number },
+}
+
+-- Menerapkan hadiah ke data pemain. `levelCost` = biaya Qi level saat ini. Mengembalikan jumlah Qi yang harus diberikan
+-- (pemanggil memberi lewat Cultivation.grantQi). Telur tidak muat -> diganti 50 Spirit Stone (tidak hilang).
+function RoutineActions.applyReward(
+	data: RewardData,
+	reward: Missions.Reward,
+	levelCost: number
+): number
+	data.spiritStones = math.min(Config.MaxStones, data.spiritStones + math.max(0, reward.stones))
+	if reward.seeds then
+		for herbId, n in reward.seeds do
+			data.seeds[herbId] = math.min(Config.MaxItemCount, (data.seeds[herbId] or 0) + n)
+		end
+	end
+	if reward.egg then
+		local ok = EggActions.addEgg(data, reward.egg)
+		if not ok then
+			data.spiritStones = math.min(Config.MaxStones, data.spiritStones + 50)
+		end
+	end
+	if reward.qiFraction > 0 then
+		return math.max(1, math.floor(levelCost * reward.qiFraction))
+	end
+	return 0
+end
+
+return RoutineActions

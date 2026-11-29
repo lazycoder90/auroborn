@@ -20,6 +20,7 @@ local NestData = require(Shared.Data.Nest)
 local Remotes = require(Shared.Remotes)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local Routine = require(script.Parent.Routine)
 local World = require(script.Parent.World)
 
 local Nest = {}
@@ -100,6 +101,7 @@ local function deliver(player: Player, carry: Carry)
 	carrying[player] = nil
 	player:SetAttribute("CarryingEgg", nil)
 	PlayerData.replicate(player)
+	Routine.record(player, "steal", 1)
 	notify(player, {
 		action = "egg_deliver",
 		ok = true,

@@ -14,6 +14,8 @@ local CultivationMath = require(Shared.CultivationMath)
 local Realms = require(Shared.Data.Realms)
 local Remotes = require(Shared.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
+local Routine = require(script.Parent.Routine)
+local RoutineMath = require(Shared.RoutineMath)
 local SpiritVein = require(script.Parent.SpiritVein)
 
 local Cultivation = {}
@@ -46,6 +48,9 @@ end
 local function publish(player: Player, data: PlayerData.Data)
 	player:SetAttribute("Tier", data.tier)
 	player:SetAttribute("Level", data.level)
+	if CultivationMath.isReady(data) then
+		Routine.tutorialEvent(player, "ready")
+	end
 	Remotes.event("CultivationUpdated"):FireClient(player, snapshot(data))
 end
 
@@ -59,12 +64,19 @@ local function setMeditating(player: Player, value: boolean)
 end
 
 -- Pengali Qi dari penguat/pass. Belum ada penguat di M2; titik sambung untuk M8.
-local function qiMultiplier(_player: Player): number
-	return 1
+-- Sumber Qi yang TIDAK ikut pengali pemula: hadiah/offline sudah dibatasi pecahan tingkat (batas 25% tidak boleh
+-- digandakan), dan hadiah harian tidak perlu digandakan.
+local UNMULTIPLIED_SOURCES: { [string]: boolean } = { offline = true, login = true, mission = true }
+
+local function qiMultiplier(player: Player, source: string?): number
+	if source and UNMULTIPLIED_SOURCES[source] then
+		return 1
+	end
+	return Routine.newbieMultiplier(player)
 end
 
 -- Memberi Qi. Mengembalikan jumlah level yang naik (0 bila data belum siap).
-function Cultivation.grantQi(player: Player, amount: number, _source: string?): number
+function Cultivation.grantQi(player: Player, amount: number, source: string?): number
 	if type(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then
 		return 0
 	end
@@ -73,7 +85,8 @@ function Cultivation.grantQi(player: Player, amount: number, _source: string?): 
 		return 0
 	end
 
-	local gained, applied = CultivationMath.addQi(data, amount * qiMultiplier(player))
+	local multiplier = qiMultiplier(player, source)
+	local gained, applied = CultivationMath.addQi(data, amount * multiplier)
 
 	-- Statistik untuk peringkat King bulanan: hanya Qi yang benar-benar terpakai.
 	local stats = data.stats
@@ -82,8 +95,10 @@ function Cultivation.grantQi(player: Player, amount: number, _source: string?): 
 		stats.monthKey = monthKey
 		stats.qiGainedMonth = 0
 	end
-	stats.qiGainedTotal += applied
-	stats.qiGainedMonth += applied
+	-- Statistik memakai Qi DASAR (tanpa pengali pemula/penguat) agar peringkat adil bagi pemain lama.
+	local base = applied / multiplier
+	stats.qiGainedTotal += base
+	stats.qiGainedMonth += base
 
 	publish(player, data)
 	return gained
@@ -91,7 +106,7 @@ end
 
 -- Qi per detik dari meditasi: bagian tetap dari laju yang diharapkan di tingkat pemain.
 local function meditationQiPerSecond(tierId: number): number
-	return Realms.expectedQiPerHour(tierId) * Config.MeditateQiFraction / 3600
+	return RoutineMath.meditationQiPerSecond(tierId)
 end
 
 local function isStill(player: Player): boolean
@@ -114,6 +129,7 @@ local function meditationTick()
 				meditationQiPerSecond(data.tier) * SpiritVein.multiplier(player),
 				"meditation"
 			)
+			Routine.record(player, "meditate", 1)
 		end
 	end
 end
@@ -192,6 +208,7 @@ local function resolveBreakthrough(player: Player, tierFrom: number, unfreeze: (
 	})
 
 	if success then
+		Routine.tutorialEvent(player, "breakthrough")
 		grantNearbyBonus(player)
 	end
 end
