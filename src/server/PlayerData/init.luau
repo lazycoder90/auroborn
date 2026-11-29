@@ -197,6 +197,12 @@ local function save(player: Player, session: Session, release: boolean): boolean
 	end
 	if not ownsLock then
 		warn(`[PlayerData] kunci sesi {player.Name} hilang; penyimpanan dibatalkan`)
+		-- Server lain memegang kunci (mis. DataStore lama mati lebih dari SessionLockTimeoutSeconds): kemajuan sesi ini tidak akan
+		-- tersimpan, jadi pemain dikeluarkan alih-alih bermain diam-diam tanpa menyimpan (keputusan pemilik, M14). Penyimpanan saat
+		-- keluar (release) tidak menendang: pemain sudah pergi.
+		if not release and player.Parent ~= nil then
+			player:Kick("Your session was taken over by another server. Please rejoin.")
+		end
 		return false
 	end
 	return true
