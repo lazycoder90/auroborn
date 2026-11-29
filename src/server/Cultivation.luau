@@ -72,6 +72,7 @@ local UNMULTIPLIED_SOURCES: { [string]: boolean } = {
 	login = true,
 	mission = true,
 	breakthrough_witness = true, -- bonus saksi tetap 5% biaya level (tidak digandakan)
+	elder = true, -- bantuan admin: jumlah persis seperti yang diberikan
 }
 
 local function qiMultiplier(player: Player, source: string?): number
@@ -104,9 +105,12 @@ function Cultivation.grantQi(player: Player, amount: number, source: string?): n
 		stats.qiGainedMonth = 0
 	end
 	-- Statistik memakai Qi DASAR (tanpa pengali pemula/penguat) agar peringkat adil bagi pemain lama.
-	local base = applied / multiplier
-	stats.qiGainedTotal += base
-	stats.qiGainedMonth += base
+	-- Qi bantuan Elder tidak dihitung di peringkat (admin tidak boleh mengangkat pemain lewat peringkat).
+	if source ~= "elder" then
+		local base = applied / multiplier
+		stats.qiGainedTotal += base
+		stats.qiGainedMonth += base
+	end
 
 	publish(player, data)
 	return gained

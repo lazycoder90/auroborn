@@ -3,6 +3,7 @@
 -- produk yang hanya mengubah data pemain. Efek global (restock toko, isi ulang sarang, panggil fenomena) ditangani server.
 
 local Config = require(script.Parent.Config)
+local Cosmetics = require(script.Parent.Data.Cosmetics)
 local EggMath = require(script.Parent.EggMath)
 local FurnaceMath = require(script.Parent.FurnaceMath)
 local GardenMath = require(script.Parent.GardenMath)
@@ -19,6 +20,7 @@ export type State = {
 	-- Kredit: pembelian berbayar yang efeknya sudah tidak bermakna saat tanda terima diproses (mis. timer selesai alami
 	-- selagi dialog beli terbuka). Pemain tidak dirugikan: kredit dipakai gratis nanti (lihat grantOrCredit/useCredit).
 	credits: { finish: number, finishAll: number, retry: number, call: number },
+	cosmetics: { owned: { [string]: boolean }, aura: string?, title: string? }, -- kunci kepemilikan "aura:gold", "title:seeker"
 }
 
 export type Data = {
@@ -38,6 +40,7 @@ function ProductMath.newState(): State
 		boosts = { doubleQiUntil = 0, luckUntil = 0, runUntil = 0 },
 		talismans = { protect = 0, antiFail = 0 },
 		credits = { finish = 0, finishAll = 0, retry = 0, call = 0 },
+		cosmetics = { owned = {}, aura = nil, title = nil },
 	}
 end
 
@@ -243,6 +246,10 @@ function ProductMath.grant(data: Data, key: string, param: unknown, now: number)
 		state.talismans.protect = math.min(Config.MaxItemCount, state.talismans.protect + 1)
 	elseif key == "AntiFailTalisman" then
 		state.talismans.antiFail = math.min(Config.MaxItemCount, state.talismans.antiFail + 1)
+	elseif Cosmetics.ByProductKey[key] then
+		-- Idempoten: sudah dimiliki = tetap sukses (pembelian ganda tidak boleh membuat tanda terima macet).
+		local c = Cosmetics.ByProductKey[key]
+		state.cosmetics.owned[`{c.kind}:{c.id}`] = true
 	elseif Monetization.StonePacks[key] then
 		data.spiritStones =
 			math.min(Config.MaxStones, data.spiritStones + Monetization.StonePacks[key])
@@ -332,6 +339,36 @@ function ProductMath.recordReceipt(state: State, purchaseId: string, now: number
 		count -= 1
 	end
 	return true
+end
+
+-- Apakah kosmetik ini sudah dimiliki? (dipakai prompt agar tidak membeli dua kali)
+function ProductMath.ownsCosmetic(state: State?, productKey: string): boolean
+	local c = Cosmetics.ByProductKey[productKey]
+	return c ~= nil and state ~= nil and state.cosmetics.owned[`{c.kind}:{c.id}`] == true
+end
+
+-- Memakai/melepas kosmetik yang dimiliki. `id` nil = lepas. Mengembalikan (berhasil, alasan): bad_kind, unknown_id, not_owned.
+function ProductMath.equip(state: State, kind: string, id: string?): (boolean, string?)
+	if kind ~= "aura" and kind ~= "title" then
+		return false, "bad_kind"
+	end
+	if id ~= nil then
+		local known = if kind == "aura"
+			then Cosmetics.AuraById[id] ~= nil
+			else Cosmetics.TitleById[id] ~= nil
+		if not known then
+			return false, "unknown_id"
+		end
+		if state.cosmetics.owned[`{kind}:{id}`] ~= true then
+			return false, "not_owned"
+		end
+	end
+	if kind == "aura" then
+		state.cosmetics.aura = id
+	else
+		state.cosmetics.title = id
+	end
+	return true, nil
 end
 
 -- Salah satu produk acak berbayar? (tunduk kebijakan)

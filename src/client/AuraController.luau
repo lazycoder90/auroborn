@@ -19,8 +19,29 @@ type Orbit = {
 	bobSpeed: number,
 }
 
+type Statue = {
+	weld: Weld,
+	base: CFrame,
+	bobAmp: number,
+	bobSpeed: number,
+	flapDeg: number,
+	flapSpeed: number,
+	flapSign: number,
+}
+
+type Bolt = {
+	a1: Attachment,
+	beam: Beam,
+	reach: number,
+	interval: { number },
+	nextAt: number,
+	offAt: number,
+}
+
 type Rig = {
 	folder: Folder,
+	statues: { Statue },
+	bolts: { Bolt },
 	extras: { Instance }, -- benda yang menempel di karakter (attachment, lampu); dihapus bersama rig
 	orbits: { Orbit },
 	gather: ParticleEmitter, -- efek meditasi
@@ -31,7 +52,19 @@ local AuraController = {}
 local rigs: { [Player]: Rig } = {}
 local rebuildQueued: { [Player]: boolean } = {}
 
+-- Warna kosmetik pemain yang sedang dibangun (nil = warna asli tingkat). Diisi buildRig dari atribut "AuraTint".
+local tintColor: Color3? = nil
+
 local function rgb(c: { number }): Color3
+	local base = Color3.fromRGB(c[1], c[2], c[3])
+	if tintColor then
+		return base:Lerp(tintColor, 0.7)
+	end
+	return base
+end
+
+-- Warna asli tanpa tint (benda gelap seperti awan petir tidak diwarnai ulang supaya tetap terbaca).
+local function rgbRaw(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
@@ -109,6 +142,89 @@ local function makeOrbitPart(layer: any, rig: Rig, root: BasePart, level: number
 	end
 end
 
+-- Benda diam menempel di tubuh (siluet, awan, lingkaran cahaya, sayap, pilar) dengan goyang/kepak opsional.
+local function makeStatue(rig: Rig, layer: any, root: BasePart, intensity: number)
+	for _, spec in layer.parts do
+		local part = Instance.new("Part")
+		part.Anchored = false
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.CastShadow = false
+		part.Material = if spec.material == "SmoothPlastic"
+			then Enum.Material.SmoothPlastic
+			else Enum.Material.Neon
+		part.Color = if spec.material == "SmoothPlastic"
+			then rgbRaw(spec.color)
+			else rgb(spec.color)
+		part.Transparency = math.clamp(spec.transparency + (1 - intensity) * 0.25, 0, 1)
+		part.Shape = if spec.shape == "ball"
+			then Enum.PartType.Ball
+			elseif spec.shape == "cylinder" then Enum.PartType.Cylinder
+			else Enum.PartType.Block
+		part.Size = vec(spec.size)
+
+		local angles = spec.angles or { 0, 0, 0 }
+		local base = CFrame.new(vec(spec.offset))
+			* CFrame.Angles(math.rad(angles[1]), math.rad(angles[2]), math.rad(angles[3]))
+		local weld = Instance.new("Weld")
+		weld.Part0 = root
+		weld.Part1 = part
+		weld.C0 = base
+		weld.Parent = part
+		part.Parent = rig.folder
+
+		local bob = spec.bob or { 0, 0 }
+		local flap = spec.flap or { 0, 0, 1 }
+		-- Benda statis (pilar, lingkaran tanpa goyang) tidak perlu diperbarui tiap frame.
+		if bob[1] ~= 0 or flap[1] ~= 0 then
+			table.insert(rig.statues, {
+				weld = weld,
+				base = base,
+				bobAmp = bob[1],
+				bobSpeed = bob[2],
+				flapDeg = flap[1],
+				flapSpeed = flap[2],
+				flapSign = flap[3] or 1,
+			})
+		end
+	end
+end
+
+-- Petir: berkas yang menyala sesaat pada selang acak dari awan ke titik acak di tanah sekitar pemain.
+local function makeBolt(rig: Rig, layer: any, root: BasePart)
+	local a0 = Instance.new("Attachment")
+	a0.Position = vec(layer.from)
+	a0.Parent = root
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -3, 0)
+	a1.Parent = root
+	table.insert(rig.extras, a0)
+	table.insert(rig.extras, a1)
+
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.Color = ColorSequence.new(rgb(layer.color))
+	beam.Width0 = 0.4
+	beam.Width1 = 0.12
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.FaceCamera = true
+	beam.Segments = 20
+	beam.Enabled = false
+	beam.Parent = rig.folder
+	table.insert(rig.bolts, {
+		a1 = a1,
+		beam = beam,
+		reach = layer.reach,
+		interval = layer.interval,
+		nextAt = os.clock() + math.random() * layer.interval[2],
+		offAt = 0,
+	})
+end
+
 local function makeTrail(rig: Rig, layer: any, root: BasePart)
 	local a0 = Instance.new("Attachment")
 	a0.Position = Vector3.new(-layer.width / 2, layer.y, 0)
@@ -154,7 +270,17 @@ local function buildRig(player: Player)
 		return
 	end
 	local intensity = Auras.intensity(level)
+	local tintHex = player:GetAttribute("AuraTint")
+	tintColor = nil
+	if type(tintHex) == "string" and #tintHex == 7 then
+		local okTint, parsed = pcall(Color3.fromHex, tintHex)
+		if okTint then
+			tintColor = parsed
+		end
+	end
 
+	-- buildRig bisa yield (WaitForChild): dua pemanggilan beruntun tidak boleh meninggalkan rig yatim.
+	destroyRig(player)
 	local folder = Instance.new("Folder")
 	folder.Name = "AuraRig"
 	folder.Parent = character
@@ -176,8 +302,14 @@ local function buildRig(player: Player)
 	gather.Enabled = player:GetAttribute("Meditating") == true
 	gather.Parent = gatherAttachment
 
-	local rig: Rig =
-		{ folder = folder, extras = { gatherAttachment }, orbits = {}, gather = gather }
+	local rig: Rig = {
+		folder = folder,
+		statues = {},
+		bolts = {},
+		extras = { gatherAttachment },
+		orbits = {},
+		gather = gather,
+	}
 	rigs[player] = rig
 
 	if spec.light then
@@ -198,6 +330,10 @@ local function buildRig(player: Player)
 			makeOrbitPart(layer, rig, root, level, intensity)
 		elseif layer.kind == "trail" then
 			makeTrail(rig, layer, root)
+		elseif layer.kind == "statue" then
+			makeStatue(rig, layer, root, intensity)
+		elseif layer.kind == "bolt" then
+			makeBolt(rig, layer, root)
 		end
 	end
 end
@@ -228,6 +364,9 @@ local function watchPlayer(player: Player)
 	player:GetAttributeChangedSignal("Level"):Connect(function()
 		queueRebuild(player)
 	end)
+	player:GetAttributeChangedSignal("AuraTint"):Connect(function()
+		queueRebuild(player)
+	end)
 	player:GetAttributeChangedSignal("Meditating"):Connect(function()
 		local rig = rigs[player]
 		if rig then
@@ -252,6 +391,31 @@ function AuraController.start()
 	RunService.Heartbeat:Connect(function()
 		local t = os.clock()
 		for _, rig in rigs do
+			for _, st in rig.statues do
+				local bob = Vector3.new(0, math.sin(t * st.bobSpeed) * st.bobAmp, 0)
+				local flap = math.rad(math.sin(t * st.flapSpeed) * st.flapDeg * st.flapSign)
+				st.weld.C0 = CFrame.new(bob) * st.base * CFrame.Angles(0, 0, flap)
+			end
+			for _, bolt in rig.bolts do
+				if bolt.beam.Enabled then
+					if t >= bolt.offAt then
+						bolt.beam.Enabled = false
+					end
+				elseif t >= bolt.nextAt then
+					bolt.a1.Position = Vector3.new(
+						(math.random() * 2 - 1) * bolt.reach,
+						-3,
+						(math.random() * 2 - 1) * bolt.reach
+					)
+					bolt.beam.CurveSize0 = (math.random() * 2 - 1) * 1.2
+					bolt.beam.CurveSize1 = (math.random() * 2 - 1) * 1.2
+					bolt.beam.Enabled = true
+					bolt.offAt = t + 0.12
+					bolt.nextAt = t
+						+ bolt.interval[1]
+						+ math.random() * (bolt.interval[2] - bolt.interval[1])
+				end
+			end
 			for _, o in rig.orbits do
 				local a = math.rad(o.baseAngle + o.speed * t)
 				local y = o.y + math.sin(t * o.bobSpeed + o.baseAngle) * o.bobAmp

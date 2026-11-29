@@ -28,10 +28,9 @@
 --   /phenomenon <id>       paksa fenomena (clear|spirit_rain|blood_moon|aurora|thunderstorm|eclipse)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
-local ServerConfig = require(script.Parent.ServerConfig)
+local Admin = require(script.Parent.Admin)
 local Config = require(Shared.Config)
 local CultivationMath = require(Shared.CultivationMath)
 local Herbs = require(Shared.Data.Herbs)
@@ -53,7 +52,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local DebugCommands = {}
 
 local function isAllowed(player: Player): boolean
-	return RunService:IsStudio() or table.find(ServerConfig.AdminUserIds, player.UserId) ~= nil
+	return Admin.isAdmin(player)
 end
 
 local function toNumber(value: unknown): number?
@@ -194,7 +193,7 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 		local sizeId = toNumber(args[3]) or 3
 		local egg = { beastId = beastId, rarity = rarity, sizeId = sizeId }
 		if not EggMath.isValidEgg(egg) then
-			return "usage: /egg [spirit_chicken|spirit_wolf] [rarity 1-6] [size 1-6]"
+			return "usage: /egg [spirit_chicken|spirit_wolf|spirit_crane|young_dragon] [rarity 1-6] [size 1-6]"
 		end
 		local ok, reason = EggActions.addEgg(data, egg)
 		Hatch.refresh(player)

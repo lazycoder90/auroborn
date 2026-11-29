@@ -28,7 +28,9 @@ function EggMath.rollEgg(beastId: string, rng: (() -> number)?): Egg
 	return { beastId = beastId, rarity = rarity, sizeId = sizeId }
 end
 
--- Bentuk telur valid? (dipakai sanitasi dan validasi server)
+-- Bentuk telur valid? (dipakai sanitasi dan validasi server). LONGGAR terhadap kelangkaan: binatang dan kelangkaan harus
+-- dikenal, tetapi kelangkaan tidak harus yang kini dijatuhkan sarangnya, supaya penyetelan bobot sarang (M11) tidak
+-- menghapus telur/binatang yang sah milik pemain.
 function EggMath.isValidEgg(value: unknown): boolean
 	if type(value) ~= "table" then
 		return false
@@ -43,6 +45,21 @@ function EggMath.isValidEgg(value: unknown): boolean
 		and type(egg.sizeId) == "number"
 		and Sizes.List[egg.sizeId] ~= nil
 		and egg.sizeId == math.floor(egg.sizeId)
+end
+
+-- Telur yang BISA dijatuhkan sarang binatangnya (kelangkaan ada di bobot sarang). Dipakai untuk MEMBUAT telur baru
+-- (hadiah Elder), bukan untuk memeriksa telur yang sudah dimiliki.
+function EggMath.isDroppableEgg(value: unknown): boolean
+	if not EggMath.isValidEgg(value) then
+		return false
+	end
+	local egg = value :: any
+	for _, w in Nest.RarityWeights[egg.beastId] do
+		if w.rarity == egg.rarity then
+			return true
+		end
+	end
+	return false
 end
 
 -- Sarang terbuka mulai tingkat kultivasi tertentu (Beasts.unlockTier).

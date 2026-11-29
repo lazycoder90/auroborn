@@ -290,6 +290,28 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 			mon.talismans.antiFail =
 				InventorySanitize.amount(rawMon.talismans.antiFail, Config.MaxItemCount)
 		end
+		if type(rawMon.cosmetics) == "table" then
+			local rawOwned = rawMon.cosmetics.owned
+			if type(rawOwned) == "table" then
+				for key, owned in rawOwned :: { [any]: any } do
+					if type(key) == "string" and owned == true and #key <= 40 then
+						-- Bentuk "aura:id" / "title:id" saja; id yang kelak dihapus dari katalog TETAP disimpan
+						-- (barang berbayar tidak boleh hilang diam-diam).
+						local kind, id = string.match(key, "^(%a+):([%w_]+)$")
+						if id ~= nil and (kind == "aura" or kind == "title") then
+							mon.cosmetics.owned[key] = true
+						end
+					end
+				end
+			end
+			local aura, title = rawMon.cosmetics.aura, rawMon.cosmetics.title
+			if type(aura) == "string" and mon.cosmetics.owned["aura:" .. aura] then
+				mon.cosmetics.aura = aura
+			end
+			if type(title) == "string" and mon.cosmetics.owned["title:" .. title] then
+				mon.cosmetics.title = title
+			end
+		end
 		if type(rawMon.credits) == "table" then
 			for _, name in { "finish", "finishAll", "retry", "call" } do
 				(mon.credits :: any)[name] =

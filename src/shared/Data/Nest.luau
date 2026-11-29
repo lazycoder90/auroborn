@@ -19,10 +19,22 @@ Nest.RarityWeights = {
 		{ rarity = 3, weight = 15 },
 		{ rarity = 4, weight = 5 },
 	},
+	spirit_crane = {
+		{ rarity = 2, weight = 35 },
+		{ rarity = 3, weight = 35 },
+		{ rarity = 4, weight = 22 },
+		{ rarity = 5, weight = 8 },
+	},
+	young_dragon = {
+		{ rarity = 3, weight = 35 },
+		{ rarity = 4, weight = 35 },
+		{ rarity = 5, weight = 22 },
+		{ rarity = 6, weight = 8 },
+	},
 } :: { [string]: { { rarity: number, weight: number } } }
 
--- Sarang yang ada saat ini (binatang lain menyusul di M9).
-Nest.BeastIds = { "spirit_chicken", "spirit_wolf" }
+-- Sarang yang ada (4 binatang rilis; zona menurut tingkat membuka).
+Nest.BeastIds = { "spirit_chicken", "spirit_wolf", "spirit_crane", "young_dragon" }
 
 Nest.Guardian = {
 	ChaseSpeed = 20, -- stud/detik (pemain berlari 16)

@@ -495,6 +495,9 @@ function World.start()
 	local step = 2 * math.pi / ISLAND_COUNT
 	buildNest(root, "spirit_chicken", step * 0.5, Color3.fromRGB(110, 150, 80))
 	buildNest(root, "spirit_wolf", step * 4.5, Color3.fromRGB(110, 120, 150))
+	-- Bangau (tingkat 5) di sela pulau 3-4, naga muda (tingkat 7) di sela pulau 7-8.
+	buildNest(root, "spirit_crane", step * 2.5, Color3.fromRGB(110, 170, 160))
+	buildNest(root, "young_dragon", step * 6.5, Color3.fromRGB(170, 80, 80))
 
 	Players.PlayerAdded:Connect(assign)
 	Players.PlayerRemoving:Connect(release)

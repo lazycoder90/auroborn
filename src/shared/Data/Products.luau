@@ -114,6 +114,71 @@ Products.List = {
 		description = "A large pack of Spirit Stones.",
 	},
 
+	-- Kosmetik (permanen, produk sekali beli; murni gaya)
+	{
+		key = "CosmeticAuraGold",
+		kind = "product",
+		robloxId = 0,
+		name = "Aura Color: Golden Glow",
+		description = "Tint your aura gold.",
+	},
+	{
+		key = "CosmeticAuraCrimson",
+		kind = "product",
+		robloxId = 0,
+		name = "Aura Color: Crimson Flame",
+		description = "Tint your aura crimson.",
+	},
+	{
+		key = "CosmeticAuraJade",
+		kind = "product",
+		robloxId = 0,
+		name = "Aura Color: Jade Mist",
+		description = "Tint your aura jade.",
+	},
+	{
+		key = "CosmeticAuraAzure",
+		kind = "product",
+		robloxId = 0,
+		name = "Aura Color: Azure Tide",
+		description = "Tint your aura azure.",
+	},
+	{
+		key = "CosmeticAuraViolet",
+		kind = "product",
+		robloxId = 0,
+		name = "Aura Color: Violet Storm",
+		description = "Tint your aura violet.",
+	},
+	{
+		key = "CosmeticTitleSeeker",
+		kind = "product",
+		robloxId = 0,
+		name = "Title: Seeker of the Dao",
+		description = "Show a title above your head.",
+	},
+	{
+		key = "CosmeticTitleHerbalist",
+		kind = "product",
+		robloxId = 0,
+		name = "Title: Master Herbalist",
+		description = "Show a title above your head.",
+	},
+	{
+		key = "CosmeticTitleBeastTamer",
+		kind = "product",
+		robloxId = 0,
+		name = "Title: Beast Tamer",
+		description = "Show a title above your head.",
+	},
+	{
+		key = "CosmeticTitleSwordSaint",
+		kind = "product",
+		robloxId = 0,
+		name = "Title: Sword Saint",
+		description = "Show a title above your head.",
+	},
+
 	-- Game pass (permanen)
 	{
 		key = "ExtraSlots",

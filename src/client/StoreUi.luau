@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = Shared:WaitForChild("Data")
+local Cosmetics = require(Data:WaitForChild("Cosmetics"))
 local GardenMath = require(Shared:WaitForChild("GardenMath"))
 local MonetizationData = require(Data:WaitForChild("Monetization"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
@@ -150,6 +151,10 @@ function StoreUi.start()
 		)
 		table.insert(parts, `t{mon.talismans.protect}:{mon.talismans.antiFail}`)
 		table.insert(parts, `s{data.spiritStones}`)
+		for key in mon.cosmetics.owned do
+			table.insert(parts, `co{key}`)
+		end
+		table.insert(parts, `ce{mon.cosmetics.aura}:{mon.cosmetics.title}`)
 		for _, bucket in { data.plots, data.furnace, data.hatchery } do
 			for key, entry in bucket do
 				table.insert(parts, `{key}{entry.readyAt > now}`)
@@ -264,6 +269,72 @@ function StoreUi.start()
 					order += 1
 				end
 			end
+		end
+
+		-- Kosmetik: murni gaya (warna aura dan gelar di atas kepala)
+		sectionHeader(list, "Cosmetics (style only)", order)
+		order += 1
+		local function cosmeticRow(
+			kind: string,
+			id: string,
+			title: string,
+			productKey: string,
+			accent: Color3
+		)
+			local product = Products.ByKey[productKey]
+			if product == nil then
+				return
+			end
+			local owned = mon.cosmetics.owned[`{kind}:{id}`] == true
+			local equipped = (if kind == "aura" then mon.cosmetics.aura else mon.cosmetics.title)
+				== id
+			local r = row(list, order, accent)
+			label(r, title, UDim2.fromOffset(16, 4), UDim2.new(1, -130, 0, 20), 14, TEXT, true)
+			local status = if equipped
+				then "Equipped"
+				elseif owned then "Owned"
+				else product.description
+			label(r, status, UDim2.fromOffset(16, 24), UDim2.new(1, -130, 0, 18), 12, MUTED, false)
+			if owned then
+				button(
+					r,
+					if equipped then "Unequip" else "Equip",
+					UDim2.new(1, -112, 0.5, -14),
+					UDim2.fromOffset(100, 28),
+					Color3.fromRGB(70, 130, 90),
+					true,
+					function()
+						Remotes.event("EquipCosmetic")
+							:FireServer(kind, if equipped then nil else id)
+					end
+				)
+			else
+				local available = product.robloxId ~= 0 or RunService:IsStudio()
+				button(
+					r,
+					if available then "Buy" else "Soon",
+					UDim2.new(1, -112, 0.5, -14),
+					UDim2.fromOffset(100, 28),
+					Color3.fromRGB(170, 110, 40),
+					available,
+					function()
+						Remotes.event("PromptPurchase"):FireServer(productKey, nil)
+					end
+				)
+			end
+			order += 1
+		end
+		for _, aura in Cosmetics.AuraColors do
+			cosmeticRow("aura", aura.id, aura.name, aura.productKey, Color3.fromHex(aura.color))
+		end
+		for _, titleData in Cosmetics.Titles do
+			cosmeticRow(
+				"title",
+				titleData.id,
+				titleData.text,
+				titleData.productKey,
+				Color3.fromRGB(255, 220, 150)
+			)
 		end
 
 		-- Peluang ukuran (produk acak berbayar harus menampilkan peluang)

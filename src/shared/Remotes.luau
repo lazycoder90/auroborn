@@ -23,6 +23,8 @@ local EVENTS = {
 	"FurnaceCollect", -- klien -> server: (slot: number, 0 = ambil semua yang siap)
 	"UsePill", -- klien -> server: (kunci pil "qi|N", jumlah: number?)
 	"EatHerb", -- klien -> server: (kunci herbal, jumlah: number?) makan mentah, hanya tingkat awal
+	"ElderAction", -- klien -> server: (aksi, argumen) panel Elder; hanya admin (diperiksa server)
+	"EquipCosmetic", -- klien -> server: (jenis "aura"|"title", id?) pakai/lepas kosmetik yang dimiliki
 	"PromptPurchase", -- klien -> server: (kunci produk/pass, parameter?) minta tampilkan pembelian
 	"ClaimMission", -- klien -> server: (lingkup "daily"|"weekly", id misi)
 	"NestTake", -- klien -> server: (beastId: string) ambil 1 telur dari sarang

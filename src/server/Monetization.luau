@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local Cosmetics = require(Shared.Data.Cosmetics)
 local MonetizationData = require(Shared.Data.Monetization)
 local Phenomena = require(Shared.Data.Phenomena)
 local ProductMath = require(Shared.ProductMath)
@@ -67,8 +68,22 @@ local function announce(text: string)
 	Remotes.event("ActionResult"):FireAllClients({ action = "announce", ok = true, text = text })
 end
 
+-- Menyalin kosmetik terpilih ke atribut Player (dilihat semua klien): warna aura dan gelar.
+local function applyCosmetics(player: Player)
+	local data = PlayerData.get(player)
+	if data == nil then
+		return
+	end
+	local cosmetics = data.monetization.cosmetics
+	local aura = if cosmetics.aura then Cosmetics.AuraById[cosmetics.aura] else nil
+	local title = if cosmetics.title then Cosmetics.TitleById[cosmetics.title] else nil
+	player:SetAttribute("AuraTint", if aura then aura.color else nil)
+	player:SetAttribute("Title", if title then title.text else nil)
+end
+
 -- Menyalin efek ke dunia dan klien setelah data berubah.
 local function refreshAll(player: Player)
+	applyCosmetics(player)
 	Garden.refresh(player)
 	Furnace.refresh(player)
 	Hatch.refresh(player)
@@ -292,6 +307,9 @@ local function onPrompt(player: Player, key: unknown, param: unknown)
 	if data == nil then
 		return fail("no_data")
 	end
+	if ProductMath.ownsCosmetic(data.monetization, key) then
+		return fail("already_owned")
+	end
 	if ProductMath.isPaidRandom(key) and Monetization.isRestricted(player) then
 		return fail("restricted")
 	end
@@ -400,6 +418,32 @@ end
 
 function Monetization.start()
 	Remotes.event("PromptPurchase").OnServerEvent:Connect(onPrompt)
+	Remotes.event("EquipCosmetic").OnServerEvent
+		:Connect(function(player: Player, kind: unknown, id: unknown)
+			if not Limiter.consume(player, 1) then
+				return
+			end
+			local function fail(reason: string)
+				notify(player, { action = "equip", ok = false, reason = reason })
+			end
+			if
+				type(kind) ~= "string"
+				or (id ~= nil and (type(id) ~= "string" or #(id :: string) > 32))
+			then
+				return fail("bad_request")
+			end
+			local data = PlayerData.get(player)
+			if data == nil then
+				return fail("no_data")
+			end
+			local ok, reason = ProductMath.equip(data.monetization, kind, id :: string?)
+			if not ok then
+				return fail(reason or "denied")
+			end
+			applyCosmetics(player)
+			PlayerData.replicate(player)
+			notify(player, { action = "equip", ok = true })
+		end)
 	MarketplaceService.ProcessReceipt = onReceipt
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(
 		function(player: Player, passId: number, wasPurchased: boolean)
@@ -416,6 +460,7 @@ function Monetization.start()
 		end
 	)
 	local function onLoaded(player: Player)
+		applyCosmetics(player)
 		task.spawn(loadPolicy, player)
 		task.spawn(verifyPasses, player)
 	end

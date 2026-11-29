@@ -76,6 +76,13 @@ local REASONS: { [string]: string } = {
 	cooldown = "That was used very recently. Try again in a moment.",
 	unknown_product = "Unknown product.",
 	bad_param = "Invalid choice.",
+	not_owned = "You do not own that.",
+	no_target = "Select a player first.",
+	protected = "That player is protected.",
+	filter_failed = "The message could not be sent.",
+	unknown_action = "Unknown action.",
+	unknown_id = "Unknown style.",
+	bad_kind = "Invalid style type.",
 	bad_scope = "Invalid mission list.",
 	bad_mission = "That mission is not active.",
 	not_complete = "Mission not complete yet.",
@@ -722,6 +729,10 @@ function GardenUi.start()
 						then "Purchase complete (Studio simulation)"
 						else "Purchase complete - thank you!"
 				)
+			elseif result.action == "elder" then
+				say(tostring(result.text))
+			elseif result.action == "equip" then
+				say("Style updated.")
 			elseif result.action == "talisman" then
 				say("Your Protection Talisman saved you from the guardian!")
 			elseif result.action == "announce" then

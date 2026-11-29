@@ -1987,7 +1987,7 @@ do
 		end
 	end
 	check(wolfEpic > 0, "sarang serigala bisa menjatuhkan epic")
-	check(not pcall(EM.rollEgg, "young_dragon"), "sarang yang belum ada: galat jelas")
+	check(not pcall(EM.rollEgg, "phoenix"), "sarang yang tidak ada: galat jelas")
 
 	-- Validasi bentuk
 	check(EM.isValidEgg({ beastId = "spirit_chicken", rarity = 1, sizeId = 3 }), "telur valid")
@@ -1996,7 +1996,7 @@ do
 			{ beastId = "spirit_chicken", rarity = 0, sizeId = 3 },
 			{ beastId = "spirit_chicken", rarity = 1.5, sizeId = 3 },
 			{ beastId = "spirit_chicken", rarity = 1, sizeId = 99 },
-			{ beastId = "young_dragon", rarity = 1, sizeId = 3 },
+			{ beastId = "phoenix", rarity = 1, sizeId = 3 },
 			{ beastId = "nope", rarity = 1, sizeId = 3 },
 			{ beastId = "spirit_chicken", rarity = 0 / 0, sizeId = 3 },
 			{ beastId = 5, rarity = 1, sizeId = 3 },
@@ -2010,6 +2010,40 @@ do
 		)
 	end
 	check(not EM.isValidEgg("x") and not EM.isValidEgg(nil), "bukan tabel ditolak")
+	check(
+		EM.isValidEgg({ beastId = "spirit_chicken", rarity = 6, sizeId = 3 }),
+		"bentuk telur longgar: ayam mythic tetap sah (item lama tidak dihapus sanitasi)"
+	)
+	check(
+		not EM.isDroppableEgg({ beastId = "spirit_chicken", rarity = 6, sizeId = 3 }),
+		"ayam mythic: tidak mungkin dijatuhkan sarang (isDroppableEgg)"
+	)
+	check(
+		EM.isDroppableEgg({ beastId = "young_dragon", rarity = 6, sizeId = 3 })
+			and not EM.isDroppableEgg({ beastId = "young_dragon", rarity = 2, sizeId = 3 }),
+		"naga: hanya kelangkaan 3-6 yang bisa dijatuhkan"
+	)
+	check(
+		EM.isDroppableEgg(shared("Data/Missions").Login[7].egg),
+		"telur hadiah login bisa dijatuhkan sarangnya"
+	)
+	-- Sanitasi TIDAK menghapus item sah yang kelangkaannya kini di luar bobot sarang (penyetelan M11 aman)
+	local keep = {
+		herbs = {},
+		seeds = {},
+		plots = {},
+		pills = {},
+		furnace = {},
+		hatchery = {},
+		spiritStones = 1,
+		eggs = { { beastId = "spirit_chicken", rarity = 6, sizeId = 3 } },
+		beasts = { { beastId = "young_dragon", rarity = 1, sizeId = 3, hatchedAt = 0 } },
+	}
+	shared("InventorySanitize").repair(keep)
+	check(
+		#keep.eggs == 1 and #keep.beasts == 1,
+		"sanitasi mempertahankan telur/binatang sah walau kelangkaan di luar bobot sarang saat ini"
+	)
 
 	-- Pembukaan sarang dan slot
 	check(
@@ -2017,7 +2051,15 @@ do
 		"ayam sejak tingkat 1, serigala belum di tingkat 2"
 	)
 	check(EM.nestUnlocked("spirit_wolf", 3), "serigala terbuka di tingkat 3")
-	check(not EM.nestUnlocked("young_dragon", 8), "naga belum punya sarang (M9)")
+	check(
+		EM.nestUnlocked("spirit_crane", 5) and not EM.nestUnlocked("spirit_crane", 4),
+		"bangau terbuka di tingkat 5"
+	)
+	check(
+		EM.nestUnlocked("young_dragon", 7) and not EM.nestUnlocked("young_dragon", 6),
+		"naga muda terbuka di tingkat 7"
+	)
+	check(not EM.nestUnlocked("phoenix", 8), "sarang yang tidak ada tidak pernah terbuka")
 	check(
 		EM.hatchSlots(1) == 1 and EM.hatchSlots(3) == 1 and EM.hatchSlots(4) == 2,
 		"slot altar: 1 lalu 2 di Golden Core"
@@ -3390,6 +3432,476 @@ do
 	check(
 		type(old8.monetization) == "table" and old8.monetization.talismans.protect == 0,
 		"profil lama: keadaan monetisasi dibuat bersih"
+	)
+end
+
+-- M9: sarang 4 binatang (integritas)
+do
+	print("M9 sarang")
+	local NestD = shared("Data/Nest")
+	local BeastsD = shared("Data/Beasts")
+	local RarD = shared("Data/Rarities")
+	local EMn = shared("EggMath")
+	check(
+		#NestD.BeastIds == #BeastsD.List,
+		`semua {#BeastsD.List} binatang punya sarang ({#NestD.BeastIds})`
+	)
+	local prevMin = 0
+	for _, beast in BeastsD.List do
+		local weights = NestD.RarityWeights[beast.id]
+		check(weights ~= nil and #weights >= 3, `sarang {beast.id}: bobot kelangkaan ada`)
+		local minRarity, total = 99, 0
+		for _, w in weights do
+			check(
+				RarD.List[w.rarity] ~= nil and w.weight > 0,
+				`sarang {beast.id}: kelangkaan {w.rarity} valid`
+			)
+			minRarity = math.min(minRarity, w.rarity)
+			total += w.weight
+		end
+		check(total == 100, `sarang {beast.id}: bobot berjumlah 100 ({total})`)
+		check(
+			minRarity >= prevMin,
+			`sarang {beast.id}: telur terendah tidak lebih rendah dari sarang sebelumnya`
+		)
+		prevMin = minRarity
+		-- zona makin tinggi makin langka: rata-rata kelangkaan naik
+		check(
+			EMn.nestUnlocked(beast.id, beast.unlockTier)
+				and not EMn.nestUnlocked(beast.id, beast.unlockTier - 1),
+			`sarang {beast.id}: terbuka tepat di tingkat {beast.unlockTier}`
+		)
+		local egg = EMn.rollEgg(beast.id)
+		check(
+			EMn.isValidEgg(egg) and egg.rarity >= minRarity,
+			`sarang {beast.id}: undian telur valid`
+		)
+	end
+	-- Qi/detik binatang naik tajam antar-zona agar alasan naik zona jelas
+	for i = 2, #BeastsD.List do
+		check(
+			BeastsD.List[i].baseQiPerSecond > BeastsD.List[i - 1].baseQiPerSecond * 2,
+			`binatang {i}: Qi/detik dasar > 2x binatang sebelumnya`
+		)
+	end
+end
+
+-- M9: validator perintah Elder
+do
+	print("M9 Elder")
+	local EL = shared("ElderMath")
+	local function v(action, args)
+		return EL.validate(action, args)
+	end
+	local function rejected(action, args, why)
+		local cmd, reason = v(action, args)
+		return cmd == nil and reason == why
+	end
+	-- Aksi dunia
+	check(
+		select(1, v("refillNests", nil)).action == "refillNests"
+			and select(1, v("restockShop", {})).action == "restockShop",
+		"aksi dunia tanpa parameter diterima"
+	)
+	check(select(1, v("phenomenon", { id = "aurora" })).id == "aurora", "phenomenon valid")
+	check(
+		rejected("phenomenon", { id = "nope" }, "bad_param")
+			and rejected("phenomenon", {}, "bad_param")
+			and rejected("phenomenon", { id = 5 }, "bad_param"),
+		"phenomenon tidak valid ditolak"
+	)
+	-- Pengumuman
+	check(
+		select(1, v("announce", { text = "  Halo semua  " })).text == "Halo semua",
+		"pengumuman dirapikan (spasi tepi dibuang)"
+	)
+	check(
+		select(1, v("announce", { text = "a\0b\1c\n d" })).text == "abc d",
+		"karakter kontrol dibuang"
+	)
+	check(
+		rejected("announce", { text = "" }, "bad_param")
+			and rejected("announce", { text = "   " }, "bad_param")
+			and rejected("announce", { text = "\0\1" }, "bad_param"),
+		"pengumuman kosong/spasi/kontrol saja ditolak"
+	)
+	check(
+		rejected("announce", { text = string.rep("x", EL.MaxAnnounce + 1) }, "bad_param")
+			and select(1, v("announce", { text = string.rep("x", EL.MaxAnnounce) })) ~= nil,
+		"pengumuman dibatasi 120 karakter"
+	)
+	check(
+		rejected("announce", { text = 5 }, "bad_param")
+			and rejected("announce", { text = string.rep("x", 100000) }, "bad_param"),
+		"bukan string / raksasa ditolak"
+	)
+	check(rejected("announce", { text = "\255\254" }, "bad_param"), "UTF-8 rusak ditolak")
+	-- Memberi Qi / Stone
+	for _, action in { "giveQi", "giveStones" } do
+		local cmd = v(action, { userId = 42, amount = 1000 })
+		check(cmd ~= nil and cmd.userId == 42 and cmd.amount == 1000, `{action}: valid`)
+		for _, badAmount in { 0, -1, 1.5, 0 / 0, math.huge, -math.huge, EL.MaxQi + 1, "5", true } do
+			check(
+				rejected(action, { userId = 42, amount = badAmount }, "bad_param"),
+				`{action}: jumlah {tostring(badAmount)} ditolak`
+			)
+		end
+		check(
+			select(1, v(action, { userId = 42, amount = EL.MaxQi })) ~= nil,
+			`{action}: batas atas tepat diterima`
+		)
+		for _, badUser in { 0, -5, 1.5, 0 / 0, math.huge, "42", false } do
+			check(
+				rejected(action, { userId = badUser, amount = 5 }, "bad_param"),
+				`{action}: userId {tostring(badUser)} ditolak`
+			)
+		end
+	end
+	-- Bibit
+	check(
+		select(1, v("giveSeed", { userId = 9, id = "moonleaf", amount = 3 })).id == "moonleaf",
+		"giveSeed valid"
+	)
+	check(
+		rejected("giveSeed", { userId = 9, id = "ngawur", amount = 3 }, "bad_param")
+			and rejected(
+				"giveSeed",
+				{ userId = 9, id = "moonleaf", amount = EL.MaxSeeds + 1 },
+				"bad_param"
+			)
+			and rejected("giveSeed", { userId = 9, id = "moonleaf", amount = 0 }, "bad_param"),
+		"giveSeed tidak valid ditolak"
+	)
+	-- Telur: hanya telur yang mungkin dijatuhkan sarangnya
+	check(
+		select(1, v("giveEgg", { userId = 9, beastId = "spirit_wolf", rarity = 3, sizeId = 4 })).egg.beastId
+			== "spirit_wolf",
+		"giveEgg valid"
+	)
+	check(
+		rejected(
+			"giveEgg",
+			{ userId = 9, beastId = "spirit_chicken", rarity = 6, sizeId = 3 },
+			"bad_param"
+		),
+		"telur mustahil (ayam mythic) ditolak"
+	)
+	check(
+		rejected("giveEgg", { userId = 9, beastId = "x", rarity = 1, sizeId = 3 }, "bad_param")
+			and rejected(
+				"giveEgg",
+				{ userId = 9, beastId = "spirit_wolf", rarity = 1.5, sizeId = 3 },
+				"bad_param"
+			),
+		"giveEgg tidak valid ditolak"
+	)
+	-- Kick
+	check(
+		select(1, v("kick", { userId = 9 })).text == "Removed by an Elder",
+		"kick tanpa alasan: alasan bawaan"
+	)
+	check(
+		select(1, v("kick", { userId = 9, text = "  spam  " })).text == "spam",
+		"alasan kick dirapikan"
+	)
+	check(
+		rejected("kick", { userId = 9, text = string.rep("y", EL.MaxReason + 1) }, "bad_param")
+			and rejected("kick", { userId = 9, text = "" }, "bad_param"),
+		"alasan kick terlalu panjang/kosong ditolak"
+	)
+	-- Bentuk dan aksi
+	check(
+		rejected(5, {}, "bad_request")
+			and rejected(nil, {}, "bad_request")
+			and rejected("phenomenon", "aurora", "bad_request"),
+		"action/args bukan bentuk yang benar ditolak"
+	)
+	check(
+		rejected("setTier", { userId = 9, amount = 3 }, "unknown_action"),
+		"mengubah tingkat pemain TIDAK ada di daftar aksi"
+	)
+	check(
+		rejected("rm -rf", { userId = 9 }, "unknown_action")
+			and rejected("giveTier", { userId = 9 }, "unknown_action"),
+		"aksi asing ditolak"
+	)
+	-- Tidak mengubah tabel masukan dan tidak membawa field tak dikenal
+	local input = { userId = 9, amount = 5, extra = "x" }
+	local out = v("giveQi", input)
+	check(
+		out ~= nil and (out :: any).extra == nil and input.amount == 5,
+		"field tak dikenal tidak diteruskan; masukan tidak berubah"
+	)
+end
+
+-- M9: kosmetik
+do
+	print("M9 kosmetik")
+	local CosD = shared("Data/Cosmetics")
+	local PM9 = shared("ProductMath")
+	local ProdD = shared("Data/Products")
+	local IS9 = shared("InventorySanitize")
+	local seenColor, seenText = {}, {}
+	for _, aura in CosD.AuraColors do
+		check(
+			ProdD.ByKey[aura.productKey] ~= nil and ProdD.ByKey[aura.productKey].kind == "product",
+			`aura {aura.id}: produk {aura.productKey} ada`
+		)
+		check(
+			string.match(aura.color, "^#%x%x%x%x%x%x$") ~= nil and not seenColor[aura.color],
+			`aura {aura.id}: warna hex unik`
+		)
+		seenColor[aura.color] = true
+	end
+	for _, title in CosD.Titles do
+		check(ProdD.ByKey[title.productKey] ~= nil, `gelar {title.id}: produk ada`)
+		check(
+			#title.text >= 3 and #title.text <= 24 and not seenText[title.text],
+			`gelar {title.id}: teks 3-24 karakter dan unik`
+		)
+		seenText[title.text] = true
+	end
+	for key, info in CosD.ByProductKey do
+		check(
+			ProdD.ByKey[key] ~= nil and (info.kind == "aura" or info.kind == "title"),
+			`kosmetik {key}: terpetakan`
+		)
+	end
+
+	local st = PM9.newState()
+	local data = {
+		tier = 1,
+		spiritStones = 0,
+		plots = {},
+		furnace = {},
+		hatchery = {},
+		breakthroughReadyAt = 0,
+		monetization = st,
+	}
+	check(not PM9.ownsCosmetic(st, "CosmeticAuraGold"), "awalnya tidak dimiliki")
+	check(
+		select(1, PM9.grantOrCredit(data, "CosmeticAuraGold", nil, 0)) == "applied"
+			and PM9.ownsCosmetic(st, "CosmeticAuraGold"),
+		"beli kosmetik: dimiliki"
+	)
+	check(
+		select(1, PM9.grantOrCredit(data, "CosmeticAuraGold", nil, 0)) == "applied",
+		"pembelian kedua: tetap sukses (idempoten, tanda terima tidak macet)"
+	)
+	check(
+		select(2, PM9.equip(st, "aura", "crimson")) == "not_owned" and st.cosmetics.aura == nil,
+		"equip yang belum dimiliki ditolak"
+	)
+	check(
+		PM9.equip(st, "aura", "gold") and st.cosmetics.aura == "gold",
+		"equip yang dimiliki berhasil"
+	)
+	check(PM9.equip(st, "aura", nil) and st.cosmetics.aura == nil, "lepas kosmetik")
+	check(
+		select(2, PM9.equip(st, "aura", "tidak_ada")) == "unknown_id"
+			and select(2, PM9.equip(st, "pedang", "x")) == "bad_kind",
+		"id/jenis asing ditolak"
+	)
+	check(
+		select(2, PM9.equip(st, "title", "gold")) == "unknown_id",
+		"id aura tidak bisa dipakai sebagai gelar"
+	)
+	PM9.grantOrCredit(data, "CosmeticTitleSwordSaint", nil, 0)
+	check(
+		PM9.equip(st, "title", "sword_saint") and st.cosmetics.title == "sword_saint",
+		"gelar bisa dipakai"
+	)
+
+	-- Sanitasi: kepemilikan palsu dan terpilih tanpa dimiliki dibuang
+	local dirty = {
+		herbs = {},
+		seeds = {},
+		plots = {},
+		pills = {},
+		furnace = {},
+		eggs = {},
+		beasts = {},
+		hatchery = {},
+		spiritStones = 1,
+		monetization = {
+			cosmetics = {
+				owned = {
+					["aura:gold"] = true,
+					["aura:ngawur"] = true,
+					["title:seeker"] = "ya",
+					["xx:gold"] = true,
+					[5] = true,
+				},
+				aura = "crimson",
+				title = "seeker",
+			},
+		},
+	}
+	IS9.repair(dirty)
+	local cos = dirty.monetization.cosmetics
+	check(
+		cos.owned["aura:gold"] == true
+			and cos.owned["aura:ngawur"] == true
+			and cos.owned["title:seeker"] == nil
+			and cos.owned["xx:gold"] == nil,
+		"sanitasi: kepemilikan bentuk sah bernilai true disimpan (id yang kelak dihapus dari katalog tidak hilang); nilai/bentuk rusak dibuang"
+	)
+	check(
+		cos.aura == nil and cos.title == nil,
+		"sanitasi: kosmetik terpilih yang tidak dimiliki dilepas"
+	)
+	local ok = {
+		herbs = {},
+		seeds = {},
+		plots = {},
+		pills = {},
+		furnace = {},
+		eggs = {},
+		beasts = {},
+		hatchery = {},
+		spiritStones = 1,
+		monetization = { cosmetics = { owned = { ["aura:azure"] = true }, aura = "azure" } },
+	}
+	IS9.repair(ok)
+	check(
+		ok.monetization.cosmetics.aura == "azure",
+		"sanitasi: kosmetik terpilih yang dimiliki dipertahankan"
+	)
+end
+
+-- M9: aura 8 tingkat (integritas data)
+do
+	print("M9 aura")
+	local AuD = shared("Data/Auras")
+	local RealmsD = shared("Data/Realms")
+	check(
+		#AuD.Tiers == RealmsD.TierCount,
+		`aura punya tepat {RealmsD.TierCount} tingkat ({#AuD.Tiers})`
+	)
+	local function isColor(c)
+		if type(c) ~= "table" or #c ~= 3 then
+			return false
+		end
+		for _, v in c do
+			if type(v) ~= "number" or v < 0 or v > 255 then
+				return false
+			end
+		end
+		return true
+	end
+	local function isVec(v)
+		return type(v) == "table"
+			and #v == 3
+			and type(v[1]) == "number"
+			and type(v[2]) == "number"
+			and type(v[3]) == "number"
+	end
+	local function isRange(r)
+		return type(r) == "table" and #r == 2 and type(r[1]) == "number" and type(r[2]) == "number"
+	end
+	local kinds = { emitter = true, orbit = true, trail = true, statue = true, bolt = true }
+	local shapes = { ball = true, dash = true, blade = true, petal = true }
+	local statueShapes = { ball = true, block = true, cylinder = true }
+	for id, spec in AuD.Tiers do
+		check(
+			spec.name == RealmsD.getTier(id).name,
+			`aura tingkat {id}: nama sama dengan Realms ({spec.name})`
+		)
+		if id == 1 then
+			check(#spec.layers == 0, "Mortal belum punya aura")
+		else
+			check(#spec.layers >= 2, `tingkat {id}: aura punya >= 2 lapisan`)
+			check(
+				spec.light ~= nil
+					and isColor(spec.light.color)
+					and spec.light.brightness > 0
+					and spec.light.range > 0,
+				`tingkat {id}: cahaya aura valid`
+			)
+		end
+		for i, layer in spec.layers do
+			local where = `tingkat {id} lapisan {i}`
+			check(kinds[layer.kind] == true, `{where}: jenis dikenal ({tostring(layer.kind)})`)
+			if layer.kind == "emitter" then
+				check(
+					isVec(layer.offset)
+						and isColor(layer.color)
+						and isRange(layer.lifetime)
+						and isRange(layer.speed)
+						and isRange(layer.size)
+						and isRange(layer.transparency)
+						and isVec(layer.accel)
+						and type(layer.rate) == "number"
+						and layer.rate > 0,
+					`{where}: emitter lengkap`
+				)
+			elseif layer.kind == "orbit" then
+				check(
+					shapes[layer.shape] == true
+						and isVec(layer.size)
+						and isColor(layer.color)
+						and type(layer.radius) == "number"
+						and layer.radius > 0
+						and type(layer.speed) == "number"
+						and (layer.count ~= nil or layer.countBase ~= nil),
+					`{where}: orbit lengkap`
+				)
+				check(
+					AuD.orbitCount(layer, 1) >= 1
+						and AuD.orbitCount(layer, 10) >= AuD.orbitCount(layer, 1)
+						and AuD.orbitCount(layer, 10) <= 12,
+					`{where}: jumlah benda orbit wajar dan tidak menyusut`
+				)
+			elseif layer.kind == "trail" then
+				check(
+					isColor(layer.color)
+						and layer.lifetime > 0
+						and layer.width > 0
+						and type(layer.y) == "number",
+					`{where}: jejak lengkap`
+				)
+			elseif layer.kind == "statue" then
+				check(
+					type(layer.parts) == "table" and #layer.parts >= 1,
+					`{where}: statue punya bagian`
+				)
+				for j, part in layer.parts do
+					check(
+						statueShapes[part.shape] == true
+							and isVec(part.size)
+							and isVec(part.offset)
+							and isColor(part.color)
+							and type(part.transparency) == "number"
+							and part.transparency >= 0
+							and part.transparency <= 1
+							and (part.angles == nil or isVec(part.angles)),
+						`{where} bagian {j}: lengkap`
+					)
+				end
+			elseif layer.kind == "bolt" then
+				check(
+					isColor(layer.color)
+						and isRange(layer.interval)
+						and layer.interval[1] > 0
+						and layer.interval[2] >= layer.interval[1]
+						and layer.reach > 0
+						and isVec(layer.from),
+					`{where}: petir lengkap (selang valid)`
+				)
+			end
+		end
+	end
+	-- Aura makin kaya per tingkat: jumlah lapisan dan kecerahan tidak menurun drastis
+	for id = 3, AuD.Tiers and #AuD.Tiers or 0 do
+		local prev, cur = AuD.Tiers[id - 1], AuD.Tiers[id]
+		check(
+			cur.light.brightness >= prev.light.brightness,
+			`tingkat {id}: cahaya tidak lebih redup dari tingkat sebelumnya`
+		)
+	end
+	check(
+		AuD.intensity(1) < AuD.intensity(10) and approx(AuD.intensity(10), 1, 1e-9),
+		"intensitas naik sampai 1 di level 10"
 	)
 end
 
