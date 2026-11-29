@@ -182,15 +182,16 @@ for _, herb in Herbs.List do
 	)
 end
 
--- Binatang: satu binatang Common/Normal tidak boleh melampaui 15% laju tingkat tempat ia terbuka.
+-- Binatang: satu binatang Common/Normal tidak boleh melampaui 25% laju tingkat tempat ia terbuka.
+-- (M11, keputusan pemilik: batas dilonggarkan dari 15% ke 25% saat Qi binatang digandakan; 12 binatang tetap tidak menggantikan sumber lain.)
 for _, beast in Beasts.List do
 	local perHour = beast.baseQiPerSecond * 3600
 	local tierRate = Realms.expectedQiPerHour(beast.unlockTier)
 	check(
-		perHour <= tierRate * 0.15,
-		`{beast.id}: {perHour} Qi/jam <= 15% laju tingkat {beast.unlockTier} ({string.format(
+		perHour <= tierRate * 0.25,
+		`{beast.id}: {perHour} Qi/jam <= 25% laju tingkat {beast.unlockTier} ({string.format(
 			"%.0f",
-			tierRate * 0.15
+			tierRate * 0.25
 		)})`
 	)
 end
@@ -2074,7 +2075,7 @@ do
 			and EM.hatchSeconds(e, -1) == 120,
 		"kecepatan: x2 separuh; NaN/negatif diabaikan"
 	)
-	check(approx(EM.qiPerSecond(e), 0.03 * 1.5 * 1, 1e-9), "Qi/detik ayam uncommon Normal = 0,045")
+	check(approx(EM.qiPerSecond(e), 0.06 * 1.5 * 1, 1e-9), "Qi/detik ayam uncommon Normal = 0,09")
 
 	-- Aksi tas -> altar -> binatang
 	local d = newData(1)
@@ -2137,7 +2138,7 @@ do
 		got ~= nil and got.beastId == "spirit_chicken" and d.hatchery["1"] == nil and #d.beasts == 1,
 		"collect tepat di readyAt: binatang masuk, altar kosong"
 	)
-	check(approx(EA.totalQiPerSecond(d), 0.045, 1e-9), "total Qi/detik dari binatang")
+	check(approx(EA.totalQiPerSecond(d), 0.09, 1e-9), "total Qi/detik dari binatang")
 
 	-- Sarang
 	local nest = { beastId = "spirit_chicken", eggs = {}, lastRefillAt = 0 }
@@ -2610,7 +2611,7 @@ do
 		"offline 1 jam tanpa binatang = meditasi dasar x 50%"
 	)
 	check(
-		approx(RM.offlineQi(5, 0.1, 3600), 3600 * (med1 + 0.1) * 0.5, 1e-9),
+		approx(RM.offlineQi(5, 0.1, 3600), 3600 * (med1 + 0.1) * C7.OfflineEfficiency, 1e-9),
 		"offline menambah laju binatang"
 	)
 	check(
@@ -3484,6 +3485,86 @@ do
 			`binatang {i}: Qi/detik dasar > 2x binatang sebelumnya`
 		)
 	end
+end
+
+-- M11: tingkat detail aura (LOD)
+do
+	print("M11 LOD aura")
+	local LOD = shared("AuraLod")
+	local function entries(list)
+		local out = {}
+		for _, e in list do
+			table.insert(out, { id = e[1], distance = e[2], isLocal = e[3] == true })
+		end
+		return out
+	end
+	local r = LOD.assign(
+		entries({
+			{ 1, 5, true },
+			{ 2, 10 },
+			{ 3, 20 },
+			{ 4, 30 },
+			{ 5, 40 },
+			{ 6, 50 },
+			{ 7, 60 },
+			{ 8, 70 },
+		}),
+		3,
+		2,
+		150
+	)
+	check(
+		r[1] == "full" and r[2] == "full" and r[3] == "full",
+		"anggaran penuh: pemain lokal + yang terdekat (3 penuh)"
+	)
+	check(
+		r[4] == "lite" and r[5] == "lite" and r[6] == "none" and r[7] == "none" and r[8] == "none",
+		"setelah penuh: ringan sesuai anggaran, sisanya none"
+	)
+	local far =
+		LOD.assign(entries({ { 1, 1, true }, { 2, 151 }, { 3, 149 }, { 4, 0 / 0 } }), 8, 8, 150)
+	check(
+		far[1] == "full" and far[2] == "none" and far[3] == "full" and far[4] == "none",
+		"di luar jarak maksimum / NaN: none; pemain lokal selalu penuh"
+	)
+	local localFar = LOD.assign(entries({ { 1, 500, true }, { 2, 3 } }), 1, 1, 150)
+	check(
+		localFar[1] == "full" and localFar[2] == "lite",
+		"pemain lokal penuh walau jauh dan memakai anggaran penuh; berikutnya ringan"
+	)
+	local tie = LOD.assign(entries({ { 9, 10 }, { 4, 10 }, { 7, 10 } }), 1, 1, 150)
+	check(
+		tie[4] == "full" and tie[7] == "lite" and tie[9] == "none",
+		"seri jarak diputus id kecil (stabil)"
+	)
+	local again = LOD.assign(entries({ { 9, 10 }, { 4, 10 }, { 7, 10 } }), 1, 1, 150)
+	check(
+		again[4] == tie[4] and again[7] == tie[7] and again[9] == tie[9],
+		"hasil sama untuk masukan sama (tidak berkedip)"
+	)
+	check(next(LOD.assign({}, 3, 3, 150)) == nil, "tanpa pemain: kosong")
+	local d, m, l = LOD.budgetFor(false, nil), LOD.budgetFor(true, nil), LOD.budgetFor(false, 3)
+	check(
+		d.full == 8 and m.full == 3 and l.full == 2 and m.full < d.full and l.full <= m.full,
+		"anggaran: desktop > mobile >= kualitas rendah"
+	)
+	check(
+		LOD.budgetFor(true, 3).full == 2 and LOD.budgetFor(false, 10).full == 8,
+		"kualitas rendah menang atas jenis perangkat; kualitas normal tidak mengurangi"
+	)
+	-- Dengan 8 pemain tingkat 8 di mobile, jumlah rig penuh dibatasi
+	local crowd = {}
+	for i = 1, 8 do
+		table.insert(crowd, { i, i * 5, i == 1 })
+	end
+	local cr = LOD.assign(entries(crowd), m.full, m.lite, 150)
+	local fullCount = 0
+	for _, level in cr do
+		if level == "full" then
+			fullCount += 1
+		end
+	end
+	check(fullCount == m.full, `mobile 8 pemain: tepat {m.full} aura penuh ({fullCount})`)
 end
 
 -- M10: gelar King bulanan (logika murni)

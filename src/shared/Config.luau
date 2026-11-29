@@ -24,7 +24,7 @@ local Config = {
 	TutorialGrowSeconds = 10, -- bibit pertama pemain baru
 
 	-- Kultivasi
-	MeditateQiFraction = 0.25, -- Qi meditasi = 25% dari laju Qi/jam yang diharapkan di tingkat itu
+	MeditateQiFraction = 0.4, -- Qi meditasi = 40% dari laju Qi/jam yang diharapkan di tingkat itu (M11: dari 25%)
 	BreakthroughSceneSeconds = 7, -- lama adegan terobosan sebelum hasil keluar
 	BreakthroughBonusRadius = 40, -- pemain sedekat ini ikut dapat Qi saat terobosan berhasil
 	BreakthroughBonusFraction = 0.05, -- bonus = 5% biaya level pemain itu
@@ -49,8 +49,8 @@ local Config = {
 	ReliefSeedHerbId = "moonleaf", -- bibit bantuan bila pemain buntu (tanpa uang, bibit, herbal, atau tanaman)
 
 	-- Rutinitas & pemain baru (M7)
-	OfflineTierCapFraction = 0.25, -- sekali kembali, Qi offline maksimal pecahan ini dari total Qi tingkat (tingkat awal tidak terlewati)
-	OfflineEfficiency = 0.5, -- Qi offline = (binatang + meditasi dasar) x lama x ini
+	OfflineTierCapFraction = 0.35, -- sekali kembali, Qi offline maksimal pecahan ini dari total Qi tingkat (tingkat awal tidak terlewati)
+	OfflineEfficiency = 0.75, -- Qi offline = (binatang + meditasi dasar) x lama x ini
 	MinOfflineSeconds = 60, -- kurang dari ini tidak dihitung (mencegah keluar-masuk cepat)
 	NewbieBonusSeconds = 3 * 24 * 60 * 60, -- bonus pemula berlaku sejak profil dibuat
 	NewbieQiMultiplier = 2,

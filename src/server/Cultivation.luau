@@ -18,6 +18,7 @@ local KingMath = require(Shared.KingMath)
 local ProductMath = require(Shared.ProductMath)
 local ServerConfig = require(script.Parent.ServerConfig)
 local Routine = require(script.Parent.Routine)
+local Telemetry = require(script.Parent.Telemetry)
 local RoutineMath = require(Shared.RoutineMath)
 local SpiritVein = require(script.Parent.SpiritVein)
 
@@ -258,6 +259,7 @@ local function resolveBreakthrough(player: Player, tierFrom: number, unfreeze: (
 		readyAt = data.breakthroughReadyAt,
 	})
 
+	Telemetry.breakthrough(player, tierFrom, success)
 	if success then
 		Routine.tutorialEvent(player, "breakthrough")
 		grantNearbyBonus(player)

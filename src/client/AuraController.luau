@@ -7,7 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AuraLod = require(Shared:WaitForChild("AuraLod"))
 local Auras = require(Shared:WaitForChild("Data"):WaitForChild("Auras"))
+local UserInputService = game:GetService("UserInputService")
 
 type Orbit = {
 	weld: Weld,
@@ -50,6 +52,7 @@ type Rig = {
 local AuraController = {}
 
 local rigs: { [Player]: Rig } = {}
+local lodOf: { [Player]: string } = {} -- "full" | "lite" | "none" (default full)
 local rebuildQueued: { [Player]: boolean } = {}
 
 -- Warna kosmetik pemain yang sedang dibangun (nil = warna asli tingkat). Diisi buildRig dari atribut "AuraTint".
@@ -269,6 +272,10 @@ local function buildRig(player: Player)
 	if spec == nil then
 		return
 	end
+	local lod = lodOf[player] or "full"
+	if lod == "none" then
+		return -- di luar anggaran/terlalu jauh: tanpa aura (rig sudah dihancurkan di atas)
+	end
 	local intensity = Auras.intensity(level)
 	local tintHex = player:GetAttribute("AuraTint")
 	tintColor = nil
@@ -323,12 +330,21 @@ local function buildRig(player: Player)
 		table.insert(rig.extras, light)
 	end
 
-	-- Mahkota King (semua tingkat): bagian dari data Auras.Crown.
-	if player:GetAttribute("KingRank") == 1 then
+	-- Mahkota King (semua tingkat): bagian dari data Auras.Crown (hanya pada detail penuh).
+	if lod == "full" and player:GetAttribute("KingRank") == 1 then
 		makeStatue(rig, Auras.Crown, root, 1)
 	end
 
+	local liteEmitterDone = false
 	for _, layer in spec.layers do
+		if lod == "lite" then
+			-- Detail ringan: hanya satu emitter pertama (cahaya sudah dibuat di atas).
+			if layer.kind == "emitter" and not liteEmitterDone then
+				liteEmitterDone = true
+				makeEmitter(rig, root, layer, intensity * 0.6)
+			end
+			continue
+		end
 		if layer.kind == "emitter" then
 			makeEmitter(rig, root, layer, intensity)
 		elseif layer.kind == "orbit" then
@@ -386,6 +402,44 @@ local function watchPlayer(player: Player)
 	end
 end
 
+-- Menghitung tingkat detail tiap pemain (jarak ke kamera + anggaran perangkat); membangun ulang rig hanya yang berubah.
+local function updateLod()
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local touchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local qualityLevel: number? = nil
+	local okQ, q = pcall(function()
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
+	end)
+	if okQ and type(q) == "number" and q > 0 then
+		qualityLevel = q
+	end
+	local budget = AuraLod.budgetFor(touchOnly, qualityLevel)
+	local entries: { AuraLod.Entry } = {}
+	local byId: { [number]: Player } = {}
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			table.insert(entries, {
+				id = player.UserId,
+				distance = (root.Position - camera.CFrame.Position).Magnitude,
+				isLocal = player == Players.LocalPlayer,
+			})
+			byId[player.UserId] = player
+		end
+	end
+	local assigned = AuraLod.assign(entries, budget.full, budget.lite, AuraLod.MaxDistance)
+	for id, level in assigned do
+		local player = byId[id]
+		if player and (lodOf[player] or "full") ~= level then
+			lodOf[player] = level
+			queueRebuild(player)
+		end
+	end
+end
+
 function AuraController.start()
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)
@@ -394,9 +448,16 @@ function AuraController.start()
 	Players.PlayerRemoving:Connect(function(player)
 		destroyRig(player)
 		rebuildQueued[player] = nil
+		lodOf[player] = nil
 	end)
 
-	RunService.Heartbeat:Connect(function()
+	local lodTimer = 0
+	RunService.Heartbeat:Connect(function(dt)
+		lodTimer += dt
+		if lodTimer >= 1 then
+			lodTimer = 0
+			updateLod()
+		end
 		local t = os.clock()
 		for _, rig in rigs do
 			for _, st in rig.statues do

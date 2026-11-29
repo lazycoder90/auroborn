@@ -22,6 +22,7 @@ local TutorialMath = require(Shared.TutorialMath)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
 local ProductMath = require(Shared.ProductMath)
+local Telemetry = require(script.Parent.Telemetry)
 
 local Routine = {}
 
@@ -62,6 +63,7 @@ function Routine.tutorialEvent(player: Player, event: string)
 	advanced = TutorialMath.sync(advanced, data.tier, CultivationMath.isReady(data))
 	if advanced ~= step then
 		data.tutorial.step = advanced
+		Telemetry.tutorialStep(player, advanced)
 		dirty[player] = true
 		notify(player, { action = "tutorial", ok = true, step = advanced })
 	end

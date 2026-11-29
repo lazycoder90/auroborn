@@ -57,6 +57,9 @@ atribut `Spot/Capacity/Occupied`; meditasi di titik = **1,667 Qi dalam ~6 dtk vs
 - Tes: nilai emas urutan fenomena (menggantikan tes yang membandingkan fungsi dengan dirinya), toleransi sebaran relatif, cabang
   "clear setelah durasi" dipaksa lewat slot berdurasi pendek, uji pemecah seri.
 
+## Pembaruan M11
+Pengali Urat diturunkan **4x -> 2,5x** karena meditasi dasar naik 25% -> 40% laju yang diharapkan (2,5x x 40% = 100%, sama seperti sebelumnya). Keputusan terbuka poin 1 di atas ditutup; akun ganda (poin 2) tetap terbuka.
+
 ## Keterbatasan yang diketahui
 - Rebutan hanya diuji sebagai fungsi murni (`SpiritVeinMath.winners`) dan 1 pemain di Studio; 4+ pemain belum.
 - Posisi dan status meditasi dibaca dari karakter (milik klien) dan atribut server; eksploiter yang memindahkan karakternya

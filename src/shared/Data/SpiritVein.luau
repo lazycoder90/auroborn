@@ -6,7 +6,7 @@ local SpiritVein = {}
 SpiritVein.SlotSeconds = 5 * 60 -- berpindah tiap 5 menit
 SpiritVein.Radius = 9 -- stud dari pusat titik
 SpiritVein.Capacity = 3 -- hanya 3 pemain pertama yang mendapat bonus
-SpiritVein.QiMultiplier = 4 -- pengali Qi meditasi (meditasi biasa = 25% laju yang diharapkan, jadi 4x = 100%)
+SpiritVein.QiMultiplier = 2.5 -- pengali Qi meditasi (meditasi biasa = 40% laju yang diharapkan sejak M11, jadi 2,5x = 100%; sebelumnya 4x pada 25%)
 SpiritVein.HubRadius = 24 -- titik berada di lingkaran ini dari pusat hub
 
 -- 8 titik di sela jembatan (jembatan ada di sudut kelipatan 45 derajat); sudut dalam derajat, diukur dari sumbu +Z.
