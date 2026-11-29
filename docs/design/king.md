@@ -10,7 +10,7 @@ yang berlomba menentukan pemenang, dan 2+ pemain asli. Keputusan pemilik: pemena
 `admin mengonfirmasi / mendiskualifikasi, atau sah otomatis 48 jam` -> `King baru: pengumuman + upacara, patung, mahkota, lencana, hadiah`.
 
 ## Aturan
-- **Skor = Qi dasar** yang dihitung server (`stats.qiGainedMonth`): tanpa pengali pemula/boost, tanpa Qi bantuan Elder. **Admin terdaftar tidak ikut**:
+- **Skor = Qi dasar dari AKTIVITAS** yang dihitung server (`stats.qiGainedMonth`): hanya sumber `meditation`, `beast` (online), `pill`, `raw_herb` (daftar putih `King.ScoreSources`, keputusan pemilik opsi b, 2026-11-29). Tidak dihitung: misi, login, offline, bonus saksi, bantuan Elder, Qi debug (`/qi`; uji dengan `/kingfake`). Tanpa pengali pemula/boost. Tes memastikan setiap sumber `grantQi` baru sengaja dimasukkan/dikecualikan. **Admin terdaftar tidak ikut**:
   tidak mengirim skor dan disaring saat membaca (`Admin.isListed`).
 - **Periode**: bulan kalender UTC (`YYYY_MM`, aritmetika sipil murni, kabisat benar). Untuk uji, `ServerConfig.KingPeriodSeconds` (debug `/kingperiod`)
   memendekkan periode jadi `T<n>`; jendela konfirmasi bisa dipendekkan (`/kingwindow`).
@@ -49,7 +49,7 @@ papan dan Hall terisi; siklus kedua dengan pemain lokal peringkat 1: **auto-sah*
 
 ## Tidak diubah (dicatat)
 - Admin tetap bisa mendiskualifikasi tanpa alasan tersimpan permanen (hanya log server) dan tanpa konfirmasi UI; `ElderUi` hanya menampilkan 3 kandidat teratas.
-- Skor menghitung semua Qi dasar nyata (termasuk pil/herbal/offline/login); hanya Qi bantuan Elder dikecualikan. Pastikan ini sesuai niat sebelum rilis.
+- (Diputuskan M13+) Skor hanya Qi aktivitas; Qi misi/login/offline tidak lagi menggembungkan peringkat. `stats.qiGainedTotal` (statistik seumur hidup) tetap menghitung semua kecuali Elder.
 - Mahkota tidak muncul bila atribut Tier/Level belum ada; teks Hall/papan memakai `DisplayName` untuk online dan nama akun untuk offline.
 - Server King/KingStore/KingPlaza tidak punya tes Lune (hanya Studio).
 

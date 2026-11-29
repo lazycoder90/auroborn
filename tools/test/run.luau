@@ -5060,6 +5060,56 @@ do
 	)
 end
 
+-- Skor King hanya dari Qi aktivitas (opsi b)
+do
+	print("")
+	print("Skor King: sumber Qi")
+	local KMs = shared("KingMath")
+	for _, src in { "meditation", "beast", "pill", "raw_herb" } do
+		check(KMs.countsForScore(src), `sumber {src}: dihitung`)
+	end
+	for _, src in
+		{ "mission", "login", "offline", "breakthrough_witness", "elder", "debug", "ngawur" }
+	do
+		check(not KMs.countsForScore(src), `sumber {src}: tidak dihitung`)
+	end
+	check(
+		not KMs.countsForScore(nil) and not KMs.countsForScore(""),
+		"sumber kosong/nil: tidak dihitung"
+	)
+	-- Semua sumber yang diberikan server harus sengaja: tiap nama di grantQi ada di daftar putih ATAU daftar yang dikecualikan.
+	local known = {
+		meditation = "in",
+		beast = "in",
+		pill = "in",
+		raw_herb = "in",
+		mission = "out",
+		login = "out",
+		offline = "out",
+		breakthrough_witness = "out",
+		elder = "out",
+		debug = "out",
+	}
+	local src = fs.readFile("src/server/Cultivation.luau")
+		.. fs.readFile("src/server/Routine.luau")
+		.. fs.readFile("src/server/Hatch.luau")
+		.. fs.readFile("src/server/Furnace.luau")
+		.. fs.readFile("src/server/Elder.luau")
+		.. fs.readFile("src/server/DebugCommands.luau")
+	local unknown = {}
+	for name in string.gmatch(src, "grantQi%b()") do
+		for quoted in string.gmatch(name, '"([%w_]+)"') do
+			if known[quoted] == nil then
+				table.insert(unknown, quoted)
+			end
+		end
+	end
+	check(
+		#unknown == 0,
+		`semua sumber grantQi dikenal untuk skor King (asing: {table.concat(unknown, ",")})`
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

@@ -103,7 +103,7 @@ function Cultivation.grantQi(player: Player, amount: number, source: string?): n
 	local multiplier = qiMultiplier(player, source)
 	local gained, applied = CultivationMath.addQi(data, amount * multiplier)
 
-	-- Statistik untuk peringkat King bulanan: hanya Qi yang benar-benar terpakai.
+	-- Statistik: hanya Qi yang benar-benar terpakai.
 	local stats = data.stats
 	local monthKey = currentMonthKey()
 	if stats.monthKey ~= monthKey then
@@ -115,7 +115,10 @@ function Cultivation.grantQi(player: Player, amount: number, source: string?): n
 	if source ~= "elder" then
 		local base = applied / multiplier
 		stats.qiGainedTotal += base
-		stats.qiGainedMonth += base
+		-- Skor bulanan King hanya dari Qi aktivitas (daftar putih), bukan misi/login/offline/saksi/debug.
+		if KingMath.countsForScore(source) then
+			stats.qiGainedMonth += base
+		end
 	end
 
 	publish(player, data)

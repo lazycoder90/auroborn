@@ -36,7 +36,7 @@ selesai. Profil lama dengan tingkat 2+ langsung dianggap selesai (`TutorialMath.
 ## Bonus pemula
 Qi x2 selama 3 hari sejak `createdAt` (`RoutineMath.newbieMultiplier`), lewat `Cultivation.grantQi` untuk sumber bermain (kebun, pil,
 binatang, meditasi). **Tidak berlaku** untuk `offline`, `login`, `mission` (sudah dibatasi pecahan tingkat; batas 25% tidak boleh digandakan).
-Statistik bulanan (`stats.qiGainedMonth/Total`) memakai **Qi dasar** (dibagi pengali), jadi peringkat King M10 adil bagi pemain lama.
+Statistik (`stats.qiGainedMonth/Total`) memakai **Qi dasar** (dibagi pengali), jadi peringkat King M10 adil bagi pemain lama. Sejak M13+ skor bulanan hanya dari Qi aktivitas (lihat `king.md`).
 
 ## Kontrak
 Remote baru `ClaimMission(scope, id)`. Hasil via `ActionResult`: `login`, `offline`, `claim`, `tutorial`. Kemajuan misi dikirim

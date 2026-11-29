@@ -83,4 +83,4 @@ Tidak diubah (minor, dicatat): AuraLod tanpa histeresis (aura bisa berkedip di b
 - LOD aura: histeresis (`AuraLod.StickyFactor` 0,85 untuk peringkat full, `StickyFactorLimit` 1,1 untuk batas 150 stud; parameter `previous` pada `assign`) agar aura tidak berkedip di batas; mahkota King kini juga tampil di detail ringan. Tes histeresis (mutasi merah).
 - `UiScale` memutus sambungan kamera lama; petunjuk Realm/Season mencoba lagi bila data belum dimuat.
 - `Monetization.verifyPasses`: di server sungguhan pass simulasi (robloxId 0) dicabut dari profil, supaya `/pass` di Studio tidak membocorkan premium ke data nyata.
-- Tidak diubah: `SavedQualityLevel` 0 (Automatic) tetap memakai anggaran perangkat (bukan low); join penuh <=1 dtk sebelum LOD pertama; skor King masih menghitung semua Qi dasar (menunggu keputusan pemilik); `BreakthroughBanner` memakai skala layar sendiri (tidak diberi UIScale).
+- Tidak diubah: `SavedQualityLevel` 0 (Automatic) tetap memakai anggaran perangkat (bukan low); join penuh <=1 dtk sebelum LOD pertama; skor King kini hanya Qi aktivitas (diputuskan: opsi b); `BreakthroughBanner` memakai skala layar sendiri (tidak diberi UIScale).

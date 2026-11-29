@@ -10,6 +10,15 @@ King.PollSeconds = 30
 King.FinalizeGraceSeconds = 120 -- periode baru ditutup resmi setelah masa tenggang ini (skor terakhir dari semua server sempat masuk)
 King.CatchUpPeriods = 3 -- periode terakhir yang disusul bila terlewat (server mati saat pergantian) -- selang pengiriman skor, pengecekan periode, dan penyegaran riwayat
 
+-- Skor bulanan hanya dari Qi AKTIVITAS (keputusan pemilik, opsi b): meditasi, binatang (online), pil, herbal mentah. Tidak dihitung:
+-- misi, login, offline, bonus saksi terobosan, bantuan Elder, dan Qi debug. Daftar putih: sumber Qi baru tidak otomatis masuk skor.
+King.ScoreSources = {
+	meditation = true,
+	beast = true,
+	pill = true,
+	raw_herb = true,
+} :: { [string]: boolean }
+
 -- Spirit Stone untuk peringkat 2..10 (peringkat 1 mendapat gelar, mahkota, dan lencana, bukan Stone).
 King.RankStones = {
 	[2] = 6000,

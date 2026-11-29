@@ -232,6 +232,11 @@ function KingMath.autoConfirmDue(record: Record, now: number, windowSeconds: num
 		and now - record.decidedAt >= (windowSeconds or KingData.ConfirmWindowSeconds)
 end
 
+-- Apakah Qi dari `source` dihitung ke skor bulanan King (daftar putih King.ScoreSources).
+function KingMath.countsForScore(source: string?): boolean
+	return source ~= nil and KingData.ScoreSources[source] == true
+end
+
 -- Stone hadiah peringkat (2..10); peringkat 1 dan di luar 10 besar = 0.
 function KingMath.rewardStones(rank: number): number
 	return KingData.RankStones[rank] or 0
