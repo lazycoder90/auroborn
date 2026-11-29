@@ -17,7 +17,8 @@ SecretRealms.GuardianStunSeconds = 3
 
 SecretRealms.List = {
 	require(script.frozen_lotus_hollow),
-}
+	require(script.ember_caldera),
+} :: { any }
 
 SecretRealms.ById = {} :: { [string]: any }
 for _, realm in SecretRealms.List do

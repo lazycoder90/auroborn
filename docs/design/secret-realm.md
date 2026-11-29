@@ -15,6 +15,9 @@ server, tanpa DataStore. Masa tenggang klaim 3 hari setelah realm berakhir. Serv
 - Batas 60 token/hari/pemain. Hadiah: Frostlotus Glow (aura, 60 token), Frostlotus Wanderer (gelar, 100 token). Total simpul biasa 11 token per putaran, jadi aura ±1 hari, gelar ±2 hari bermain.
 - Herbal dari simpul hanya diberikan selagi token masih diberikan (batas harian 60 token juga membatasi herbal dan Stone; tes menjaga Qi pil herbal maks per hari <= 1 jam laju target tingkat masuk). Saat pemain mulai mengumpulkan di jendela berikutnya, token lama **otomatis ditukar** dengan hadiah terjangkau (termurah dulu) sebelum direset; hadiah yang sudah dimiliki permanen (disimpan di `monetization.cosmetics.owned`, dipakai lewat Store P).
 
+## Realm kedua: Ember Caldera (M15)
+Bukti bahwa realm baru = berkas data: `Data/SecretRealms/ember_caldera.luau` + satu baris di `init.luau` + 2 kosmetik di `Data/Cosmetics` (aura Emberheart, gelar Caldera Walker); kode hanya digeneralisasi sedikit (material zona dari `theme.material`, parameter penjaga per realm `chaseSpeed/reactionSeconds/aggroFactor`, nama penjaga di pesan tertangkap). Perbedaan: tingkat minimal 3, lembah lava (Basalt), 6 Cinder Bloom + 3 Magma Orchid, Heart of the Caldera (herbal dewgrass crimson), **Magma Warden** mengejar 15,5 stud/dtk (lebih cepat dari Frost Warden 14, tetap di bawah lari 16) tetapi bereaksi lebih lambat (1,8 dtk vs 1,2). Jendela bergilir: nomor ganjil Frozen Lotus Hollow, genap Ember Caldera (14 hari tiap jendela). Terbukti di Studio (`/realm 15`): gerbang, zona Basalt, panen, pusat 6 token, "Magma Warden caught you!".
+
 ## Menambah realm baru
 Salin berkas data (id baru, tata letak, simpul, hadiah), tambahkan kosmetiknya ke `Data/Cosmetics` (tanpa `productKey`), lalu tambahkan ke `SecretRealms.List`. Tes `Secret Realm` memvalidasi hadiah dan simpul.
 

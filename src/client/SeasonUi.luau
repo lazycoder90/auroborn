@@ -194,10 +194,17 @@ function SeasonUi.start()
 					end
 				)
 			end
-			track("free", SeasonData.Free[tier], s.free[tostring(tier)] == true, 20, not reached)
+			local def = SeasonData.ById[s.claimSeasonId or s.seasonId]
+			track(
+				"free",
+				SeasonData.rewardFor(def, "free", tier),
+				s.free[tostring(tier)] == true,
+				20,
+				not reached
+			)
 			track(
 				"premium",
-				SeasonData.Premium[tier],
+				SeasonData.rewardFor(def, "premium", tier),
 				s.premiumClaimed[tostring(tier)] == true,
 				40,
 				not reached or not s.premium

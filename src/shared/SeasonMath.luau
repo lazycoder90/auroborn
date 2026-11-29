@@ -10,7 +10,7 @@ local SeasonMath = {}
 
 export type Window = {
 	seasonNo: number,
-	season: { id: string, name: string },
+	season: SeasonData.SeasonDef,
 	startsAt: number,
 	endsAt: number,
 	claimEndsAt: number,
@@ -108,17 +108,19 @@ function SeasonMath.rollover(data: Data, window: Window, premiumOwned: boolean):
 		return 0
 	end
 	local count = 0
+	local oldWindow = SeasonMath.windowByNo(state.seasonNo)
+	local oldSeason = if oldWindow then oldWindow.season else nil
 	local reached = SeasonMath.tierOf(state.points)
 	for tier = 1, reached do
 		local key = tostring(tier)
 		if not state.free[key] then
 			state.free[key] = true
-			applyReward(data, SeasonData.Free[tier])
+			applyReward(data, SeasonData.rewardFor(oldSeason, "free", tier))
 			count += 1
 		end
 		if premiumOwned and not state.premium[key] then
 			state.premium[key] = true
-			applyReward(data, SeasonData.Premium[tier])
+			applyReward(data, SeasonData.rewardFor(oldSeason, "premium", tier))
 			count += 1
 		end
 	end
@@ -163,7 +165,7 @@ function SeasonMath.claim(
 	if claimed[key] then
 		return false, "already_claimed", nil
 	end
-	local reward = if track == "free" then SeasonData.Free[tier] else SeasonData.Premium[tier]
+	local reward = SeasonData.rewardFor(window.season, track :: string, tier)
 	claimed[key] = true
 	applyReward(data, reward)
 	return true, nil, reward
@@ -172,17 +174,22 @@ end
 -- Daftar kesalahan konsistensi data musim (dipakai tes).
 function SeasonMath.validate(): { string }
 	local problems = {}
-	for tier = 1, SeasonData.TierCount do
-		for _, track in { SeasonData.Free, SeasonData.Premium } do
-			local r = track[tier]
-			if r == nil then
-				table.insert(problems, `tingkat {tier}: hadiah hilang`)
-			elseif r.cosmetic then
-				local list = if r.cosmetic.kind == "aura"
-					then Cosmetics.AuraById
-					else Cosmetics.TitleById
-				if list[r.cosmetic.id] == nil then
-					table.insert(problems, `tingkat {tier}: kosmetik {r.cosmetic.id} tidak ada`)
+	for _, season in SeasonData.List do
+		for tier = 1, SeasonData.TierCount do
+			for _, track in { "free", "premium" } do
+				local r = SeasonData.rewardFor(season, track, tier)
+				if r == nil then
+					table.insert(problems, `{season.id} tingkat {tier}: hadiah hilang`)
+				elseif r.cosmetic then
+					local list = if r.cosmetic.kind == "aura"
+						then Cosmetics.AuraById
+						else Cosmetics.TitleById
+					if list[r.cosmetic.id] == nil then
+						table.insert(
+							problems,
+							`{season.id} tingkat {tier}: kosmetik {r.cosmetic.id} tidak ada`
+						)
+					end
 				end
 			end
 		end

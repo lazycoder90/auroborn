@@ -4824,9 +4824,9 @@ do
 	end
 	check(premiumMore, "tiap tingkat: Stone premium > gratis")
 	check(
-		SnD.Premium[10].cosmetic ~= nil
-			and SnD.Premium[20].cosmetic ~= nil
-			and SnD.Premium[30].cosmetic ~= nil,
+		SnD.rewardFor(SnD.List[1], "premium", 10).cosmetic ~= nil
+			and SnD.rewardFor(SnD.List[1], "premium", 20).cosmetic ~= nil
+			and SnD.rewardFor(SnD.List[1], "premium", 30).cosmetic ~= nil,
 		"kosmetik premium di tingkat 10/20/30"
 	)
 
@@ -5168,6 +5168,73 @@ do
 	check(
 		partial.tier == nil and #rep == 0,
 		"field yang tidak ada tidak dibuat/diperbaiki oleh repair (reconcile yang mengisi)"
+	)
+end
+
+-- M15: realm kedua dan musim kedua (cukup berkas data)
+do
+	print("")
+	print("M15 realm #2 / musim #2")
+	local SRd = shared("Data/SecretRealms")
+	local SMr = shared("SecretRealmMath")
+	local SnDa = shared("Data/Season")
+	local SnMa = shared("SeasonMath")
+	local PMa = shared("ProductMath")
+	check(#SRd.List == 2 and SRd.List[1].id ~= SRd.List[2].id, "dua realm dengan id berbeda")
+	check(
+		SMr.windowByNo(1).realm.id == "frozen_lotus_hollow"
+			and SMr.windowByNo(2).realm.id == "ember_caldera"
+			and SMr.windowByNo(3).realm.id == "frozen_lotus_hollow",
+		"jendela bergilir antar dua realm"
+	)
+	check(#SMr.validateRealm(SRd.List[2]) == 0, "realm 2: hadiah valid")
+	local g2 = SRd.List[2].heart.guardian
+	check(
+		g2.chaseSpeed ~= nil
+			and g2.chaseSpeed < 16
+			and g2.chaseSpeed > SRd.GuardianChaseSpeed
+			and g2.reactionSeconds > SRd.GuardianReactionSeconds,
+		"realm 2: penjaga lebih cepat dari realm 1 tetapi lebih lambat dari pemain, reaksi lebih lambat"
+	)
+	local allIds = {}
+	for _, r in SRd.List do
+		for _, rw in r.rewards do
+			check(allIds[rw.id] == nil, `id hadiah unik: {rw.id}`)
+			allIds[rw.id] = true
+		end
+	end
+	check(
+		#SnDa.List == 2 and #SnMa.validate() == 0,
+		`dua musim; data konsisten ({table.concat(SnMa.validate(), "; ")})`
+	)
+	check(
+		SnDa.rewardFor(SnDa.List[1], "premium", 10).cosmetic.id
+			~= SnDa.rewardFor(SnDa.List[2], "premium", 10).cosmetic.id,
+		"kosmetik premium berbeda tiap musim"
+	)
+	check(SnDa.rewardFor(SnDa.List[2], "free", 10).cosmetic == nil, "jalur gratis tanpa kosmetik")
+	-- Klaim di musim 2 memberi kosmetik musim 2
+	local d =
+		{ season = SnMa.newState(), spiritStones = 0, seeds = {}, monetization = PMa.newState() }
+	local w2 = SnMa.windowByNo(2)
+	SnMa.award(d.season, w2, "breakthrough")
+	d.season.points = 60 * 10
+	local ok = SnMa.claim(d, w2.startsAt + 5, 10, "premium", true)
+	check(
+		ok
+			and d.monetization.cosmetics.owned["aura:sunforge"] == true
+			and d.monetization.cosmetics.owned["aura:ember"] == nil,
+		"musim 2: tingkat 10 premium memberi Sunforge, bukan Ember"
+	)
+	-- Rollover dari musim 2 ke 3 (daftar bergilir: musim 1 lagi) memakai hadiah musim LAMA
+	local d2 =
+		{ season = SnMa.newState(), spiritStones = 0, seeds = {}, monetization = PMa.newState() }
+	d2.season.seasonNo, d2.season.points = 2, 60 * 10
+	SnMa.rollover(d2, SnMa.windowByNo(3), true)
+	check(
+		d2.monetization.cosmetics.owned["aura:sunforge"] == true
+			and d2.monetization.cosmetics.owned["aura:ember"] == nil,
+		"rollover memakai hadiah musim yang berakhir (Sunforge), bukan musim baru"
 	)
 end
 

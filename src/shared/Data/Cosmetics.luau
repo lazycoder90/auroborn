@@ -22,6 +22,9 @@ Cosmetics.AuraColors = {
 	{ id = "frost", name = "Frostlotus Glow", color = "#9EE7FF" }, -- hadiah Secret Realm: Frozen Lotus Hollow
 	{ id = "ember", name = "Embergold Glow", color = "#FF9A3C" }, -- hadiah premium Season 1 (tingkat 10)
 	{ id = "moonstone", name = "Moonstone Halo", color = "#D6D2FF" }, -- hadiah premium Season 1 (tingkat 30)
+	{ id = "emberheart", name = "Emberheart Glow", color = "#FF5A1F" }, -- hadiah Secret Realm: Ember Caldera
+	{ id = "sunforge", name = "Sunforge Glow", color = "#FFD36B" }, -- hadiah premium Season 2 (tingkat 10)
+	{ id = "ashveil", name = "Ashveil Halo", color = "#C9BFD1" }, -- hadiah premium Season 2 (tingkat 30)
 } :: { AuraColor }
 
 Cosmetics.Titles = {
@@ -31,6 +34,8 @@ Cosmetics.Titles = {
 	{ id = "sword_saint", text = "Sword Saint", productKey = "CosmeticTitleSwordSaint" },
 	{ id = "frost_wanderer", text = "Frostlotus Wanderer" }, -- hadiah Secret Realm: Frozen Lotus Hollow
 	{ id = "season_vanguard", text = "Season One Vanguard" }, -- hadiah premium Season 1 (tingkat 20)
+	{ id = "caldera_walker", text = "Caldera Walker" }, -- hadiah Secret Realm: Ember Caldera
+	{ id = "season_ember_knight", text = "Ember Court Knight" }, -- hadiah premium Season 2 (tingkat 20)
 } :: { Title }
 
 -- productKey -> { kind = "aura" | "title", id }

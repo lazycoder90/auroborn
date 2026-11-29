@@ -70,6 +70,8 @@ local function summary(player: Player): { [string]: any }?
 		active = current ~= nil,
 		name = if current then current.season.name else nil,
 		endsAt = if current then current.endsAt else nil,
+		seasonId = if current then current.season.id else nil,
+		claimSeasonId = if window then window.season.id else nil,
 		claimName = if window then window.season.name else nil,
 		claimEndsAt = if window then window.claimEndsAt else nil,
 		points = if window then state.points else 0,

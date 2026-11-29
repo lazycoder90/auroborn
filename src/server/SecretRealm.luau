@@ -194,7 +194,7 @@ local function buildZone(window: SecretRealmMath.Window)
 		CFrame = CFrame.new(c.X, c.Y - 1, c.Z) * CFrame.Angles(0, 0, math.rad(90)),
 		Anchored = true,
 		Color = color(theme.ground),
-		Material = Enum.Material.Ice,
+		Material = (Enum.Material :: any)[theme.material or "Ice"] or Enum.Material.Ice,
 	}, f)
 	make("Part", {
 		Name = "ZoneRim",
@@ -294,9 +294,10 @@ local function buildZone(window: SecretRealmMath.Window)
 
 	-- Penjaga pusat
 	guardianHome = c + Vector3.new(0, 3.6, 0)
-	guardianAggro = realm.heart.guardian.patrolRadius * SecretRealms.GuardianAggroFactor
+	guardianAggro = realm.heart.guardian.patrolRadius
+		* (realm.heart.guardian.aggroFactor or SecretRealms.GuardianAggroFactor)
 	local g = make("Part", {
-		Name = "FrostWarden",
+		Name = "Warden",
 		Size = Vector3.new(5, 6, 5),
 		CFrame = CFrame.new(guardianHome + Vector3.new(realm.heart.guardian.patrolRadius, 0, 0)),
 		Anchored = true,
@@ -422,7 +423,10 @@ local function stepGuardian(dt: number, clock: number)
 	if g == nil or window == nil then
 		return
 	end
-	local patrol = window.realm.heart.guardian.patrolRadius
+	local gcfg = window.realm.heart.guardian
+	local patrol = gcfg.patrolRadius
+	local chaseSpeed = gcfg.chaseSpeed or SecretRealms.GuardianChaseSpeed
+	local reaction = gcfg.reactionSeconds or SecretRealms.GuardianReactionSeconds
 	local target: Player? = nil
 	local targetRoot: BasePart? = nil
 	local closest = math.huge
@@ -443,7 +447,7 @@ local function stepGuardian(dt: number, clock: number)
 					since = clock
 					seenSince[player] = since
 				end
-				if clock - since >= SecretRealms.GuardianReactionSeconds and fromHome < closest then
+				if clock - since >= reaction and fromHome < closest then
 					closest, target, targetRoot = fromHome, player, root
 				end
 			else
@@ -461,12 +465,11 @@ local function stepGuardian(dt: number, clock: number)
 			seenSince[target] = nil
 			stun(target, SecretRealms.GuardianStunSeconds)
 			teleport(target, zoneSpawn)
-			notify(target, { action = "realm_caught", ok = true })
+			notify(target, { action = "realm_caught", ok = true, warden = gcfg.name })
 			g:SetAttribute("State", "patrol")
 			return
 		end
-		local newPos = position
-			+ flatDir.Unit * math.min(dist - 1, SecretRealms.GuardianChaseSpeed * dt)
+		local newPos = position + flatDir.Unit * math.min(dist - 1, chaseSpeed * dt)
 		g.Position = newPos
 	else
 		g:SetAttribute("State", "patrol")
@@ -474,9 +477,7 @@ local function stepGuardian(dt: number, clock: number)
 		local point = guardianHome + Vector3.new(math.cos(t) * patrol, 0, math.sin(t) * patrol)
 		local toPoint = point - position
 		if toPoint.Magnitude > 0.05 then
-			g.Position = position
-				+ toPoint.Unit
-					* math.min(toPoint.Magnitude, SecretRealms.GuardianChaseSpeed * dt)
+			g.Position = position + toPoint.Unit * math.min(toPoint.Magnitude, chaseSpeed * dt)
 		end
 	end
 end
