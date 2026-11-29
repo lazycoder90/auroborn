@@ -226,7 +226,7 @@ input[type=range] { width: 100%; accent-color: var(--jade); }
 <section id="realm">
   <div class="eyebrow">Live-ops</div>
   <h2>Secret Realm</h2>
-  <p>Zona sementara dari berkas data di <code>Data/SecretRealms/</code>. Satu realm tiap <span id="rwin"></span> hari (UTC), bergilir menurut daftar. Gerbang ada di hub; kumpulkan Realm Token dari simpul herbal, tukar dengan kosmetik permanen. Menambah realm = satu berkas data baru, tanpa mengubah kode.</p>
+  <p>Zona sementara dari berkas data di <code>Data/SecretRealms/</code>. Satu realm tiap <span id="rwin"></span> hari (UTC), bergilir menurut daftar (kini dua realm). Gerbang ada di hub; kumpulkan Realm Token dari simpul herbal, tukar dengan kosmetik permanen. Menambah realm = satu berkas data baru, tanpa mengubah kode.</p>
   <div class="grid2">
     <div class="wrap"><table id="realmNodes"></table></div>
     <div class="wrap"><table id="realmRewards"></table></div>
@@ -526,10 +526,10 @@ $("newbieNote").innerHTML = `Pemain baru dapat Qi ×${C.NewbieQiMultiplier} sela
 // ---- Secret Realm
 const SR = D.SecretRealms; $("rwin").textContent = SR.WindowSeconds / 86400;
 const realm0 = SR.List[0];
-table($("realmNodes"), ["Simpul", "Jumlah", "Token", "Jeda (per pemain)", "Herbal"], [...realm0.nodes.map((n) => [n.name, n.count, n.tokens, dur(n.cooldownSeconds), n.herb.id]),
-  [`<b>${esc(realm0.heart.name)}</b> (dijaga ${esc(realm0.heart.guardian.name)})`, 1, realm0.heart.tokens, dur(realm0.heart.cooldownSeconds), `${realm0.heart.herb.id} (${realm0.heart.herb.mutationId})`]], [1, 2, 3]);
 const nameOf = (r) => { const c = r.kind === "aura" ? D.Cosmetics.AuraColors.find((a) => a.id === r.cosmeticId) : D.Cosmetics.Titles.find((t) => t.id === r.cosmeticId); return c ? (c.name || c.text) : r.cosmeticId; };
-table($("realmRewards"), ["Hadiah", "Jenis", "Token"], realm0.rewards.map((r) => [nameOf(r), r.kind, r.cost]), [2]);
+table($("realmNodes"), ["Realm", "Simpul", "Jumlah", "Token", "Jeda (per pemain)", "Herbal"], SR.List.flatMap((rm) => [...rm.nodes.map((n) => [esc(rm.name), n.name, n.count, n.tokens, dur(n.cooldownSeconds), n.herb.id]),
+  [esc(rm.name), `<b>${esc(rm.heart.name)}</b> (dijaga ${esc(rm.heart.guardian.name)}, kejar ${rm.heart.guardian.chaseSpeed || SR.GuardianChaseSpeed}, reaksi ${rm.heart.guardian.reactionSeconds || SR.GuardianReactionSeconds} dtk)`, 1, rm.heart.tokens, dur(rm.heart.cooldownSeconds), `${rm.heart.herb.id} (${rm.heart.herb.mutationId})`]]), [2, 3, 4]);
+table($("realmRewards"), ["Realm", "Hadiah", "Jenis", "Token"], SR.List.flatMap((rm) => rm.rewards.map((r) => [esc(rm.name) + ` (tingkat ${rm.minTier}+)`, nameOf(r), r.kind, r.cost])), [3]);
 function realmCalc() {
   const v = $("rdate").value; if (!v) return; const t = Date.UTC(...v.split("-").map((x, i) => i === 1 ? +x - 1 : +x)) / 1000;
   if (t < SR.EpochSeconds) { stats($("realmOut"), [["Status", "belum ada realm (mulai " + new Date(SR.EpochSeconds * 1000).toISOString().slice(0, 10) + ")"]]); return; }
@@ -544,7 +544,8 @@ $("realmNote").textContent = `Batas ${realm0.dailyTokenCap} token per hari per p
 const SE = D.Season; $("swin").textContent = SE.WindowSeconds / 86400; $("stiers").textContent = SE.TierCount; $("sppt").textContent = SE.PointsPerTier;
 table($("seasonPoints"), ["Kejadian", "Poin"], Object.entries(SE.Points).map(([k, v]) => [k, v]), [1]);
 const seRew = (r) => { const p = []; if (r.stones) p.push(fmtN(r.stones) + " Stone"); if (r.seeds) p.push(Object.entries(r.seeds).map(([k, v]) => v + " " + k).join(", ")); if (r.cosmetic) { const c = r.cosmetic.kind === "aura" ? D.Cosmetics.AuraColors.find((a) => a.id === r.cosmetic.id) : D.Cosmetics.Titles.find((t) => t.id === r.cosmetic.id); p.push((c && (c.name || c.text)) || r.cosmetic.id); } return p.join(" + "); };
-table($("seasonTrack"), ["Tingkat", "Poin kumulatif", "Gratis", "Premium"], Array.from({ length: SE.TierCount }, (_, i) => [i + 1, (i + 1) * SE.PointsPerTier, seRew(SE.Free[i]), seRew(SE.Premium[i])]), [0, 1]);
+const seCos = (t) => SE.List.map((s, n) => { const c = s.cosmetics && s.cosmetics[String(t)]; if (!c) return ""; const o = c.kind === "aura" ? D.Cosmetics.AuraColors.find((a) => a.id === c.id) : D.Cosmetics.Titles.find((x) => x.id === c.id); return `M${n + 1}: ${esc((o && (o.name || o.text)) || c.id)}`; }).filter(Boolean).join(" / ");
+table($("seasonTrack"), ["Tingkat", "Poin kumulatif", "Gratis", "Premium (Stone)", "Kosmetik premium per musim"], Array.from({ length: SE.TierCount }, (_, i) => [i + 1, (i + 1) * SE.PointsPerTier, seRew(SE.Free[i]), seRew(SE.Premium[i]), seCos(i + 1)]), [0, 1]);
 function seasonCalc() {
   const dd = +$("sdaily").value || 0, ww = +$("sweekly").value || 0, days = +$("sdays").value || 0, bt = +$("sbt").value || 0;
   const pts = Math.min(SE.TierCount * SE.PointsPerTier, days * (dd * SE.Points.mission_daily + SE.Points.login) + Math.floor(days / 7) * ww * SE.Points.mission_weekly + bt * SE.Points.breakthrough);

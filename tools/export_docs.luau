@@ -113,9 +113,22 @@ local function clean(v: any, depth: number): any
 		return v
 	end
 	local out = {}
+	-- Tabel berkunci bilangan: tetap larik (serde mengisi lubang kecil dengan null), kecuali jarang (mis. {[10]=..,[20]=..}): kunci jadi teks.
+	local count, maxKey, isArray = 0, 0, true
+	for k in v do
+		count += 1
+		if type(k) == "number" and k >= 1 and k == math.floor(k) then
+			maxKey = math.max(maxKey, k)
+		else
+			isArray = false
+		end
+	end
+	if count == 0 or maxKey > count * 2 + 8 then
+		isArray = false
+	end
 	for k, x in v do
 		if k ~= "ById" then
-			out[k] = clean(x, depth + 1)
+			out[if isArray then k else tostring(k)] = clean(x, depth + 1)
 		end
 	end
 	return out
