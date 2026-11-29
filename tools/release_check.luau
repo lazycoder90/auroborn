@@ -105,7 +105,7 @@ for _, key in empty do
 end
 
 -- 2. Konfigurasi server
-local serverConfig = read("src/server/ServerConfig.luau")
+local serverConfig = string.gsub(read("src/server/ServerConfig.luau"), "%-%-[^\n]*", "") -- tanpa komentar
 local adminLine = string.match(serverConfig, "AdminUserIds = {([^}]*)}")
 local adminCount = 0
 if adminLine then
@@ -122,7 +122,7 @@ else
 	print(`Admin terdaftar: {adminCount} UserId (periksa bahwa ini UserId yang benar).`)
 end
 for _, name in { "KingPeriodSeconds", "KingConfirmWindowSeconds" } do
-	local value = string.match(serverConfig, name .. " = ([%w%.]+)")
+	local value = string.match(serverConfig, name .. "%s*=%s*([^%s,:]+)")
 	if value ~= nil and value ~= "nil" then
 		table.insert(
 			blockers,

@@ -276,6 +276,7 @@ for tick = 0, MAX_DAYS * ticksPerDay do
 			ready(st)
 			and (st.pills.breakthrough or 0) > 0
 			and now >= st.bt.cooldownUntil
+			and (st.lastBtAt == nil or now - st.lastBtAt >= Realms.getTier(st.tier).minGapSeconds) -- jarak minimum, seperti CultivationMath.checkBreakthrough
 			and not Realms.isMaxTier(st.tier)
 		then
 			local tierData = Realms.getTier(st.tier)
@@ -286,6 +287,7 @@ for tick = 0, MAX_DAYS * ticksPerDay do
 				st.tierDone[st.tier] = day + (tickInDay / ticksPerDay)
 				st.tier += 1
 				st.level, st.qi = 1, 0
+				st.lastBtAt = now
 			else
 				st.bt.cooldownUntil = now + tierData.failCooldownSeconds
 			end

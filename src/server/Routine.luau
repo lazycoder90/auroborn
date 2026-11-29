@@ -139,6 +139,9 @@ local function onLoaded(player: Player)
 	end
 	data.tutorial.step =
 		TutorialMath.sync(data.tutorial.step, data.tier, CultivationMath.isReady(data))
+	if data.tutorial.step == 1 then
+		Telemetry.tutorialStep(player, 1) -- baris dasar corong: pemain yang memuat tutorial di langkah 1
+	end
 
 	local now = os.time()
 	if data.lastSeen > 0 and now > data.lastSeen then

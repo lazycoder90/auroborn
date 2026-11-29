@@ -106,7 +106,7 @@ print(
 print(
 	"  binatang: 12 binatang terbaik terbuka (kondisi mapan setelah berhari-hari), Qi hanya saat online (jam efektif)"
 )
-print("  meditasi: laju dasar; urat: 4x untuk yang menang rebutan")
+print("  meditasi: laju dasar; urat: 2,5x untuk yang menang rebutan")
 print("")
 
 local ShopMath = shared("ShopMath")
@@ -188,7 +188,7 @@ print(
 		"Tingkat",
 		"TARGET/jam",
 		"meditasi",
-		"+urat 4x",
+		"+urat 2,5x",
 		"kebun(pil)",
 		"binatang",
 		"sumber/target"
@@ -225,7 +225,7 @@ print(
 	"Baca: kolom terakhir = (meditasi + kebun + binatang) / target. ~1x = sehat; jauh di atas = tingkat terlalu cepat; jauh di bawah = terlalu lambat."
 )
 print(
-	"Urat 4x hanya untuk 3 pemain tiap 5 menit, jadi tidak masuk total; ditampilkan sebagai pembanding terhadap target."
+	"Urat 2,5x hanya untuk 3 pemain tiap 5 menit, jadi tidak masuk total; ditampilkan sebagai pembanding terhadap target."
 )
 
 print("")

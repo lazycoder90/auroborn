@@ -53,7 +53,7 @@ Penyetelan angka penjaga dilakukan dari uji ini: awalnya (22 stud/dtk, menyerah 
   sarang: tegang hanya di beberapa detik pertama. Tegangan lebih lama (zona antar) disetel di M11.
 - Simulasi lari memakai gerakan CFrame di server (16 stud/dtk), bukan pemain sungguhan dengan lompatan/rintangan.
 - Jarak dibaca dari karakter milik klien (sama seperti M3/M4): eksploiter bisa memindahkan karakternya; tidak membuka celah ekonomi.
-- Qi binatang saat offline belum ada (M7). Penyeimbangan Qi/jam binatang terhadap target tingkat belum diuji (M11).
+- Qi binatang ikut Qi offline sejak M7 (dibatasi per-kembali). Penyeimbangan Qi/jam binatang disetel di M11 (Set A: x2); lihat balance-m11.md untuk catatan batas atas 12 binatang kelangkaan tinggi.
 
 ## Knob penyetelan
 `Data/Nest.luau` (RefillSeconds, EggsPerNest, RarityWeights, Guardian.*, slot altar, MaxEggs, MaxBeasts), `Data/Beasts.luau`

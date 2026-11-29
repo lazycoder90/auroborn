@@ -2608,7 +2608,7 @@ do
 	local med1 = RM.meditationQiPerSecond(5) -- tingkat 5: batas tingkat tidak mengikat
 	check(
 		approx(RM.offlineQi(5, 0, 3600), 3600 * med1 * C7.OfflineEfficiency, 1e-9),
-		"offline 1 jam tanpa binatang = meditasi dasar x 50%"
+		"offline 1 jam tanpa binatang = meditasi dasar x 75%"
 	)
 	check(
 		approx(RM.offlineQi(5, 0.1, 3600), 3600 * (med1 + 0.1) * C7.OfflineEfficiency, 1e-9),

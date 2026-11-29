@@ -68,7 +68,7 @@ local function setMeditating(player: Player, value: boolean)
 end
 
 -- Pengali Qi dari penguat/pass. Belum ada penguat di M2; titik sambung untuk M8.
--- Sumber Qi yang TIDAK ikut pengali pemula: hadiah/offline sudah dibatasi pecahan tingkat (batas 25% tidak boleh
+-- Sumber Qi yang TIDAK ikut pengali pemula: hadiah/offline sudah dibatasi pecahan tingkat (batas 35% tidak boleh
 -- digandakan), dan hadiah harian tidak perlu digandakan.
 local UNMULTIPLIED_SOURCES: { [string]: boolean } = {
 	offline = true,
@@ -259,7 +259,9 @@ local function resolveBreakthrough(player: Player, tierFrom: number, unfreeze: (
 		readyAt = data.breakthroughReadyAt,
 	})
 
-	Telemetry.breakthrough(player, tierFrom, success)
+	if ok then -- terobosan yang dibatalkan bukan "gagal"
+		Telemetry.breakthrough(player, tierFrom, success)
+	end
 	if success then
 		Routine.tutorialEvent(player, "breakthrough")
 		grantNearbyBonus(player)

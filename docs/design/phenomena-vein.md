@@ -24,7 +24,7 @@ bukan hasil tanya ke pemilik (angka awal, disetel di M11).
   Slot genap memakai titik genap dan slot ganjil titik ganjil, jadi **tidak pernah di titik yang sama dua slot berturut-turut**
   (cacat awal ditemukan tes: koreksi berbasis nilai mentah tidak menjamin ini).
 - **Rebutan**: hanya **3 pemain pertama** (menurut waktu masuk saat bermeditasi di dalam lingkaran, seri -> id kecil) yang
-  mendapat **pengali Qi meditasi 4x** (meditasi biasa 25% laju yang diharapkan, jadi 4x = 100%). Sisanya meditasi biasa.
+  mendapat **pengali Qi meditasi 2,5x** (sejak M11; awalnya 4x. Meditasi biasa 40% laju yang diharapkan, jadi 2,5x = 100%). Sisanya meditasi biasa.
   Urat pindah: antrean diulang dari awal.
 - Server memegang daftar pemenang (tabel internal); klien hanya melihat label (`Occupied/Capacity`, sisa waktu).
 
@@ -35,7 +35,7 @@ Tidak ada remote baru. Fenomena dan urat murni digerakkan server; klien membaca 
 ## Terbukti di Studio (2026-11-29)
 Atribut fenomena dan warna suasana berubah; tanam saat Spirit Rain menghasilkan `dewy` pada satu petak, tiga lainnya tidak;
 12 siklus Aurora memutasi tiga petak lain menjadi `prismatic` dan `dewy` tidak ditimpa; Urat Roh muncul di titik hub dengan
-atribut `Spot/Capacity/Occupied`; meditasi di titik = **1,667 Qi dalam ~6 dtk vs 0,5 di luar** (5 tick x 4 vs 6 tick x 1);
+atribut `Spot/Capacity/Occupied`; meditasi di titik = **pengali di titik vs di luar** (angka saat uji M6: 4x; kini 2,5x);
 `Occupied` = 1 saat di titik dan 0 di luar.
 
 ## Keputusan terbuka (dari audit; butuh keputusan pemilik / diukur di M11)
@@ -66,7 +66,7 @@ Pengali Urat diturunkan **4x -> 2,5x** karena meditasi dasar naik 25% -> 40% laj
   ke titik tetap harus bermeditasi diam, jadi manfaatnya terbatas pada 3 slot per server.
 - Fenomena dan titik urat bisa dihitung siapa pun (deterministik per slot, seperti stok toko) -- disengaja agar sama di semua server.
 - Efek partikel fenomena (hujan, petir, aurora) belum ada; hanya warna suasana dan spanduk (M9).
-- Qi/jam dari urat (4x meditasi) belum diseimbangkan terhadap target tingkat (M11).
+- Qi/jam dari urat (2,5x meditasi = 100% laju target) sudah disetel di M11; masih terbuka: skor tumpuk dengan bonus pemula dan Double Qi (lihat balance-m11.md, temuan audit).
 
 ## Knob penyetelan
 `Data/Phenomena.luau` (bobot, durasi, peluang, warna), `Data/Mutations.luau` (nilai), `Data/SpiritVein.luau`

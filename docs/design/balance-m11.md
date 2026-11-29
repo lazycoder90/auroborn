@@ -54,3 +54,17 @@ memutuskan apakah perilaku "offline mendominasi" memang diinginkan (permainan id
 - Penyerap Stone untuk tingkat tinggi (mis. kosmetik/slot tambahan berbayar Stone, bibit mahal) atau dibiarkan.
 - Saran harga Robux awal (placeholder, tanpa data pasar): Finish Now ~25-49, Finish All ~99, Restock ~49, Isi Ulang Sarang ~99, Double Qi ~49, Luck/Swift Potion ~49, jimat ~29-49,
   paket Stone 49/199/499, game pass 149-599, kosmetik 99-199. Sesuaikan dengan data rilis terbatas.
+
+## Temuan audit independen M11 (belum diputuskan; semua menyangkut pacing, jadi perlu persetujuan pemilik)
+Audit mereproduksi tabel simulasi, lalu menemukan bahwa model **meremehkan** pemain yang cerdas. Angka di atas tetap benar untuk pemain teladan, tetapi bukan batas atas.
+1. **Frekuensi kembali lebih kuat daripada waktu main.** Batas Qi offline (8 jam, 35% total Qi tingkat) berlaku **per kembali**. Di tingkat 4+, satu login 1 menit setelah 8 jam
+   memberi 8 x 0,4 x 0,75 = 2,4 jam-target Qi (96% target harian). Pemain yang masuk tiap 8 jam bisa ±3x laju target tanpa bermain (±25 hari ke Immortal, target 73, di luar jarak minimum 6 hari).
+   Simulasi hanya membayar offline sekali per hari. Opsi: batas Qi offline per hari/jam sejak pembayaran terakhir, atau pembayaran berikutnya menunggu.
+2. **Meditasi AFK online tanpa batas harian**: 24 jam diam = 9,6 jam-target/hari (3,8x; sebelum M11 2,4x); pemain baru x2 dan Double Qi menumpuk; Urat Roh 2,5x bisa 400% laju target dengan semua pengali (perlu skrip karena urat pindah 5 menit).
+3. **Simulasi membekukan 12 slot binatang** (tidak ada aksi buang). Batas atas `tools/balance.luau` untuk 12 binatang terbaik: 195% target di tingkat 4, 726% di tingkat 5-6, 1118% di tingkat 7. Binatang kelangkaan tinggi (mis. 12 bangau Legendary) bisa melampaui target jauh; angka "binatang 2-6%" adalah artefak kebijakan.
+4. **Tes aturan Qi binatang (25%)** hanya memeriksa satu binatang Common/Normal (rasio aktual 18-22%), jadi tidak menjaga laju agregat 12 binatang. Perlu tes agregat bila pacing diputuskan.
+5. Tingkat 1-3 bisa selesai dalam ±3 kali kembali karena batas 35%; sah menurut desain tetapi tidak dijaga apa pun.
+6. Hasil simulasi sesudah Set A: tingkat 7 = 2,2x target (97,2 vs 45,1) dan Immortal 1,6x; hanya tingkat 4-6 yang 1,2-1,4x. Foundation selesai ±hari 1,1 (bukan dalam 2,5 jam main).
+7. Skor King ikut naik oleh Qi dasar offline/login/misi (pengali 1): peringkat condong ke tingkat tinggi dan frekuensi login (sudah ditandai di `king.md`).
+Sudah diperbaiki dari audit yang sama: `simulate.luau` kini menegakkan jarak minimum terobosan; telemetri tidak lagi mencatat terobosan batal sebagai gagal dan mengirim langkah tutorial 1 (dasar corong); `release_check.luau` mengabaikan komentar dan membaca nilai uji apa pun; label/komentar 4x/25%/50% yang basi.
+Tidak diubah (minor, dicatat): AuraLod tanpa histeresis (aura bisa berkedip di batas peringkat/150 stud), mahkota King hanya pada LOD penuh, `SavedQualityLevel` 0 (Automatic) tidak pernah memakai anggaran rendah, pemain baru penuh selama ≤1 dtk sebelum LOD pertama.
