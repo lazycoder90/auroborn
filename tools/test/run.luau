@@ -5083,6 +5083,7 @@ do
 		beast = "in",
 		pill = "in",
 		raw_herb = "in",
+		blessing = "out",
 		mission = "out",
 		login = "out",
 		offline = "out",
@@ -5551,6 +5552,153 @@ do
 	check(
 		old.album ~= nil and old.album.claimed ~= nil,
 		"repair: profil tanpa album diberi default"
+	)
+end
+
+-- M15: berkah senior
+do
+	print("")
+	print("Berkah senior")
+	local BM = shared("BlessingMath")
+	local BD = shared("Data/Blessing")
+	local CosB = shared("Data/Cosmetics")
+	local ISb = shared("InventorySanitize")
+	local PMb = shared("ProductMath")
+
+	check(
+		BD.SeniorMinTier > BD.NoviceMaxTier,
+		"peran tidak tumpang tindih: pemberi di atas penerima"
+	)
+	check(
+		BM.isSenior(5)
+			and not BM.isSenior(4)
+			and BM.isNovice(3)
+			and not BM.isNovice(4)
+			and not BM.isNovice(0),
+		"peran menurut tingkat (5+ senior, 1-3 pemula, 4 tidak keduanya)"
+	)
+	check(
+		BM.inRange(0, 0, BD.Radius, 0) and not BM.inRange(0, 0, BD.Radius + 0.01, 0),
+		"jarak: tepat di radius masuk, sedikit di luar tidak"
+	)
+	check(
+		BM.inRange(0, 0, 21, 21) and not BM.inRange(0, 0, 22, 22),
+		"jarak datar memakai diagonal (x dan z)"
+	)
+	check(
+		not BM.inRange(0, 0, 0 / 0, 0) and not BM.inRange(0, 0, math.huge, 0),
+		"jarak NaN/tak hingga: di luar"
+	)
+	-- Hadiah: tetap, kosmetik ada di katalog, tidak dijual
+	for _, r in BD.Rewards do
+		local ok = if r.kind == "aura"
+			then CosB.AuraById[r.cosmeticId] ~= nil
+			else CosB.TitleById[r.cosmeticId] ~= nil
+		check(ok, `hadiah {r.id}: kosmetik ada di katalog`)
+	end
+	check(
+		CosB.AuraById.mentor.productKey == nil and CosB.TitleById.mentor.productKey == nil,
+		"kosmetik Mentor tidak dijual"
+	)
+	check(
+		BD.Rewards[1].merit == 500 and BD.Rewards[2].merit == 2000,
+		"hadiah di 500 dan 2000 Merit"
+	)
+	check(
+		BD.Rewards[2].merit > BD.DailyMeritCap,
+		"hadiah 2000 butuh lebih dari satu hari (batas harian)"
+	)
+
+	-- Merit: batas harian, pergantian hari, nilai buruk
+	local st = BM.newState()
+	check(BM.award(st, 100, 1) == 1 and st.merit == 1 and st.dayMerit == 1, "1 detik = 1 Merit")
+	check(
+		BM.award(st, 100, 0 / 0) == 0 and BM.award(st, 100, -5) == 0 and BM.award(st, 100, 0) == 0,
+		"detik NaN/negatif/nol: 0"
+	)
+	local capSt = BM.newState()
+	local total = 0
+	for _ = 1, BD.DailyMeritCap + 500 do
+		total += BM.award(capSt, 100, 1)
+	end
+	check(
+		total == BD.DailyMeritCap and capSt.merit == BD.DailyMeritCap,
+		"Merit berhenti di batas harian"
+	)
+	check(BM.award(capSt, 101, 1) == 1 and capSt.dayMerit == 1, "hari UTC baru: batas harian pulih")
+	check(
+		BM.award(capSt, 100, 1) == 1,
+		"hari mundur dianggap hari lain (reset), tidak ada celah merugikan"
+	)
+	local huge = BM.newState()
+	huge.merit = BD.MaxMerit
+	check(BM.award(huge, 1, 100) == 0 and huge.merit == BD.MaxMerit, "total Merit dijepit MaxMerit")
+
+	-- Hadiah diberikan sekali per ambang
+	local mon = PMb.newState()
+	local rs = BM.newState()
+	rs.merit = 499
+	check(
+		#BM.grantRewards(rs, mon) == 0 and next(mon.cosmetics.owned) == nil,
+		"499 Merit: belum ada hadiah"
+	)
+	rs.merit = 500
+	local g1 = BM.grantRewards(rs, mon)
+	check(
+		#g1 == 1 and g1[1] == "mentor_500" and mon.cosmetics.owned["aura:mentor"] == true,
+		"500 Merit: aura Mentor"
+	)
+	check(#BM.grantRewards(rs, mon) == 0, "hadiah tidak diberikan dua kali")
+	rs.merit = 2500
+	local g2 = BM.grantRewards(rs, mon)
+	check(
+		#g2 == 1 and mon.cosmetics.owned["title:mentor"] == true,
+		"2000 Merit: gelar Senior Mentor"
+	)
+	local both = BM.newState()
+	both.merit = 5000
+	check(
+		#BM.grantRewards(both, PMb.newState()) == 2,
+		"melompati ambang: semua hadiah yang terlewat diberikan"
+	)
+
+	-- Sanitasi
+	local ok1: any =
+		{ blessing = { merit = 600, day = 5, dayMerit = 10, rewards = { mentor_500 = true } } }
+	ISb.repair(ok1)
+	check(
+		ok1.blessing.merit == 600 and ok1.blessing.rewards.mentor_500 == true,
+		"repair: data sah dipertahankan"
+	)
+	local lie: any = { blessing = { merit = 100, rewards = { mentor_2000 = true, palsu = true } } }
+	ISb.repair(lie)
+	check(
+		next(lie.blessing.rewards) == nil,
+		"repair: hadiah yang tidak didukung Merit atau tidak dikenal dibuang"
+	)
+	local junk: any =
+		{ blessing = { merit = 0 / 0, day = math.huge, dayMerit = -9, rewards = "x" } }
+	ISb.repair(junk)
+	check(
+		junk.blessing.merit == 0 and junk.blessing.dayMerit == 0 and junk.blessing.day <= 1e9,
+		"repair: angka rusak dijepit"
+	)
+	local clamp: any = { blessing = { merit = 1e12, dayMerit = 1e9 } }
+	ISb.repair(clamp)
+	check(
+		clamp.blessing.merit == BD.MaxMerit and clamp.blessing.dayMerit == BD.DailyMeritCap,
+		"repair: Merit dan Merit harian dijepit"
+	)
+	local none: any = {}
+	ISb.repair(none)
+	check(none.blessing ~= nil and none.blessing.merit == 0, "repair: profil lama diberi default")
+
+	-- Server: bonus berkah lewat sumber "blessing" (di luar skor King), ikut pengali pemula/penguat seperti meditasinya
+	local cult = fs.readFile("src/server/Cultivation.luau")
+	check(
+		string.find(cult, '"blessing"', 1, true) ~= nil
+			and string.find(cult, "blessing = true", 1, true) == nil,
+		"Cultivation: sumber blessing ada dan ikut pengali meditasi (tidak di daftar tanpa pengali)"
 	)
 end
 

@@ -3,6 +3,8 @@
 -- yang diperbaiki. NaN, tak hingga, negatif, ID asing, dan kunci rusak dibuang atau dibatasi.
 -- Mencegah data lama/rusak/diedit memuat angka sampah, dan mencegah NaN tersimpan.
 
+local BlessingData = require(script.Parent.Data.Blessing)
+local BlessingMath = require(script.Parent.BlessingMath)
 local AlbumData = require(script.Parent.Data.Album)
 local AlbumMath = require(script.Parent.AlbumMath)
 local Config = require(script.Parent.Config)
@@ -545,6 +547,28 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 			clean.rank = math.min(math.floor(rank), TrainingMath.rankFor(clean.best))
 		end
 		data.training = clean
+	end
+	-- Berkah senior (M15): Merit dijepit; hadiah hanya yang sah dan konsisten dengan Merit (kosmetik yang sudah dimiliki tidak dicabut).
+	do
+		local raw: any = data.blessing
+		local clean = BlessingMath.newState()
+		if type(raw) == "table" then
+			clean.merit = math.floor(InventorySanitize.amount(raw.merit, BlessingData.MaxMerit))
+			clean.day = math.min(
+				math.floor(InventorySanitize.amount(raw.day, 1e9)),
+				RoutineMath.dayOf(os.time())
+			)
+			clean.dayMerit =
+				math.floor(InventorySanitize.amount(raw.dayMerit, BlessingData.DailyMeritCap))
+			if type(raw.rewards) == "table" then
+				for _, reward in BlessingData.Rewards do
+					if raw.rewards[reward.id] == true and clean.merit >= reward.merit then
+						clean.rewards[reward.id] = true
+					end
+				end
+			end
+		end
+		data.blessing = clean
 	end
 	-- Album koleksi (M15): hanya entri dan tonggak yang ada di katalog; lalu diisi dari inventaris yang ada (profil lama).
 	do

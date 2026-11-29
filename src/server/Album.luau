@@ -9,11 +9,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local AlbumData = require(Shared.Data.Album)
 local AlbumMath = require(Shared.AlbumMath)
+local BlessingData = require(Shared.Data.Blessing)
 local Beasts = require(Shared.Data.Beasts)
 local Cosmetics = require(Shared.Data.Cosmetics)
 local Herbs = require(Shared.Data.Herbs)
 local Mutations = require(Shared.Data.Mutations)
 local Rarities = require(Shared.Data.Rarities)
+local RoutineMath = require(Shared.RoutineMath)
 local Remotes = require(Shared.Remotes)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
@@ -71,7 +73,33 @@ local function summary(player: Player): { [string]: any }?
 			claimed = data.album.claimed[m.id] == true,
 		})
 	end
-	return { pages = pages, milestones = milestones }
+	local blessing = data.blessing
+	local rewards = {}
+	for _, r in BlessingData.Rewards do
+		local text = if r.kind == "aura"
+			then `Aura: {Cosmetics.AuraById[r.cosmeticId].name}`
+			else `Title: {Cosmetics.TitleById[r.cosmeticId].text}`
+		table.insert(
+			rewards,
+			{ merit = r.merit, label = text, given = blessing.rewards[r.id] == true }
+		)
+	end
+	return {
+		pages = pages,
+		milestones = milestones,
+		blessing = {
+			merit = blessing.merit,
+			dayMerit = if blessing.day == RoutineMath.dayOf(os.time())
+				then blessing.dayMerit
+				else 0,
+			dayCap = BlessingData.DailyMeritCap,
+			seniorTier = BlessingData.SeniorMinTier,
+			noviceTier = BlessingData.NoviceMaxTier,
+			radius = BlessingData.Radius,
+			bonus = BlessingData.NoviceBonus,
+			rewards = rewards,
+		},
+	}
 end
 
 function Album.start()

@@ -25,6 +25,7 @@ Cosmetics.AuraColors = {
 	{ id = "emberheart", name = "Emberheart Glow", color = "#FF5A1F" }, -- hadiah Secret Realm: Ember Caldera
 	{ id = "sunforge", name = "Sunforge Glow", color = "#FFD36B" }, -- hadiah premium Season 2 (tingkat 10)
 	{ id = "ashveil", name = "Ashveil Halo", color = "#C9BFD1" }, -- hadiah premium Season 2 (tingkat 30)
+	{ id = "mentor", name = "Mentor Halo", color = "#FFF0B8" }, -- hadiah Merit 500 (berkah senior)
 } :: { AuraColor }
 
 Cosmetics.Titles = {
@@ -37,6 +38,7 @@ Cosmetics.Titles = {
 	{ id = "caldera_walker", text = "Caldera Walker" }, -- hadiah Secret Realm: Ember Caldera
 	{ id = "season_ember_knight", text = "Ember Court Knight" }, -- hadiah premium Season 2 (tingkat 20)
 	{ id = "collector", text = "Collector" }, -- hadiah tonggak Album (M15)
+	{ id = "mentor", text = "Senior Mentor" }, -- hadiah Merit 2000 (berkah senior)
 } :: { Title }
 
 -- productKey -> { kind = "aura" | "title", id }

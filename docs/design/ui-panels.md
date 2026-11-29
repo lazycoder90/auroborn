@@ -44,7 +44,7 @@ Cultivation King: King sekarang, posisi sendiri, 10 besar bulan ini (nama dan Qi
 Realm aktif, sisa waktu, syarat tingkat, batas token harian, jumlah Realm Token, hadiah yang bisa ditukar (tombol Exchange aktif bila token cukup), masa klaim. Gerbang fisik di hub utara. Remote: `RealmAction("exchange")`, `GetRealm`.
 
 ## Training (T) dan Album (J)
-Tanpa tangkapan layar baru. **Training**: waktu terbaik, peringkat Agility 1-5 dan Stone per peringkat (lihat `training-track.md`). **Album**: tiga tab (Herbs, Beasts, Cosmetics) dengan hitungan penemuan, tonggak dengan tombol Claim (aktif bila tercapai) dan daftar entri `[x]`/`[ ]` (lihat `album.md`).
+Tanpa tangkapan layar baru. **Training**: waktu terbaik, peringkat Agility 1-5 dan Stone per peringkat (lihat `training-track.md`). **Album**: bagian Senior Blessing (Merit, hadiah), tiga tab (Herbs, Beasts, Cosmetics) dengan hitungan penemuan, tonggak dengan tombol Claim (aktif bila tercapai) dan daftar entri `[x]`/`[ ]` (lihat `album.md`).
 
 ## Season Pass (H)
 ![Season](../images/ui/season.jpg)

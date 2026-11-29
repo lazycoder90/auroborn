@@ -80,6 +80,52 @@ function AlbumUi.start()
 		subtitle.Text =
 			`{totalFound}/{total} collected. Rewards: Spirit Stones once, plus the Collector title. No Qi.`
 
+		local b = s.blessing
+		if b then
+			local merit = localPlayer:GetAttribute("Merit")
+			local head = row(list, order, Color3.fromRGB(255, 225, 150))
+			head.Size = UDim2.new(1, -8, 0, 78)
+			label(
+				head,
+				`Senior Blessing - Merit {NumberFormat.compact(
+					if type(merit) == "number" then merit else b.merit
+				)} (today {b.dayMerit}/{b.dayCap})`,
+				UDim2.fromOffset(16, 4),
+				UDim2.new(1, -24, 0, 20),
+				14,
+				TEXT,
+				true
+			)
+			label(
+				head,
+				`Tier {b.seniorTier}+: meditate within {b.radius} studs of a tier {b.noviceTier} or lower novice. They get +{math.floor(
+					b.bonus * 100
+				)}% Qi, you earn Merit.`,
+				UDim2.fromOffset(16, 26),
+				UDim2.new(1, -24, 0, 18),
+				12,
+				MUTED,
+				false
+			)
+			local parts = {}
+			for _, r in b.rewards do
+				table.insert(
+					parts,
+					`{r.merit} Merit: {r.label}{if r.given then " (earned)" else ""}`
+				)
+			end
+			label(
+				head,
+				table.concat(parts, "   |   "),
+				UDim2.fromOffset(16, 50),
+				UDim2.new(1, -24, 0, 20),
+				12,
+				MUTED,
+				false
+			)
+			order += 1
+		end
+
 		local tabs = row(list, order, Color3.fromRGB(150, 110, 60))
 		tabs.Size = UDim2.new(1, -8, 0, 38)
 		local x = 12
@@ -227,6 +273,17 @@ function AlbumUi.start()
 		end
 	end
 	albumButton.Activated:Connect(toggle)
+	localPlayer:GetAttributeChangedSignal("Merit"):Connect(function()
+		if frame.Visible then
+			render()
+		end
+	end)
+	Remotes.event("ActionResult").OnClientEvent:Connect(function(result: any)
+		if type(result) == "table" and result.action == "blessing_reward" then
+			subtitle.Text = "New Merit reward earned! Check your cosmetics in the Store (P)."
+			refresh()
+		end
+	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if not processed and input.KeyCode == Enum.KeyCode.J then
 			toggle()
