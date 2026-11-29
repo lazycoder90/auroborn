@@ -5354,6 +5354,206 @@ do
 	)
 end
 
+-- M15: album koleksi
+do
+	print("")
+	print("Album koleksi")
+	local AM = shared("AlbumMath")
+	local AD = shared("Data/Album")
+	local GA = shared("GardenActions")
+	local EA = shared("EggActions")
+	local ISa = shared("InventorySanitize")
+	local PMa = shared("ProductMath")
+	local CosA = shared("Data/Cosmetics")
+
+	local function newData(): any
+		return {
+			album = AM.newState(),
+			spiritStones = 0,
+			herbs = {},
+			beasts = {},
+			plots = {},
+			eggs = {},
+			hatchery = {},
+			tier = 1,
+			monetization = PMa.newState(),
+		}
+	end
+
+	-- Katalog: 12 herbal x 6 varian, 15 kombinasi binatang, kosmetik yang tidak dijual (tanpa Collector)
+	check(#AM.entries("herbs") == 72, "halaman Herb: 12 herbal x (normal + 5 mutasi)")
+	check(
+		#AM.entries("beasts") == 15,
+		"halaman Beast: kelangkaan yang bisa muncul dari sarang (3+4+4+4)"
+	)
+	local free = 0
+	for _, a in CosA.AuraColors do
+		if a.productKey == nil then
+			free += 1
+		end
+	end
+	for _, t in CosA.Titles do
+		if t.productKey == nil then
+			free += 1
+		end
+	end
+	check(
+		#AM.entries("cosmetics") == free - 1,
+		"halaman Cosmetics: semua hadiah gratis kecuali Collector"
+	)
+	for _, m in AD.Milestones do
+		check(
+			m.stones > 0 and m.percent >= 1 and m.percent <= 100,
+			`tonggak {m.id}: Stone positif, persen 1-100`
+		)
+		check(
+			m.titleId == nil or CosA.TitleById[m.titleId] ~= nil,
+			`tonggak {m.id}: gelar ada di katalog`
+		)
+	end
+
+	-- Pencatatan lewat aksi nyata
+	local d = newData()
+	d.plots["1"] =
+		{ herbId = "moonleaf", plantedAt = 0, readyAt = 10, sizeId = 2, mutationId = "dewy" }
+	d.plots["2"] = { herbId = "moonleaf", plantedAt = 0, readyAt = 10, sizeId = 2 }
+	GA.harvest(d, 1, 100)
+	GA.harvest(d, 2, 100)
+	check(
+		AM.found(d, "herbs", "moonleaf|dewy") and AM.found(d, "herbs", "moonleaf|normal"),
+		"panen mencatat herbal normal dan bermutasi"
+	)
+	check(
+		not AM.found(d, "herbs", "moonleaf|umbral"),
+		"mutasi yang belum pernah dipanen tidak tercatat"
+	)
+	d.plots["3"] =
+		{ herbId = "moonleaf", plantedAt = 0, readyAt = 1000, sizeId = 2, mutationId = "umbral" }
+	GA.harvest(d, 3, 100)
+	check(not AM.found(d, "herbs", "moonleaf|umbral"), "panen yang belum siap tidak mencatat")
+	AM.noteHerb(d, "moonleaf", "bukan_mutasi")
+	AM.noteHerb(d, "herbal_palsu", nil)
+	check(
+		not AM.found(d, "herbs", "moonleaf|bukan_mutasi"),
+		"id mutasi/herbal tidak dikenal diabaikan"
+	)
+	d.hatchery["1"] =
+		{ egg = { beastId = "spirit_wolf", rarity = 3, sizeId = 1 }, startedAt = 0, readyAt = 5 }
+	EA.collect(d, 1, 10)
+	check(AM.found(d, "beasts", "spirit_wolf|3"), "tetas mencatat binatang dan kelangkaannya")
+	AM.noteBeast(d, "spirit_wolf", 6)
+	check(
+		not AM.found(d, "beasts", "spirit_wolf|6"),
+		"kelangkaan yang tidak ada di sarangnya diabaikan"
+	)
+	check(
+		GA.harvest({ plots = {}, herbs = {}, seeds = {}, spiritStones = 0 } :: any, 1, 1) == nil,
+		"data uji lama tanpa album tetap jalan"
+	)
+
+	-- Persentase dan klaim
+	local ok1, r1 = AM.claim(d, "herbs_25")
+	check(not ok1 and r1 == "not_reached", "klaim sebelum tercapai ditolak")
+	for i, e in AM.entries("herbs") do
+		if i <= 18 then
+			local id, variant = string.match(e, "^(.-)|(.*)$")
+			AM.noteHerb(d, id, if variant == "normal" then nil else variant)
+		end
+	end
+	check(AM.percent(d, "herbs") >= 25, "18 dari 72 herbal = 25%")
+	local ok2, _, stones2 = AM.claim(d, "herbs_25")
+	check(ok2 and stones2 == 200 and d.spiritStones == 200, "klaim tercapai: Stone masuk sekali")
+	local ok3, r3 = AM.claim(d, "herbs_25")
+	check(
+		not ok3 and r3 == "already" and d.spiritStones == 200,
+		"klaim ganda ditolak, Stone tidak bertambah"
+	)
+	check(select(2, AM.claim(d, 123)) == "bad_request", "id bukan string ditolak")
+	check(select(2, AM.claim(d, "tidak_ada")) == "unknown", "id tonggak tidak dikenal ditolak")
+	check(
+		select(2, AM.claim({ spiritStones = 0 } :: any, "herbs_25")) == "no_data",
+		"tanpa album: no_data"
+	)
+
+	-- Collector: semua halaman >= 50%
+	local c = newData()
+	for _, page in { "herbs", "beasts" } do
+		local list = AM.entries(page)
+		for i = 1, math.ceil(#list / 2) do
+			local id, variant = string.match(list[i], "^(.-)|(.*)$")
+			if page == "herbs" then
+				AM.noteHerb(c, id, if variant == "normal" then nil else variant)
+			else
+				AM.noteBeast(c, id, tonumber(variant) :: number)
+			end
+		end
+	end
+	check(
+		select(2, AM.claim(c, "collector")) == "not_reached",
+		"Collector belum bisa tanpa halaman Cosmetics"
+	)
+	local cos = AM.entries("cosmetics")
+	for i = 1, math.ceil(#cos / 2) do
+		c.monetization.cosmetics.owned[cos[i]] = true
+	end
+	local okc, _, stonesc, titlec = AM.claim(c, "collector")
+	check(
+		okc
+			and stonesc == 1000
+			and titlec == "collector"
+			and c.monetization.cosmetics.owned["title:collector"] == true,
+		"Collector: Stone + gelar kosmetik"
+	)
+	check(
+		AM.progress(c, "cosmetics") == math.ceil(#cos / 2),
+		"gelar Collector tidak dihitung di halaman Cosmetics"
+	)
+	local capd = newData()
+	capd.spiritStones = shared("Config").MaxStones
+	for _, e in AM.entries("herbs") do
+		local id, variant = string.match(e, "^(.-)|(.*)$")
+		AM.noteHerb(capd, id, if variant == "normal" then nil else variant)
+	end
+	AM.claim(capd, "herbs_100")
+	check(capd.spiritStones == shared("Config").MaxStones, "Stone dijepit ke batas aman")
+
+	-- Sanitasi: buang entri palsu, pertahankan sah, isi dari inventaris lama
+	local dirty: any = {
+		album = {
+			herbs = { moonleaf = { normal = true, hantu = true }, palsu = { normal = true } },
+			beasts = { spirit_wolf = { ["3"] = true, ["9"] = true } },
+			claimed = { herbs_25 = true, palsu = true },
+		},
+		herbs = { ["dewgrass|1|crimson"] = 2 },
+		beasts = { { beastId = "spirit_chicken", rarity = 1, sizeId = 1, hatchedAt = 0 } },
+	}
+	ISa.repair(dirty)
+	check(
+		AM.found(dirty, "herbs", "moonleaf|normal")
+			and not AM.found(dirty, "herbs", "moonleaf|hantu"),
+		"repair: entri sah dipertahankan, palsu dibuang"
+	)
+	check(
+		dirty.album.herbs.palsu == nil and not AM.found(dirty, "beasts", "spirit_wolf|9"),
+		"repair: herbal/kelangkaan palsu dibuang"
+	)
+	check(
+		dirty.album.claimed.herbs_25 == true and dirty.album.claimed.palsu == nil,
+		"repair: hanya tonggak sah yang terklaim"
+	)
+	check(
+		AM.found(dirty, "herbs", "dewgrass|crimson")
+			and AM.found(dirty, "beasts", "spirit_chicken|1"),
+		"repair: profil lama diisi dari inventaris"
+	)
+	local old: any = {}
+	ISa.repair(old)
+	check(
+		old.album ~= nil and old.album.claimed ~= nil,
+		"repair: profil tanpa album diberi default"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

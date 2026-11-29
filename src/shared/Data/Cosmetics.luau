@@ -36,6 +36,7 @@ Cosmetics.Titles = {
 	{ id = "season_vanguard", text = "Season One Vanguard" }, -- hadiah premium Season 1 (tingkat 20)
 	{ id = "caldera_walker", text = "Caldera Walker" }, -- hadiah Secret Realm: Ember Caldera
 	{ id = "season_ember_knight", text = "Ember Court Knight" }, -- hadiah premium Season 2 (tingkat 20)
+	{ id = "collector", text = "Collector" }, -- hadiah tonggak Album (M15)
 } :: { Title }
 
 -- productKey -> { kind = "aura" | "title", id }

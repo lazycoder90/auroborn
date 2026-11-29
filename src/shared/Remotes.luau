@@ -41,6 +41,8 @@ local FUNCTIONS = {
 	"GetCultivation", -- klien -> server: ringkasan kultivasi awal (menunggu data siap)
 	"GetKingBoard", -- klien -> server: ringkasan papan King bulan ini, King sekarang, Hall of Kings
 	"GetShopStock", -- klien -> server: snapshot stok toko awal
+	"GetAlbum", -- klien -> server: ringkasan album (halaman, tonggak)
+	"ClaimAlbum", -- klien -> server: (id tonggak) ambil hadiah album
 	"GetTraining", -- klien -> server: ringkasan lintasan latihan (terbaik, peringkat, batas waktu)
 	"GetSeason", -- klien -> server: ringkasan Season Pass (poin, tingkat, hadiah yang sudah diambil)
 	"GetRealm", -- klien -> server: ringkasan Secret Realm (jendela, token, hadiah)

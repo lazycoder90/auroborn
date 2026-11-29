@@ -221,6 +221,7 @@ function KingUi.start()
 				"Realm",
 				"Season",
 				"Training",
+				"Album",
 				"Elder",
 			}
 		do

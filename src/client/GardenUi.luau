@@ -668,6 +668,7 @@ function GardenUi.start()
 				"Realm",
 				"Season",
 				"Training",
+				"Album",
 				"Elder",
 			}
 		do

@@ -2,11 +2,11 @@
 
 Semua UI dibangun dengan kode (`src/client/*.luau`, helper bersama `UiKit.luau`), tanpa aset gambar. Server tetap berwenang: UI hanya mengirim niat lewat remote (`src/shared/Remotes.luau`) dan menampilkan hasil.
 Gambar adalah tangkapan layar asli Studio (2026-11-29, satu pemain, tingkat 4 level 3, data uji). Skala UI responsif: `UiScaleMath` (0,5-1; ponsel kecil diperkecil, layar besar tidak diperbesar) dipasang pada `GardenUi`, `CultivationHud`, `WorldEventsGui`.
-Hanya satu panel kiri-tengah terbuka pada satu waktu: membuka satu menutup yang lain (Bag, Shop, Furnace, Hatchery, Quests, Store, Ranking, Realm, Season, Elder).
+Hanya satu panel kiri-tengah terbuka pada satu waktu: membuka satu menutup yang lain (Bag, Shop, Furnace, Hatchery, Quests, Store, Ranking, Realm, Season, Training, Album, Elder).
 
 ## HUD (selalu tampil)
 ![HUD di hub](../images/ui/hud_hub.jpg)
-- **Kiri atas** (`GardenUi`): Spirit Stone, bibit terpilih ("Planting: ..."), tombol **Bag (B)** dan **Harvest all (R)**. Di bawahnya baris tombol panel: Quests (Q), Store (P), Elder (K, hanya admin), Ranking (L), Realm (G), Season (H); lalu pelacak tujuan tutorial (5 langkah pertama).
+- **Kiri atas** (`GardenUi`): Spirit Stone, bibit terpilih ("Planting: ..."), tombol **Bag (B)** dan **Harvest all (R)**. Di bawahnya baris tombol panel: Quests (Q), Store (P), Elder (K, hanya admin), Ranking (L), Realm (G), Season (H), Train (T), Album (J); lalu pelacak tujuan tutorial (5 langkah pertama).
 - **Atas tengah** (`WorldEvents`): spanduk fenomena langit aktif dengan peluang mutasi dan sisa waktu (hanya untuk fenomena yang bermutasi). Info **Urat Roh** (titik meditasi 2,5x Qi, kursi terisi, sisa waktu) bukan di HUD: papan melayang 7 stud di atas titik Urat di hub (terlihat sampai 140 stud).
 - **Bawah tengah** (`CultivationHud`): tingkat dan level, bar Qi, jumlah Pil Terobosan, tombol **Meditate (M)** dan **Breakthrough**. Di atasnya muncul toast dan, bila meditasi hari ini sudah melewati batas, tulisan "Meditation is tiring today".
 - Toast hasil aksi muncul di tengah atas (beli, tanam, panen, jual, klaim, dll.).
@@ -43,6 +43,9 @@ Cultivation King: King sekarang, posisi sendiri, 10 besar bulan ini (nama dan Qi
 ![Realm](../images/ui/realm.jpg)
 Realm aktif, sisa waktu, syarat tingkat, batas token harian, jumlah Realm Token, hadiah yang bisa ditukar (tombol Exchange aktif bila token cukup), masa klaim. Gerbang fisik di hub utara. Remote: `RealmAction("exchange")`, `GetRealm`.
 
+## Training (T) dan Album (J)
+Tanpa tangkapan layar baru. **Training**: waktu terbaik, peringkat Agility 1-5 dan Stone per peringkat (lihat `training-track.md`). **Album**: tiga tab (Herbs, Beasts, Cosmetics) dengan hitungan penemuan, tonggak dengan tombol Claim (aktif bila tercapai) dan daftar entri `[x]`/`[ ]` (lihat `album.md`).
+
 ## Season Pass (H)
 ![Season](../images/ui/season.jpg)
 Tingkat dan poin, jalur gratis dan premium per tingkat dengan tombol Claim (Locked bila belum tercapai atau tanpa pass). Premium memakai game pass `SeasonPremium`. Remote: `SeasonClaim`, `GetSeason`.
@@ -52,7 +55,7 @@ Tingkat dan poin, jalur gratis dan premium per tingkat dengan tombol Claim (Lock
 Pilih pemain sasaran, beri Qi/Stone/bibit/telur, kick, panggil fenomena, isi ulang sarang/toko, pengumuman (disaring TextService), konfirmasi/diskualifikasi pemenang King. Server memeriksa admin pada setiap aksi (`Admin.isAdmin`, `ServerConfig.AdminUserIds`). Remote: `ElderAction`.
 
 ## Kontrak ringkas (remote per panel)
-Bag: `SellItems`, `UsePill`, `EatHerb`; Shop: `ShopBuy`, `GetShopStock`/`ShopStock`; Furnace: `FurnaceBrew`, `FurnaceCollect`; Hatchery: `EggPlace`, `HatchCollect`; Quests: `ClaimMission`; Store: `PromptPurchase`, `EquipCosmetic`; Ranking: `GetKingBoard`; Realm: `RealmAction`, `GetRealm`; Season: `SeasonClaim`, `GetSeason`; Elder: `ElderAction`. Aturan tiap sistem ada di dokumen desainnya.
+Bag: `SellItems`, `UsePill`, `EatHerb`; Shop: `ShopBuy`, `GetShopStock`/`ShopStock`; Furnace: `FurnaceBrew`, `FurnaceCollect`; Hatchery: `EggPlace`, `HatchCollect`; Quests: `ClaimMission`; Store: `PromptPurchase`, `EquipCosmetic`; Ranking: `GetKingBoard`; Realm: `RealmAction`, `GetRealm`; Season: `SeasonClaim`, `GetSeason`; Training: `GetTraining`; Album: `GetAlbum`, `ClaimAlbum`; Elder: `ElderAction`. Aturan tiap sistem ada di dokumen desainnya.
 
 ## Belum terbukti
 Tampilan di ponsel nyata dan skala UI pada layar kecil sungguhan (hanya disimulasikan 0,55 di Studio); panel Furnace dan Hatchery tidak ditangkap (prompt tidak bisa dipicu dari MCP).

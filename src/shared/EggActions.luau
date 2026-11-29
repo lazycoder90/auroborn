@@ -2,6 +2,7 @@
 -- Perubahan data telur / altar / binatang sebagai fungsi murni (teruji di Lune); handler server hanya membungkus.
 -- Tidak ada yield, jadi cek-lalu-terapkan tidak bisa disela.
 
+local AlbumMath = require(script.Parent.AlbumMath)
 local EggMath = require(script.Parent.EggMath)
 local Nest = require(script.Parent.Data.Nest)
 local ProductMath = require(script.Parent.ProductMath)
@@ -21,6 +22,7 @@ export type Incubation = {
 	readyAt: number,
 }
 export type Data = {
+	album: AlbumMath.State?, -- album koleksi (M15)
 	tier: number,
 	monetization: ProductMath.State?,
 	eggs: { Egg },
@@ -112,6 +114,7 @@ function EggActions.collect(data: Data, slot: number, now: number): (BeastItem?,
 	}
 	data.hatchery[key] = nil
 	table.insert(data.beasts, beast)
+	AlbumMath.noteBeast(data, beast.beastId, beast.rarity)
 	return beast, nil
 end
 

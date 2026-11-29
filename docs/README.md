@@ -22,6 +22,7 @@ Struktur seragam: Status, Aturan, Kontrak (remote), Terbukti di Studio, Belum te
 | `phenomena-vein.md` | fenomena langit, mutasi, Urat Roh (M6) |
 | `routine-newplayer.md` | Qi offline, login, misi, tutorial, bonus pemula (M7) |
 | `training-track.md` | lintasan latihan lari, peringkat Agility (M15) |
+| `album.md` | album koleksi 3 halaman dan tonggak (M15) |
 | `monetization.md` | produk Robux, game pass, kebijakan acak-berbayar (M8) |
 | `elder-cosmetics-auras.md` | panel Elder dan kosmetik (M9) |
 | `king.md` | Cultivation King bulanan (M10) |

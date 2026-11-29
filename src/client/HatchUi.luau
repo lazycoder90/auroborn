@@ -285,6 +285,7 @@ function HatchUi.start()
 					or sibling.Name == "Realm"
 					or sibling.Name == "Season"
 					or sibling.Name == "Training"
+					or sibling.Name == "Album"
 					or sibling.Name == "Elder"
 				)
 			then

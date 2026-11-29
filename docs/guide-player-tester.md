@@ -10,6 +10,7 @@ Untuk pemilik yang bermain/menguji di Studio. Angka diambil dari `src/shared/Dat
 | **R** | panen semua |
 | **M** | meditasi (diam; berhenti otomatis bila bergerak) |
 | **Q / P / L / G / H** | Quests / Store / Ranking / Secret Realm / Season Pass |
+| **T / J** | Training (lintasan latihan) / Album koleksi |
 | **K** | panel Elder (admin) |
 Semua panel juga punya tombol di layar (cocok untuk sentuh). Detail tiap panel: `docs/design/ui-panels.md`.
 

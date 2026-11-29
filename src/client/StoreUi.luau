@@ -414,6 +414,7 @@ function StoreUi.start()
 				"Realm",
 				"Season",
 				"Training",
+				"Album",
 				"Elder",
 			}
 		do

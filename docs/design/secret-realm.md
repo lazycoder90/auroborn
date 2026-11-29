@@ -35,6 +35,6 @@ Debug (Studio saja): `/realm <hari>` menggeser jam jadwal, `/realmtokens <n>`.
 - Gerbang dan portal kembali kini memeriksa jarak di server; `windowNo`/`seasonNo` hasil sanitasi dijepit ke nomor jendela yang mungkin; `seenSince` penjaga direset saat pingsan; `LastGatheredBy` (bocor UserId) dihapus; panel tidak macet bila `InvokeServer` gagal; HatchUi menampilkan Qi/detik yang sudah dibatasi.
 
 ## Tidak dikerjakan / catatan
-- Binatang/telur realm, album koleksi realm lama (pensiun jadi koleksi), seni khusus, suara; tampilan visual zona masih polos.
+- Binatang/telur realm, seni khusus, suara; tampilan visual zona masih polos.
 - Tidak ada pembatas jumlah pemain per zona (8 pemain max server); simpul tidak terkunci per pemain di dunia (semua melihat simpul siap; jeda diperiksa server per pemain).
 - `tools/release_check.luau` belum memeriksa realm; pastikan epoch dan daftar realm sebelum rilis.

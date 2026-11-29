@@ -173,6 +173,7 @@ function TrainingUi.start()
 				"Realm",
 				"Season",
 				"Elder",
+				"Album",
 			}
 		do
 			local other = gui:FindFirstChild(name)

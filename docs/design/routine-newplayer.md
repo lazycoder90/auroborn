@@ -51,4 +51,4 @@ DataStore (`lastSeen` nyata antar-sesi), 2+ pemain, mobile. Server `Routine.luau
 - Audit M11-M13: jatah offline bergulir, meditasi harian menurun, biaya level misi di-snapshot, telemetri tutorial langkah 1.
 
 ## Keputusan pemilik
-Qi offline awalnya (binatang + meditasi dasar 25%) x 50% (M7); sekarang 40% x 75% dengan jatah bergulir (M11, M12). Hadiah = **Spirit Stone + bibit + Qi** (tidak pernah menjual tingkat); Qi misi diperbesar dan dibiarkan (M13). Cakupan inti: offline, login beruntun, misi, alur pemula, bonus pemula. **Ditunda**: album koleksi dan berkah senior.
+Qi offline awalnya (binatang + meditasi dasar 25%) x 50% (M7); sekarang 40% x 75% dengan jatah bergulir (M11, M12). Hadiah = **Spirit Stone + bibit + Qi** (tidak pernah menjual tingkat); Qi misi diperbesar dan dibiarkan (M13). Cakupan inti: offline, login beruntun, misi, alur pemula, bonus pemula. Album koleksi dikerjakan di M15 (`album.md`); **ditunda**: berkah senior.

@@ -247,6 +247,7 @@ function SeasonUi.start()
 				"Ranking",
 				"Realm",
 				"Training",
+				"Album",
 				"Elder",
 			}
 		do
