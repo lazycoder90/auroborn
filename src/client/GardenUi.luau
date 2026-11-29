@@ -78,6 +78,10 @@ local REASONS: { [string]: string } = {
 	bad_param = "Invalid choice.",
 	not_owned = "You do not own that.",
 	no_target = "Select a player first.",
+	store_failed = "The ranking store did not respond. Try again.",
+	nothing_pending = "There is no pending winner.",
+	not_pending = "That period is already confirmed.",
+	not_listed = "That player is not in the ranking.",
 	protected = "That player is protected.",
 	filter_failed = "The message could not be sent.",
 	unknown_action = "Unknown action.",
@@ -652,7 +656,7 @@ function GardenUi.start()
 	end
 
 	local function hideFurnacePanel()
-		for _, name in { "Furnace", "Hatchery", "Quests", "Store" } do
+		for _, name in { "Furnace", "Hatchery", "Quests", "Store", "Ranking" } do
 			local panel = gui:FindFirstChild(name)
 			if panel and panel:IsA("Frame") then
 				panel.Visible = false
@@ -729,6 +733,14 @@ function GardenUi.start()
 						then "Purchase complete (Studio simulation)"
 						else "Purchase complete - thank you!"
 				)
+			elseif result.action == "king_reward" then
+				if result.rank == 1 then
+					say(`You are the Cultivation King of {result.label}!`)
+				else
+					say(
+						`Top {result.rank} of {result.label}: +{NumberFormat.compact(result.stones)} Spirit Stones`
+					)
+				end
 			elseif result.action == "elder" then
 				say(tostring(result.text))
 			elseif result.action == "equip" then

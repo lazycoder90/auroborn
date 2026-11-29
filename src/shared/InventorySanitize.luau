@@ -323,6 +323,32 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 	end
 	data.monetization = mon
 
+	-- King (M10): periode hadiah yang sudah diambil dan lencana Former King.
+	local rawKing: any = data.king
+	local claimed: { [string]: boolean } = {}
+	local formerKing = false
+	if type(rawKing) == "table" then
+		formerKing = rawKing.formerKing == true
+		if type(rawKing.claimed) == "table" then
+			local keys: { string } = {}
+			for key, v in rawKing.claimed :: { [any]: any } do
+				if type(key) == "string" and #key <= 16 and v == true then
+					table.insert(keys, key)
+				end
+			end
+			-- Dipotong ke 48 TERBARU (kunci periode terurut leksikografis), bukan acak.
+			table.sort(keys, function(a, b)
+				return a > b
+			end)
+			for i = 1, math.min(48, #keys) do
+				claimed[keys[i]] = true
+			end
+		end
+	elseif rawKing ~= nil then
+		table.insert(repairs, "king: bukan tabel, direset")
+	end
+	data.king = { claimed = claimed, formerKing = formerKing }
+
 	-- Rutinitas (M7): login beruntun, misi harian/mingguan, langkah tutorial.
 	local function intField(source: any, key: string): number
 		return InventorySanitize.amount(if type(source) == "table" then source[key] else nil, 1e9)

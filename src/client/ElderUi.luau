@@ -284,6 +284,77 @@ function ElderUi.start()
 			end
 		)
 		order += 1
+
+		sectionHeader(list, "Cultivation King", order)
+		order += 1
+		local kingRow = row(list, order, Color3.fromRGB(255, 200, 70))
+		kingRow.Size = UDim2.new(1, -8, 0, 44)
+		label(
+			kingRow,
+			"Confirm the pending monthly winner (auto-confirms after 48h).",
+			UDim2.fromOffset(16, 2),
+			UDim2.new(1, -150, 0, 18),
+			12,
+			MUTED,
+			false
+		)
+		button(
+			kingRow,
+			"Confirm winner",
+			UDim2.fromOffset(16, 18),
+			UDim2.fromOffset(130, 22),
+			Color3.fromRGB(170, 130, 40),
+			true,
+			function()
+				send("kingConfirm", nil)
+			end
+		)
+		order += 1
+		-- Pemenang yang masih menunggu: diskualifikasi bila dicurigai curang.
+		task.spawn(function()
+			local info = Remotes.func("GetKingBoard"):InvokeServer()
+			if info == nil or info.pending == nil or not frame.Visible then
+				return
+			end
+			local y = 0
+			label(
+				kingRow,
+				`Pending: {info.pending.label}`,
+				UDim2.fromOffset(160, 18),
+				UDim2.fromOffset(200, 22),
+				12,
+				TEXT,
+				true
+			)
+			for i, entry in info.pending.standing do
+				if i > 3 then
+					break
+				end
+				local pr = row(list, 1000 + i, Color3.fromRGB(190, 120, 120))
+				pr.Size = UDim2.new(1, -8, 0, 32)
+				label(
+					pr,
+					`#{i} {entry.name} - {entry.qi} Qi`,
+					UDim2.fromOffset(16, 0),
+					UDim2.new(1, -140, 1, 0),
+					13,
+					TEXT,
+					false
+				)
+				button(
+					pr,
+					"Disqualify",
+					UDim2.new(1, -110, 0.5, -12),
+					UDim2.fromOffset(96, 24),
+					Color3.fromRGB(170, 60, 70),
+					true,
+					function()
+						send("kingDisqualify", { userId = entry.userId })
+					end
+				)
+				y += 1
+			end
+		end)
 		refreshPlayers()
 	end
 
@@ -291,7 +362,7 @@ function ElderUi.start()
 		if localPlayer:GetAttribute("IsElder") ~= true then
 			return
 		end
-		for _, name in { "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Store" } do
+		for _, name in { "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Store", "Ranking" } do
 			local other = gui:FindFirstChild(name)
 			if other and other:IsA("Frame") then
 				other.Visible = false

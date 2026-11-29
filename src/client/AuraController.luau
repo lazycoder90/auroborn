@@ -323,6 +323,11 @@ local function buildRig(player: Player)
 		table.insert(rig.extras, light)
 	end
 
+	-- Mahkota King (semua tingkat): bagian dari data Auras.Crown.
+	if player:GetAttribute("KingRank") == 1 then
+		makeStatue(rig, Auras.Crown, root, 1)
+	end
+
 	for _, layer in spec.layers do
 		if layer.kind == "emitter" then
 			makeEmitter(rig, root, layer, intensity)
@@ -365,6 +370,9 @@ local function watchPlayer(player: Player)
 		queueRebuild(player)
 	end)
 	player:GetAttributeChangedSignal("AuraTint"):Connect(function()
+		queueRebuild(player)
+	end)
+	player:GetAttributeChangedSignal("KingRank"):Connect(function()
 		queueRebuild(player)
 	end)
 	player:GetAttributeChangedSignal("Meditating"):Connect(function()

@@ -25,11 +25,14 @@
 --   /receipt <key> [param] proses tanda terima baru langsung (uji kredit / efek tak bermakna)
 --   /buyagain <key>        ulangi tanda terima simulasi terakhir (uji anti pembelian ganda)
 --   /pass <key> <on|off>   nyalakan/matikan game pass (Studio)
+--   /kingperiod <detik|off> pendekkan "bulan" King (uji); /kingwindow <detik|off> jendela konfirmasi; /kingfake <userId> <qi> skor palsu
+--   /kingtick  jalankan putaran King sekarang; /kingadmin <on|off> keluar/masuk daftar admin terdaftar (uji)
 --   /phenomenon <id>       paksa fenomena (clear|spirit_rain|blood_moon|aurora|thunderstorm|eclipse)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local RunService = game:GetService("RunService")
 local Admin = require(script.Parent.Admin)
 local Config = require(Shared.Config)
 local CultivationMath = require(Shared.CultivationMath)
@@ -45,7 +48,9 @@ local Garden = require(script.Parent.Garden)
 local Hatch = require(script.Parent.Hatch)
 local Nest = require(script.Parent.Nest)
 local Monetization = require(script.Parent.Monetization)
+local King = require(script.Parent.King)
 local Phenomenon = require(script.Parent.Phenomenon)
+local ServerConfig = require(script.Parent.ServerConfig)
 local Routine = require(script.Parent.Routine)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -295,6 +300,78 @@ local handlers: { [string]: (Player, PlayerData.Data, { unknown }) -> string } =
 		end
 		Monetization.setPassDebug(player, key, state == "on")
 		return `pass {key} {state}`
+	end,
+
+	kingperiod = function(_player, _data, args)
+		if not RunService:IsStudio() then
+			return "Studio only"
+		end
+		local v = args[1]
+		if v == "off" then
+			ServerConfig.KingPeriodSeconds = nil
+		else
+			local n = toNumber(v)
+			if n == nil or n < 5 then
+				return "usage: /kingperiod <seconds>=5 | off"
+			end
+			ServerConfig.KingPeriodSeconds = n
+		end
+		King.debugReset()
+		return `king period = {tostring(ServerConfig.KingPeriodSeconds)}`
+	end,
+
+	kingwindow = function(_player, _data, args)
+		if not RunService:IsStudio() then
+			return "Studio only"
+		end
+		local v = args[1]
+		if v == "off" then
+			ServerConfig.KingConfirmWindowSeconds = nil
+		else
+			local n = toNumber(v)
+			if n == nil or n < 1 then
+				return "usage: /kingwindow <seconds> | off"
+			end
+			ServerConfig.KingConfirmWindowSeconds = n
+		end
+		return `confirm window = {tostring(ServerConfig.KingConfirmWindowSeconds)}`
+	end,
+
+	kingfake = function(_player, _data, args)
+		if not RunService:IsStudio() then
+			return "Studio only"
+		end
+		local id, qi = toNumber(args[1]), toNumber(args[2])
+		if id == nil or qi == nil or id < 1 or qi < 1 then
+			return "usage: /kingfake <userId> <qi>"
+		end
+		King.debugSetScore(id, qi)
+		return `fake score {qi} for {id}`
+	end,
+
+	kingadmin = function(player, _data, args)
+		if not RunService:IsStudio() then
+			return "Studio only"
+		end
+		-- Uji: keluarkan/masukkan diri dari daftar admin terdaftar (agar bisa mengetes peringkat sebagai pemain biasa).
+		local list = ServerConfig.AdminUserIds
+		local index = table.find(list, player.UserId)
+		if args[1] == "off" and index then
+			table.remove(list, index)
+		elseif args[1] == "on" and not index then
+			table.insert(list, player.UserId)
+		else
+			return "usage: /kingadmin <on|off>"
+		end
+		return `listed admin = {tostring(table.find(list, player.UserId) ~= nil)}`
+	end,
+
+	kingtick = function(_player, _data, _args)
+		if not RunService:IsStudio() then
+			return "Studio only"
+		end
+		King.tick()
+		return "king tick done"
 	end,
 
 	phenomenon = function(_player, _data, args)

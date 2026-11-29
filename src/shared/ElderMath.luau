@@ -55,7 +55,7 @@ function ElderMath.validate(action: unknown, args: unknown): (Command?, string?)
 		return nil, "bad_request"
 	end
 
-	if action == "refillNests" or action == "restockShop" then
+	if action == "refillNests" or action == "restockShop" or action == "kingConfirm" then
 		return make({ action = name })
 	elseif action == "phenomenon" then
 		local id = a.id
@@ -76,6 +76,9 @@ function ElderMath.validate(action: unknown, args: unknown): (Command?, string?)
 		return nil, "bad_param"
 	end
 	local userId = a.userId :: number
+	if action == "kingDisqualify" then
+		return make({ action = name, userId = userId })
+	end
 	if action == "giveQi" then
 		if not isInt(a.amount, 1, ElderMath.MaxQi) then
 			return nil, "bad_param"

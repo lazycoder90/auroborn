@@ -14,7 +14,9 @@ local CultivationMath = require(Shared.CultivationMath)
 local Realms = require(Shared.Data.Realms)
 local Remotes = require(Shared.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
+local KingMath = require(Shared.KingMath)
 local ProductMath = require(Shared.ProductMath)
+local ServerConfig = require(script.Parent.ServerConfig)
 local Routine = require(script.Parent.Routine)
 local RoutineMath = require(Shared.RoutineMath)
 local SpiritVein = require(script.Parent.SpiritVein)
@@ -25,7 +27,7 @@ local meditating: { [Player]: boolean } = {}
 local breakingThrough: { [Player]: boolean } = {}
 
 local function currentMonthKey(): string
-	return os.date("!%Y_%m", os.time()) :: string
+	return KingMath.periodKey(os.time(), ServerConfig.KingPeriodSeconds)
 end
 
 local function snapshot(data: PlayerData.Data)

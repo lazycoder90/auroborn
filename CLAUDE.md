@@ -6,7 +6,7 @@ A monthly "Cultivation King" is crowned with a statue in the hub. Robux buys tim
 
 The approved milestone plan (M0-M12), pacing targets, and decisions live outside the repo at
 `~/.claude/plans/pasted-content-id-69ad-berikan-saya-reactive-whisper.md`. Read it before starting a milestone.
-Status at the time of writing: M0-M9 done (M3-M9 verified in Studio, single player; M8 cosmetics/products only via simulated purchases; Elder admin gate only proven in Studio, not on a real server); M10 (monthly King) is next and MUST exclude `Admin.isListed` players from the ranking. Deferred: M5 training track, M7 collection album and senior blessing, Season Pass (M12), sounds and Blockbench models (need user-made assets).
+Status at the time of writing: M0-M10 done (M3-M10 verified in Studio, single player; M8 products only via simulated purchases; Elder admin gate and the King cross-server DataStore are only proven in Studio/memory, not on a real server); M11 (test and release: 8 players, mobile, balance, thumbnails) is next. Deferred: M5 training track, M7 collection album and senior blessing, Season Pass (M12), sounds and Blockbench models (need user-made assets).
 
 ## Technology Stack
 

@@ -398,7 +398,7 @@ local function buildHub(folder: Folder)
 	make("SpawnLocation", {
 		Name = "HubSpawn",
 		Size = Vector3.new(6, 1, 6),
-		CFrame = CFrame.new(0, 0.5, 0),
+		CFrame = CFrame.new(0, 0.5, 9), -- di luar alas King (0,0,0, radius 3,6)
 		Anchored = true,
 		Neutral = true,
 		CanCollide = false,

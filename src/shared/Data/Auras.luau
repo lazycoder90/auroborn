@@ -440,4 +440,29 @@ Auras.Tiers = {
 	},
 } :: { Tier }
 
+-- Mahkota King (atribut Player "KingRank" = 1): cincin emas + 5 duri di atas kepala; terlihat semua pemain, di tingkat mana pun.
+local crownParts: { any } = {
+	{
+		shape = "cylinder",
+		size = { 0.25, 2.5, 2.5 },
+		offset = { 0, 3.25, 0 },
+		angles = { 0, 0, 90 },
+		color = { 255, 205, 70 },
+		transparency = 0.05,
+		bob = { 0.12, 1.4 },
+	},
+}
+for i = 0, 4 do
+	local a = math.rad(i * 72)
+	table.insert(crownParts, {
+		shape = "block",
+		size = { 0.22, 0.95, 0.22 },
+		offset = { math.sin(a) * 1.15, 3.8, math.cos(a) * 1.15 },
+		color = { 255, 225, 110 },
+		transparency = 0.05,
+		bob = { 0.12, 1.4 },
+	})
+end
+Auras.Crown = { kind = "statue", parts = crownParts } :: any
+
 return Auras

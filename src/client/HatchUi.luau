@@ -280,6 +280,7 @@ function HatchUi.start()
 					or sibling.Name == "Furnace"
 					or sibling.Name == "Quests"
 					or sibling.Name == "Store"
+					or sibling.Name == "Ranking"
 				)
 			then
 				sibling.Visible = false

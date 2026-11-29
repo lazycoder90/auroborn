@@ -58,6 +58,7 @@ export type Data = {
 
 	-- Rutinitas & pemain baru (M7)
 	monetization: ProductMath.State, -- tanda terima, pass, boost, jimat (M8)
+	king: { claimed: { [string]: boolean }, formerKing: boolean }, -- hadiah periode yang sudah diambil; lencana Former King (M10)
 	routine: Routine, -- login beruntun, misi harian/mingguan
 	tutorial: { step: number }, -- alur 5 menit pertama (6 = selesai)
 
@@ -97,6 +98,7 @@ local Template: Data = {
 	hatchery = {},
 
 	monetization = ProductMath.newState(),
+	king = { claimed = {}, formerKing = false },
 	routine = RoutineActions.newRoutine(),
 	tutorial = { step = 1 },
 

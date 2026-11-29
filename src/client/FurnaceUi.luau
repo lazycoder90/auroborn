@@ -342,6 +342,7 @@ function FurnaceUi.start()
 					or sibling.Name == "Hatchery"
 					or sibling.Name == "Quests"
 					or sibling.Name == "Store"
+					or sibling.Name == "Ranking"
 				)
 			then
 				sibling.Visible = false

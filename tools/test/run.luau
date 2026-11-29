@@ -3486,6 +3486,362 @@ do
 	end
 end
 
+-- M10: gelar King bulanan (logika murni)
+do
+	print("M10 King")
+	local KM = shared("KingMath")
+	local KD = shared("Data/King")
+	local function ts(y, m, d, h)
+		-- detik epoch UTC dari tanggal sipil (dihitung terpisah dengan rumus hari-sejak-epoch)
+		local yy = if m <= 2 then y - 1 else y
+		local era = math.floor(yy / 400)
+		local yoe = yy - era * 400
+		local mp = (m + 9) % 12
+		local doy = math.floor((153 * mp + 2) / 5) + d - 1
+		local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
+		return ((era * 146097 + doe - 719468) * 86400) + (h or 0) * 3600
+	end
+	-- Kunci periode dari tanggal nyata (verifikasi silang dengan tanggal yang diketahui)
+	check(
+		KM.periodKey(0) == "1970_01" and KM.periodKey(86400 * 31) == "1970_02",
+		"periodKey: awal epoch dan pergantian bulan"
+	)
+	check(
+		KM.periodKey(ts(2026, 11, 29, 23)) == "2026_11"
+			and KM.periodKey(ts(2026, 12, 1, 0)) == "2026_12",
+		"periodKey: 29 Nov dan 1 Des 2026"
+	)
+	check(
+		KM.periodKey(ts(2026, 11, 30, 23) + 3599) == "2026_11"
+			and KM.periodKey(ts(2026, 12, 1, 0) - 1) == "2026_11",
+		"periodKey: detik terakhir November"
+	)
+	check(
+		KM.periodKey(ts(2028, 2, 29, 12)) == "2028_02"
+			and KM.periodKey(ts(2028, 3, 1, 0)) == "2028_03",
+		"periodKey: tahun kabisat (29 Feb 2028)"
+	)
+	check(
+		KM.periodKey(ts(2100, 2, 28, 12)) == "2100_02"
+			and KM.periodKey(ts(2100, 3, 1, 0)) == "2100_03",
+		"periodKey: 2100 bukan kabisat"
+	)
+	check(
+		KM.previousKey(ts(2026, 1, 5)) == "2025_12"
+			and KM.previousKey(ts(2026, 11, 29)) == "2026_10",
+		"previousKey: batas tahun dan bulan biasa"
+	)
+	check(
+		KM.periodEndsAt(ts(2026, 11, 29)) == ts(2026, 12, 1, 0)
+			and KM.periodEndsAt(ts(2026, 12, 15)) == ts(2027, 1, 1, 0),
+		"periodEndsAt: awal bulan berikutnya (termasuk Des -> Jan)"
+	)
+	check(
+		KM.periodEndsAt(ts(2028, 2, 10)) == ts(2028, 3, 1, 0),
+		"periodEndsAt: Februari kabisat 29 hari"
+	)
+	for _, probe in
+		{ ts(2026, 3, 31, 23), ts(2026, 7, 31, 12), ts(2027, 1, 1, 0), ts(2024, 12, 31, 23) }
+	do
+		check(
+			KM.periodKey(KM.periodEndsAt(probe)) ~= KM.periodKey(probe)
+				and KM.periodKey(KM.periodEndsAt(probe) - 1) == KM.periodKey(probe),
+			"periodEndsAt tepat di batas periode"
+		)
+	end
+	-- Periode pendek untuk uji
+	check(
+		KM.periodKey(1000, 600) == "T1"
+			and KM.periodKey(1199, 600) == "T1"
+			and KM.periodKey(1200, 600) == "T2",
+		"periode pendek: kunci T<n>"
+	)
+	check(
+		KM.previousKey(1300, 600) == "T1" and KM.periodEndsAt(1300, 600) == 1800,
+		"periode pendek: sebelumnya dan akhir"
+	)
+	check(
+		KM.periodLabel("2026_11") == "Nov 2026"
+			and KM.periodLabel("2026_12") == "Dec 2026"
+			and KM.periodLabel("T5") == "T5",
+		"label periode"
+	)
+
+	-- Periode terlewat (disusul) dan awal periode
+	local pk = KM.previousKeys(ts(2026, 3, 10), nil, 4)
+	check(
+		table.concat(pk, ",") == "2025_11,2025_12,2026_01,2026_02",
+		"previousKeys: 4 bulan terakhir dari yang tertua (lintas tahun)"
+	)
+	check(
+		table.concat(KM.previousKeys(ts(2026, 12, 31, 23), nil, 3), ",")
+			== "2026_09,2026_10,2026_11",
+		"previousKeys: dari akhir Desember"
+	)
+	check(
+		table.concat(KM.previousKeys(ts(2028, 3, 31, 23), nil, 2), ",") == "2028_01,2028_02",
+		"previousKeys: melewati Februari kabisat"
+	)
+	check(
+		table.concat(KM.previousKeys(1300, 600, 3), ",") == "T-1,T0,T1"
+			or table.concat(KM.previousKeys(1300, 600, 3), ",") == "T-1,T0,T1",
+		"previousKeys: periode pendek"
+	)
+	check(
+		KM.periodStartsAt(ts(2026, 11, 29, 5)) == ts(2026, 11, 1, 0)
+			and KM.periodStartsAt(1300, 600) == 1200,
+		"periodStartsAt"
+	)
+	for _, probe in { ts(2026, 3, 1, 0), ts(2026, 12, 31, 23), ts(2027, 1, 1, 0) } do
+		check(
+			KM.periodStartsAt(KM.periodEndsAt(probe)) == KM.periodEndsAt(probe),
+			"periodStartsAt(periodEndsAt) = batas yang sama"
+		)
+	end
+
+	-- Peringkat
+	local raw = {
+		{ userId = 5, qi = 100 },
+		{ userId = 3, qi = 500 },
+		{ userId = 9, qi = 500 },
+		{ userId = 7, qi = 0 },
+		{ userId = 8, qi = -4 },
+		{ userId = 11, qi = 0 / 0 },
+		{ userId = 12, qi = math.huge },
+		{ userId = 13, qi = 900 },
+	}
+	local ranked = KM.rank(raw, {}, 10, { [3] = "Cai", [13] = "Mei" })
+	check(
+		#ranked == 4 and ranked[1].userId == 13 and ranked[1].name == "Mei",
+		"rank: skor <= 0, NaN, tak hingga dibuang; teratas benar"
+	)
+	check(
+		ranked[2].userId == 3 and ranked[3].userId == 9,
+		"rank: seri Qi diputus UserId kecil dulu (deterministik)"
+	)
+	check(
+		ranked[2].name == "Cai" and ranked[3].name == "Player9",
+		"rank: nama dari peta, bawaan Player<id>"
+	)
+	check(#KM.rank(raw, {}, 2) == 2 and #KM.rank({}, {}, 10) == 0, "rank: dibatasi n; kosong aman")
+	local noAdmin = KM.rank(raw, { [13] = true }, 10)
+	check(noAdmin[1].userId == 3 and #noAdmin == 3, "rank: admin (terkecuali) tidak ikut peringkat")
+	check(KM.rank({ { userId = 1, qi = 5.9 } }, {}, 3)[1].qi == 5, "rank: Qi dibulatkan ke bawah")
+	check(raw[1].userId == 5 and #raw == 8, "rank tidak mengubah masukan")
+
+	-- Penentuan, diskualifikasi, konfirmasi
+	local top = KM.rank({
+		{ userId = 1, qi = 900 },
+		{ userId = 2, qi = 800 },
+		{ userId = 3, qi = 700 },
+		{ userId = 4, qi = 600 },
+	}, {}, 10)
+	local rec = KM.finalize("2026_10", top, 1000)
+	check(
+		rec.status == "pending"
+			and rec.decidedAt == 1000
+			and #rec.ranking == 4
+			and KM.winnerOf(rec).userId == 1,
+		"finalize: pending, pemenang peringkat 1"
+	)
+	top[1].qi = 1
+	check(rec.ranking[1].qi == 900, "finalize menyalin entri (tidak berbagi tabel)")
+	check(KM.rankOf(rec, 3) == 3 and KM.rankOf(rec, 99) == nil, "rankOf")
+	check(
+		select(2, KM.disqualify(rec, 99)) == "not_listed",
+		"diskualifikasi yang tidak terdaftar ditolak"
+	)
+	check(
+		KM.disqualify(rec, 1)
+			and KM.winnerOf(rec).userId == 2
+			and KM.rankOf(rec, 3) == 2
+			and KM.rankOf(rec, 1) == nil,
+		"diskualifikasi pemenang: peringkat berikutnya naik, peringkat dihitung ulang"
+	)
+	check(
+		not KM.autoConfirmDue(rec, 1000 + KD.ConfirmWindowSeconds - 1)
+			and KM.autoConfirmDue(rec, 1000 + KD.ConfirmWindowSeconds),
+		"sah otomatis tepat setelah 48 jam"
+	)
+	check(
+		KM.autoConfirmDue(rec, 1030, 30) and not KM.autoConfirmDue(rec, 1029, 30),
+		"jendela konfirmasi bisa dipendekkan (uji)"
+	)
+	check(
+		KM.confirm(rec, 2000) and rec.status == "confirmed" and rec.confirmedAt == 2000,
+		"konfirmasi"
+	)
+	check(
+		select(2, KM.confirm(rec, 3000)) == "not_pending" and rec.confirmedAt == 2000,
+		"konfirmasi kedua ditolak (tidak mengubah waktu)"
+	)
+	check(
+		select(2, KM.disqualify(rec, 2)) == "not_pending",
+		"tidak bisa mendiskualifikasi setelah sah"
+	)
+	check(not KM.autoConfirmDue(rec, 1e12), "yang sudah sah tidak perlu sah otomatis")
+	local all = KM.finalize("x", { { userId = 1, name = "a", qi = 5 } }, 0)
+	KM.disqualify(all, 1)
+	check(KM.winnerOf(all) == nil, "semua didiskualifikasi: tanpa pemenang")
+
+	-- Riwayat
+	local hist = {}
+	check(
+		KM.addRecord(hist, KM.finalize("2026_09", top, 1))
+			and not KM.addRecord(hist, KM.finalize("2026_09", top, 2))
+			and #hist == 1,
+		"satu catatan per periode"
+	)
+	for i = 1, KD.HistoryKeep + 5 do
+		KM.addRecord(hist, KM.finalize("P" .. i, top, i))
+	end
+	check(
+		#hist == KD.HistoryKeep
+			and hist[1].period ~= "2026_09"
+			and hist[#hist].period == "P" .. (KD.HistoryKeep + 5),
+		"riwayat dipangkas ke HistoryKeep terakhir"
+	)
+	local h2 = {}
+	local c1, c2, p1 = KM.finalize("a", top, 1), KM.finalize("b", top, 2), KM.finalize("c", top, 3)
+	KM.confirm(c1, 5)
+	KM.confirm(c2, 6)
+	for _, r in { c1, c2, p1 } do
+		table.insert(h2, r)
+	end
+	check(
+		KM.latestConfirmed(h2) == c2
+			and KM.latestPending(h2) == p1
+			and KM.findRecord(h2, "a") == c1
+			and KM.findRecord(h2, "zz") == nil,
+		"latestConfirmed/latestPending/findRecord"
+	)
+	local solo = KM.finalize("s", { { userId = 1, name = "a", qi = 5 } }, 0)
+	KM.confirm(solo, 1)
+	KM.disqualify(solo, 1) -- sudah sah: ditolak, tetap sah
+	check(KM.latestConfirmed({ solo }) == solo, "latestConfirmed mempertahankan yang sudah sah")
+
+	-- Hadiah dan judul
+	check(
+		KM.rewardStones(1) == 0
+			and KM.rewardStones(11) == 0
+			and KM.rewardStones(0) == 0
+			and KM.rewardStones(-1) == 0
+			and KM.rewardStones(1.5) == 0,
+		"Stone: peringkat 1 dan di luar 2-10 = 0"
+	)
+	local prev = math.huge
+	for rank = 2, 10 do
+		check(
+			KM.rewardStones(rank) > 0 and KM.rewardStones(rank) <= prev,
+			`Stone peringkat {rank} > 0 dan tidak naik`
+		)
+		prev = KM.rewardStones(rank)
+	end
+	check(
+		KM.titleFor(rec, 1) == "Cultivation King - Oct 2026"
+			and KM.titleFor(rec, 3) == "Top 3 - Oct 2026",
+		"judul peringkat"
+	)
+
+	-- Sanitasi catatan dari penyimpanan
+	check(
+		KM.sanitizeRecord(nil) == nil
+			and KM.sanitizeRecord("x") == nil
+			and KM.sanitizeRecord({}) == nil
+			and KM.sanitizeRecord({ period = "2026_11", status = "weird", decidedAt = 1 })
+				== nil,
+		"sanitizeRecord: bentuk rusak ditolak"
+	)
+	local sr = KM.sanitizeRecord({
+		period = "2026_11",
+		status = "pending",
+		decidedAt = 5,
+		ranking = {
+			{ userId = 1, name = "A", qi = 5.7 },
+			{ userId = -4, name = "B", qi = 1 },
+			{ userId = 2, name = 77, qi = 3 },
+			{ userId = 3, qi = 0 / 0 },
+		},
+		disqualified = { ["1"] = true, ["x"] = true, ["2"] = "ya" },
+		evil = "x",
+	})
+	check(
+		sr ~= nil and #sr.ranking == 2 and sr.ranking[1].qi == 5 and sr.ranking[2].name == "Player2",
+		"sanitizeRecord: entri rusak dibuang, nama/qi dirapikan"
+	)
+	check(
+		sr ~= nil
+			and sr.disqualified["1"] == true
+			and sr.disqualified["x"] == nil
+			and sr.disqualified["2"] == nil
+			and (sr :: any).evil == nil,
+		"sanitizeRecord: diskualifikasi hanya kunci angka bernilai true; field asing dibuang"
+	)
+	local dup = KM.sanitizeRecord({
+		period = "2026_11",
+		status = "pending",
+		decidedAt = 1,
+		ranking = {
+			{ userId = 1, name = "A", qi = 5 },
+			{ userId = 1, name = "B", qi = 9 },
+			{ userId = 2, name = "C", qi = math.huge },
+		},
+	})
+	check(
+		dup ~= nil and #dup.ranking == 1 and dup.ranking[1].name == "A",
+		"sanitizeRecord: userId ganda dan qi tak hingga dibuang"
+	)
+	-- Hadiah yang sudah diambil dipotong ke yang TERBARU (bukan acak)
+	local claimedRaw = {}
+	for i = 1, 60 do
+		claimedRaw[string.format("2024_%02d", i % 12 + 1) .. i] = true
+	end
+	local ks = {}
+	for i = 1, 60 do
+		table.insert(ks, string.format("P%03d", i))
+	end
+	local rawClaimed = {}
+	for _, k in ks do
+		rawClaimed[k] = true
+	end
+	local kd = {
+		herbs = {},
+		seeds = {},
+		plots = {},
+		pills = {},
+		furnace = {},
+		eggs = {},
+		beasts = {},
+		hatchery = {},
+		spiritStones = 1,
+		king = { claimed = rawClaimed, formerKing = true },
+	}
+	shared("InventorySanitize").repair(kd)
+	local kept = 0
+	for _ in kd.king.claimed do
+		kept += 1
+	end
+	check(
+		kept == 48
+			and kd.king.claimed["P060"] == true
+			and kd.king.claimed["P013"] == true
+			and kd.king.claimed["P012"] == nil
+			and kd.king.formerKing == true,
+		"claimed dipotong ke 48 TERBARU; formerKing dipertahankan"
+	)
+	local many = {}
+	for i = 1, 40 do
+		table.insert(many, { userId = i, name = "n", qi = i })
+	end
+	check(#KM.sanitizeRecord({
+		period = "T1",
+		status = "confirmed",
+		decidedAt = 1,
+		confirmedAt = 2,
+		ranking = many,
+	}).ranking == KD.BoardSize, "sanitizeRecord: peringkat dibatasi BoardSize")
+end
+
 -- M9: validator perintah Elder
 do
 	print("M9 Elder")
@@ -3608,6 +3964,21 @@ do
 		rejected("kick", { userId = 9, text = string.rep("y", EL.MaxReason + 1) }, "bad_param")
 			and rejected("kick", { userId = 9, text = "" }, "bad_param"),
 		"alasan kick terlalu panjang/kosong ditolak"
+	)
+	-- Aksi King
+	check(
+		select(1, v("kingConfirm", nil)).action == "kingConfirm",
+		"kingConfirm tanpa parameter diterima"
+	)
+	check(
+		select(1, v("kingDisqualify", { userId = 77 })).userId == 77,
+		"kingDisqualify valid (pemain boleh offline)"
+	)
+	check(
+		rejected("kingDisqualify", {}, "bad_param")
+			and rejected("kingDisqualify", { userId = -3 }, "bad_param")
+			and rejected("kingDisqualify", { userId = 0 / 0 }, "bad_param"),
+		"kingDisqualify tanpa/dengan userId rusak ditolak"
 	)
 	-- Bentuk dan aksi
 	check(

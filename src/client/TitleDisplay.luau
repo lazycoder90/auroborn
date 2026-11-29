@@ -12,8 +12,20 @@ local function refresh(player: Player)
 		return
 	end
 	local existing = head:FindFirstChild("TitleLabel")
-	local title = player:GetAttribute("Title")
-	if type(title) ~= "string" or title == "" then
+	-- Prioritas: gelar bulanan King (KingTitle) mengalahkan gelar kosmetik; lencana Former King di baris kedua.
+	local lines: { string } = {}
+	local kingTitle = player:GetAttribute("KingTitle")
+	local cosmetic = player:GetAttribute("Title")
+	if type(kingTitle) == "string" and kingTitle ~= "" then
+		table.insert(lines, kingTitle)
+	elseif type(cosmetic) == "string" and cosmetic ~= "" then
+		table.insert(lines, cosmetic)
+	end
+	if player:GetAttribute("FormerKing") == true and player:GetAttribute("KingRank") ~= 1 then
+		table.insert(lines, "Former King")
+	end
+	local title = table.concat(lines, "\n")
+	if title == "" then
 		if existing then
 			existing:Destroy()
 		end
@@ -25,7 +37,7 @@ local function refresh(player: Player)
 	else
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "TitleLabel"
-		gui.Size = UDim2.fromOffset(220, 24)
+		gui.Size = UDim2.fromOffset(240, 40)
 		gui.StudsOffset = Vector3.new(0, 3.2, 0)
 		gui.MaxDistance = 80
 		gui.ResetOnSpawn = false
@@ -41,12 +53,17 @@ local function refresh(player: Player)
 		label.Parent = gui
 	end
 	label.Text = title
+	if existing and existing:IsA("BillboardGui") then
+		existing.Size = UDim2.fromOffset(240, 20 * #lines)
+	end
 end
 
 local function watch(player: Player)
-	player:GetAttributeChangedSignal("Title"):Connect(function()
-		refresh(player)
-	end)
+	for _, name in { "Title", "KingTitle", "FormerKing", "KingRank" } do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			refresh(player)
+		end)
+	end
 	player.CharacterAdded:Connect(function()
 		task.wait(0.5)
 		refresh(player)

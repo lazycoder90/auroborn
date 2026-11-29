@@ -17,6 +17,7 @@ local Phenomena = require(Shared.Data.Phenomena)
 local Remotes = require(Shared.Remotes)
 local Admin = require(script.Parent.Admin)
 local Cultivation = require(script.Parent.Cultivation)
+local King = require(script.Parent.King)
 local Limiter = require(script.Parent.Limiter)
 local Nest = require(script.Parent.Nest)
 local Phenomenon = require(script.Parent.Phenomenon)
@@ -104,6 +105,17 @@ local function onAction(actor: Player, action: unknown, args: unknown)
 		Remotes.event("ActionResult")
 			:FireAllClients({ action = "announce", ok = true, text = `[Elder] {filtered}` })
 		return reply(actor, true, "Announcement sent")
+	end
+
+	if name == "kingConfirm" then
+		local ok, text = King.confirmPending()
+		log(actor, `king confirm -> {text}`)
+		return reply(actor, ok, text)
+	elseif name == "kingDisqualify" then
+		-- Pemain boleh sedang offline (peringkat dari semua server); hanya admin terdaftar yang tidak bisa didiskualifikasi.
+		local ok, text = King.disqualify(cmd.userId :: number)
+		log(actor, `king disqualify {cmd.userId} -> {text}`)
+		return reply(actor, ok, text)
 	end
 
 	-- Aksi yang menarget satu pemain

@@ -37,6 +37,7 @@ local FUNCTIONS = {
 	"GetData", -- klien -> server: minta snapshot data
 	"AttemptBreakthrough", -- klien -> server: (berhasil dimulai, alasan)
 	"GetCultivation", -- klien -> server: ringkasan kultivasi awal (menunggu data siap)
+	"GetKingBoard", -- klien -> server: ringkasan papan King bulan ini, King sekarang, Hall of Kings
 	"GetShopStock", -- klien -> server: snapshot stok toko awal
 	"GetNextStock", -- klien -> server: stok rotasi berikutnya (hanya pemilik game pass Shop Foresight)
 }
