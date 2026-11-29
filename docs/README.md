@@ -28,5 +28,6 @@ Struktur seragam: Status, Aturan, Kontrak (remote), Terbukti di Studio, Belum te
 | `secret-realm.md` | Secret Realm dan Realm Token (M12) |
 | `season-pass.md` | Season Pass (M12) |
 | `m13-release-readiness.md` | UI responsif, petunjuk status, simulasi misi 20 seed (M13) |
+| `m14-resilience.md` | uji 2 pemain, audit anti-eksploit lintas sistem, perbaikan (M14) |
 
 Mengubah angka di `src/shared/Data`? Jalankan `./tools/build_playground.sh`, lalu buka `docs/playground/index.html` di browser.
