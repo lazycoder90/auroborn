@@ -16,6 +16,7 @@ local Mutations = require(Shared:WaitForChild("Data"):WaitForChild("Mutations"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local SpiritVein = require(Shared:WaitForChild("Data"):WaitForChild("SpiritVein"))
 
+local UiScale = require(script.Parent.UiScale)
 local WorldEvents = {}
 
 local localPlayer = Players.LocalPlayer
@@ -26,6 +27,7 @@ function WorldEvents.start()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 10
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
+	UiScale.attach(gui)
 
 	local banner = Instance.new("TextLabel")
 	banner.AnchorPoint = Vector2.new(0.5, 0)

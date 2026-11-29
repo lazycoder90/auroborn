@@ -4424,6 +4424,15 @@ do
 	-- Pemegang jatah 16 jam
 	local pl = RM.offlineAllowance(0, 0, NOW, 20 * 3600, 16 * 3600)
 	check(pl == 16 * 3600, "game pass offline 16 jam: kapasitas 16 jam")
+	check(
+		RM.offlineBank(0, 0, NOW, CAP) == CAP and RM.offlineBank(0, NOW, NOW, CAP) == 0,
+		"offlineBank: profil baru penuh, baru dipakai 0"
+	)
+	check(
+		approx(RM.offlineBank(0, NOW, NOW + 8 * 3600, CAP), CAP / 3, 1e-9)
+			and RM.offlineBank(0 / 0, NOW, NOW + 100, CAP) >= 0,
+		"offlineBank: terisi 1/3 per 8 jam, NaN aman"
+	)
 
 	-- Sanitasi memuat memuat field M12 apa adanya (bug nyata: dulu field baru terhapus saat repair membangun ulang routine).
 	do
@@ -4941,6 +4950,30 @@ do
 	check(
 		type(missing.season) == "table" and missing.season.points == 0,
 		"repair: profil lama tanpa musim diberi default"
+	)
+end
+
+-- M13: skala UI responsif
+do
+	print("")
+	print("UiScale")
+	local USM = shared("UiScaleMath")
+	check(
+		USM.scaleFor(1920, 1080) == 1 and USM.scaleFor(900, 620) == 1,
+		"layar desain/besar: skala 1"
+	)
+	check(
+		approx(USM.scaleFor(800, 360), 360 / 620, 1e-9),
+		"ponsel landscape 800x360: skala mengikuti tinggi"
+	)
+	check(
+		approx(USM.scaleFor(600, 844), 600 / 900, 1e-9) and USM.scaleFor(390, 844) == USM.MinScale,
+		"portrait: skala mengikuti lebar, ponsel sempit dibatasi MinScale"
+	)
+	check(USM.scaleFor(100, 100) == USM.MinScale, "layar sangat kecil: dibatasi MinScale")
+	check(
+		USM.scaleFor(0, 500) == 1 and USM.scaleFor(0 / 0, 500) == 1 and USM.scaleFor(-5, 5) == 1,
+		"ukuran tak valid: skala 1"
 	)
 end
 

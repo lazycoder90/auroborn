@@ -44,6 +44,21 @@ function RoutineMath.offlineQi(
 	return math.min(raw, Realms.getTier(tier).totalQi * Config.OfflineTierCapFraction)
 end
 
+-- Detik offline yang tersedia sekarang di jatah bergulir (untuk ditampilkan dan dipakai offlineAllowance).
+function RoutineMath.offlineBank(
+	credit: number,
+	creditAt: number,
+	now: number,
+	capSeconds: number?
+): number
+	local cap = capSeconds or Config.OfflineQiCapSeconds
+	if type(credit) ~= "number" or credit ~= credit or credit < 0 then
+		credit = 0
+	end
+	local elapsed = if creditAt <= 0 then math.huge elseif now >= creditAt then now - creditAt else 0
+	return math.min(cap, credit + elapsed * cap / Config.OfflineCreditRefillSeconds)
+end
+
 -- Jatah detik offline bergulir (token bucket): kapasitas `capSeconds`, terisi penuh dalam OfflineCreditRefillSeconds waktu NYATA
 -- (online maupun offline). Mengembalikan (detik yang dibayar, jatah baru). Di bawah MinOfflineSeconds: (0, jatah lama), tanpa
 -- memakai jatah. `creditAt` <= 0 (profil lama/baru) = jatah penuh. Jam mundur dianggap tanpa waktu berlalu.
@@ -61,8 +76,7 @@ function RoutineMath.offlineAllowance(
 	if type(away) ~= "number" or away ~= away or away < Config.MinOfflineSeconds then
 		return 0, credit
 	end
-	local elapsed = if creditAt <= 0 then math.huge elseif now >= creditAt then now - creditAt else 0
-	local available = math.min(cap, credit + elapsed * cap / Config.OfflineCreditRefillSeconds)
+	local available = RoutineMath.offlineBank(credit, creditAt, now, cap)
 	local paid = math.min(away, available)
 	if paid < Config.MinOfflineSeconds then
 		return 0, credit

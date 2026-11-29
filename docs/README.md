@@ -7,6 +7,7 @@
 | Daftar tugas rilis (yang butuh place, perangkat, Robux, aset pemilik) | `docs/release-checklist.md` |
 | Aturan proyek, perintah verifikasi, kebijakan git | `CLAUDE.md` |
 | Rencana milestone M0-M12 dan keputusan pemilik | `~/.claude/plans/pasted-content-id-69ad-berikan-saya-reactive-whisper.md` (di luar repo) |
+| Kesiapan rilis terbatas (M13) | `docs/design/m13-release-readiness.md` |
 | Alat | `tools/`: `test/run.luau`, `typecheck.sh`, `balance.luau`, `simulate.luau`, `simulate_avg.sh`, `release_check.luau`, `export_docs.luau`, `build_playground.sh` |
 
 Mengubah angka di `src/shared/Data`? Jalankan `./tools/build_playground.sh`, lalu buka `docs/playground/index.html` di browser.

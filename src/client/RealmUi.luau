@@ -280,6 +280,19 @@ function RealmUi.start()
 		end
 	end)
 
+	-- Petunjuk sekali per sesi: ada realm terbuka yang bisa dimasuki pemain ini.
+	task.delay(10, function()
+		local ok, result = pcall(function()
+			return Remotes.func("GetRealm"):InvokeServer()
+		end)
+		if ok and result and result.active then
+			local tier = localPlayer:GetAttribute("Tier")
+			if type(tier) == "number" and tier >= result.minTier then
+				say(`Secret Realm open: {result.name}! Press G (gate is in the hub, north).`)
+			end
+		end
+	end)
+
 	task.spawn(function()
 		while true do
 			task.wait(1)

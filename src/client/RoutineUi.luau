@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Missions = require(Shared:WaitForChild("Data"):WaitForChild("Missions"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local ProductMath = require(Shared:WaitForChild("ProductMath"))
 local RoutineMath = require(Shared:WaitForChild("RoutineMath"))
 local TutorialMath = require(Shared:WaitForChild("TutorialMath"))
 local GardenState = require(script.Parent.GardenState)
@@ -93,10 +94,16 @@ function RoutineUi.start()
 			table.clear(progressLabels)
 			local order = 1
 			local nextReward = RoutineMath.loginReward(routine.streak + 1)
+			local bank = RoutineMath.offlineBank(
+				routine.offlineCredit,
+				routine.offlineCreditAt,
+				os.time(),
+				ProductMath.offlineCapSeconds(data.monetization)
+			)
 			subtitle.Text =
-				`Login streak: {routine.streak} day(s). Tomorrow: {nextReward.stones} stones{if nextReward.egg
+				`Streak {routine.streak}d. Tomorrow: {nextReward.stones} stones{if nextReward.egg
 					then " + a rare egg"
-					else ""}.`
+					else ""}. Offline bank: {string.format("%.1f", bank / 3600)}h`
 
 			for _, setName in { "daily", "weekly" } do
 				local set = if setName == "daily" then routine.daily else routine.weekly

@@ -276,6 +276,16 @@ function SeasonUi.start()
 		end
 	end)
 
+	-- Petunjuk sekali per sesi: ada musim berjalan.
+	task.delay(16, function()
+		local ok, result = pcall(function()
+			return Remotes.func("GetSeason"):InvokeServer()
+		end)
+		if ok and result and result.active then
+			say(`{result.name}: earn points from quests and logins. Press H.`)
+		end
+	end)
+
 	task.spawn(function()
 		while true do
 			task.wait(1)

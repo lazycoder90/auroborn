@@ -96,6 +96,7 @@ local REASONS: { [string]: string } = {
 }
 
 local UiKit = require(script.Parent.UiKit)
+local UiScale = require(script.Parent.UiScale)
 local PANEL_BG, PANEL_STROKE, TEXT, MUTED =
 	UiKit.PANEL_BG, UiKit.PANEL_STROKE, UiKit.TEXT, UiKit.MUTED
 local create, panelFrame, clearList, sectionHeader =
@@ -122,6 +123,7 @@ function GardenUi.start()
 		{ Name = "GardenUi", ResetOnSpawn = false, DisplayOrder = 11 },
 		localPlayer:WaitForChild("PlayerGui")
 	)
+	UiScale.attach(gui) -- ponsel: perkecil seluruh antarmuka agar panel muat
 
 	-- Panel statistik (kiri atas)
 	local stats = create("Frame", {

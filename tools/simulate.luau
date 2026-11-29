@@ -83,6 +83,7 @@ local FurnaceActions = shared("FurnaceActions")
 local CultivationMath = shared("CultivationMath")
 local EggMath = shared("EggMath")
 local RoutineMath = shared("RoutineMath")
+local MissionsData = shared("Data/Missions")
 local ShopMath = shared("ShopMath")
 local SeededRandom = shared("Util/SeededRandom")
 
@@ -573,6 +574,29 @@ for tick = 0, MAX_DAYS * ticksPerDay do
 	else
 		-- Offline: timer tetap berjalan; Qi offline dibayar sekali saat kembali (dihitung di awal sesi berikutnya)
 		-- Tetapi hanya sekali per kembali; tick pertama sesi berikutnya (tickInDay == 0) menghitungnya.
+	end
+
+	-- Misi dan login (M13, `missions=1`): pemain aktif mengklaim 3 misi harian tiap hari, 3 mingguan tiap 7 hari, dan hadiah login.
+	-- Qi hadiah = pecahan x biaya level SAAT klaim (seperti RoutineActions.applyReward); `mscale=` mengalikan pecahan (uji nilai lama).
+	if overrides.missions == 1 and active and tickInDay == 0 then
+		local function avgFraction(pool)
+			local sum, n = 0, 0
+			for _, m in pool do
+				if m.minTier <= st.tier then
+					sum += m.reward.qiFraction
+					n += 1
+				end
+			end
+			return if n > 0 then sum / n else 0
+		end
+		local scale = overrides.mscale or 1
+		local cost = CultivationMath.cost({ tier = st.tier, level = st.level, qi = st.qi })
+		local login = MissionsData.Login[(day % 7) + 1].qiFraction
+		local fraction = MissionsData.DailyCount * avgFraction(MissionsData.Daily) + login
+		if day % 7 == 0 then
+			fraction += MissionsData.WeeklyCount * avgFraction(MissionsData.Weekly)
+		end
+		addQi(st, fraction * scale * cost, "misi")
 	end
 
 	-- Kembali dari offline (M12): `sessions=N` kembali per hari (N-1 login singkat di tengah jendela offline), tunduk jatah bergulir.

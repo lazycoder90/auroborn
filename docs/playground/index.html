@@ -571,7 +571,7 @@ const REM = [["DataUpdated", "S→K", "snapshot data pemain"], ["CultivationUpda
   ["ShopStock / ActionResult", "S→K", "stok dan hasil aksi"], ["GetData, GetCultivation, AttemptBreakthrough", "fungsi", "kueri awal"], ["GetKingBoard, GetShopStock, GetNextStock", "fungsi", "papan King, stok toko"]];
 table($("remoteTable"), ["Remote", "Arah", "Isi"], REM);
 table($("toolTable"), ["Perintah", "Gunanya"], [["lune run tools/test/run.luau", "tes logika murni (data, kultivasi, ekonomi, fuzz)"], ["./tools/typecheck.sh", "pemeriksaan tipe penuh terhadap API Roblox"],
-  ["lune run tools/balance.luau", "batas atas Qi/jam per sumber"], ["lune run tools/simulate.luau [jam/hari] [hari maks] [med= off= cap= pill= beast= seed=]", "simulasi pemain teladan"],
+  ["lune run tools/balance.luau", "batas atas Qi/jam per sumber"], ["lune run tools/simulate.luau [jam/hari] [hari maks] [med= off= cap= pill= beast= seed= sessions= refill= missions= mscale=]", "simulasi pemain teladan"],
   ["./tools/simulate_avg.sh", "rata-rata 5 seed"], ["lune run tools/release_check.luau", "pemeriksaan sebelum rilis (ID produk, kunci uji, rahasia)"], ["lune run tools/export_docs.luau", "ekspor data untuk halaman ini"], ["rojo serve (port 34900)", "sinkron ke Studio"]]);
 
 // ---- Status

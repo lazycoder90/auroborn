@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local UiScale = require(script.Parent.UiScale)
 
 local CultivationHud = {}
 
@@ -72,6 +73,7 @@ function CultivationHud.start()
 		ResetOnSpawn = false,
 		DisplayOrder = 10,
 	}, localPlayer:WaitForChild("PlayerGui"))
+	UiScale.attach(gui)
 
 	local panel = create("Frame", {
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -150,6 +152,22 @@ function CultivationHud.start()
 		TextStrokeTransparency = 0.5,
 		Text = "",
 	}, gui)
+
+	local reducedLabel = create("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -168),
+		Size = UDim2.fromOffset(380, 20),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		TextSize = 13,
+		TextColor3 = Color3.fromRGB(255, 170, 120),
+		TextStrokeTransparency = 0.6,
+		Text = "Meditation is tiring today: reduced Qi until 00:00 UTC",
+		Visible = false,
+	}, gui)
+	localPlayer:GetAttributeChangedSignal("MeditateReduced"):Connect(function()
+		reducedLabel.Visible = localPlayer:GetAttribute("MeditateReduced") == true
+	end)
 
 	local current: Snapshot? = nil
 	local toastToken = 0

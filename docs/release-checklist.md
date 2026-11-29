@@ -89,7 +89,7 @@ Sudah (di Studio, mesin pengembang): uji 8 pemain tingkat 8 (semua aura terberat
 tidak ada galat. FPS klien di uji itu **tidak representatif** (8 klien Studio di satu mesin).
 Sudah (kode): LOD aura (`AuraLod`): ponsel maksimal 3 aura penuh + 4 ringan, kualitas grafis rendah 2 + 3, lebih dari 150 stud tanpa aura. Teruji di Lune.
 - [ ] [PEMILIK] Uji di perangkat sungguhan: ponsel Android/iOS kelas bawah, tablet, dan PC. Ukur FPS dengan 8 pemain (undang teman atau akun uji) di hub saat semua tingkat 8.
-- [ ] [PEMILIK] Orientasi layar dan sentuh: semua panel (Bag, Toko, Tungku, Altar, Quests, Store, Ranking, Elder) muat di layar ponsel kecil; tombol E/B/R/P/Q/L/K punya tombol sentuh? **Saat ini banyak aksi hanya via papan ketik (B, R, Q, P, L, K, M)**; tombol di layar ada untuk Bag/Harvest/Quests/Store/Ranking/Elder/Meditate/Breakthrough, prompt E lewat ProximityPrompt (sentuh otomatis).
+- [ ] [PEMILIK] (M13: skala UI responsif sudah ada, 0,5..1; nilai apakah nyaman di ponsel kecil) Orientasi layar dan sentuh: semua panel (Bag, Toko, Tungku, Altar, Quests, Store, Ranking, Elder) muat di layar ponsel kecil; tombol E/B/R/P/Q/L/K punya tombol sentuh? **Saat ini banyak aksi hanya via papan ketik (B, R, Q, P, L, K, M)**; tombol di layar ada untuk Bag/Harvest/Quests/Store/Ranking/Elder/Meditate/Breakthrough, prompt E lewat ProximityPrompt (sentuh otomatis).
 - [ ] [PEMILIK] Uji `Settings > Graphics Quality` rendah: aura berkurang, tidak ada galat.
 
 ## 6. Aset dan tampilan [PEMILIK]
