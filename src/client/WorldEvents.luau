@@ -83,7 +83,7 @@ function WorldEvents.start()
 			text.Font = Enum.Font.GothamBold
 			text.TextSize = 15
 			text.TextColor3 = Color3.fromRGB(170, 235, 255)
-			text.TextStrokeTransparency = 0.4
+			text.TextStrokeTransparency = 0.15
 			text.TextWrapped = true
 			text.Parent = board
 			veinLabel = text

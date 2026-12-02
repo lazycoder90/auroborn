@@ -5171,6 +5171,108 @@ do
 	)
 end
 
+-- Tema cuaca siang cerah & batas kehalusan tint fenomena
+do
+	print("Tema cuaca siang cerah")
+	local WT = shared("Data/WorldTheme")
+	local PhenDay = shared("Data/Phenomena")
+
+	local function validRgb(c): boolean
+		return type(c) == "table"
+			and #c == 3
+			and type(c[1]) == "number"
+			and type(c[2]) == "number"
+			and type(c[3]) == "number"
+			and c[1] >= 0
+			and c[1] <= 255
+			and c[2] >= 0
+			and c[2] <= 255
+			and c[3] >= 0
+			and c[3] <= 255
+	end
+	local function meanRgb(c): number
+		return (c[1] + c[2] + c[3]) / 3
+	end
+
+	check(
+		WT.Lighting.clockTime >= 9 and WT.Lighting.clockTime <= 16,
+		`waktu dunia siang cerah ({WT.Lighting.clockTime})`
+	)
+	check(WT.Lighting.brightness >= 2, `kecerahan matahari siang >= 2 ({WT.Lighting.brightness})`)
+	check(
+		validRgb(WT.Lighting.ambient) and meanRgb(WT.Lighting.ambient) >= 120,
+		"ambient siang terang dan valid"
+	)
+	check(
+		validRgb(WT.Lighting.outdoorAmbient) and meanRgb(WT.Lighting.outdoorAmbient) >= 140,
+		"outdoorAmbient siang terang dan valid"
+	)
+	check(validRgb(WT.Lighting.colorShiftTop), "colorShiftTop valid")
+	check(
+		WT.Sky.sunAngularSize > 0 and WT.Sky.celestialBodiesShown == true,
+		"matahari langit siang ditampilkan"
+	)
+	check(
+		WT.Atmosphere.density <= 0.25 and WT.Atmosphere.haze <= 0.6,
+		`atmosfer siang bebas kabut pekat (density={WT.Atmosphere.density}, haze={WT.Atmosphere.haze})`
+	)
+	check(
+		validRgb(WT.Atmosphere.color)
+			and meanRgb(WT.Atmosphere.color) >= 160
+			and validRgb(WT.Atmosphere.decay)
+			and meanRgb(WT.Atmosphere.decay) >= 140,
+		"warna atmosfer siang terang dan valid"
+	)
+	check(
+		WT.Bloom.intensity >= 0
+			and WT.Bloom.intensity <= 0.5
+			and WT.Bloom.size > 0
+			and WT.Bloom.threshold >= 0.9,
+		"pengaturan Bloom siang tidak menyilaukan"
+	)
+	check(
+		WT.ColorCorrection.brightness >= 0
+			and validRgb(WT.ColorCorrection.tintColor)
+			and meanRgb(WT.ColorCorrection.tintColor) >= 220,
+		"ColorCorrection siang terang dan valid"
+	)
+	check(
+		WT.Lamp.lightEnabled == false and WT.Lamp.lightBrightness == 0,
+		"sorot lampu jalan dimatikan di siang hari"
+	)
+	check(validRgb(WT.Lamp.postColor) and validRgb(WT.Lamp.bulbColor), "warna lentera valid")
+	for key, rgb in WT.Palette do
+		check(validRgb(rgb), `palet dunia '{key}' RGB valid`)
+	end
+	check(meanRgb(WT.Palette.seaFloor) >= 140, "lantai bawah pulau terang (tidak hitam malam)")
+
+	for _, ph in PhenDay.List do
+		check(
+			ph.tintAmount >= 0 and ph.tintAmount <= 0.2,
+			`fenomena {ph.id}: tintAmount halus di siang hari ({ph.tintAmount})`
+		)
+		local rHex, gHex, bHex = string.match(ph.tint, "^#(%x%x)(%x%x)(%x%x)$")
+		local r = tonumber(rHex or "", 16)
+		local g = tonumber(gHex or "", 16)
+		local b = tonumber(bHex or "", 16)
+		check(r ~= nil and g ~= nil and b ~= nil, `fenomena {ph.id}: format hex tint valid`)
+		if r ~= nil and g ~= nil and b ~= nil then
+			-- WorldEvents mencampur putih (255) dengan tint sebesar tintAmount.
+			local effR = 255 + (r - 255) * ph.tintAmount
+			local effG = 255 + (g - 255) * ph.tintAmount
+			local effB = 255 + (b - 255) * ph.tintAmount
+			local effMean = (effR + effG + effB) / 3
+			local maxDrop = math.max(255 - effR, 255 - effG, 255 - effB)
+			local meanStr = string.format("%.1f", effMean)
+			local dropStr = string.format("%.1f", maxDrop)
+			check(effMean >= 225, `fenomena {ph.id}: tint efektif terang (mean={meanStr})`)
+			if ph.id ~= "clear" then
+				check(maxDrop >= 15, `fenomena {ph.id}: rona efektif terlihat ({dropStr})`)
+			end
+		end
+	end
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

@@ -34,7 +34,7 @@ Phenomena.List = {
 		mutationId = "dewy",
 		mutationChance = 0.12,
 		tint = "#7FB8FF",
-		tintAmount = 0.25,
+		tintAmount = 0.14,
 	},
 	{
 		id = "blood_moon",
@@ -43,8 +43,8 @@ Phenomena.List = {
 		durationSeconds = 300,
 		mutationId = "crimson",
 		mutationChance = 0.10,
-		tint = "#FF4A4A",
-		tintAmount = 0.35,
+		tint = "#FF6B6B",
+		tintAmount = 0.14,
 	},
 	{
 		id = "aurora",
@@ -53,8 +53,8 @@ Phenomena.List = {
 		durationSeconds = 300,
 		mutationId = "prismatic",
 		mutationChance = 0.08,
-		tint = "#9CFFD0",
-		tintAmount = 0.25,
+		tint = "#7FFFD4",
+		tintAmount = 0.14,
 	},
 	{
 		id = "thunderstorm",
@@ -63,8 +63,8 @@ Phenomena.List = {
 		durationSeconds = 240,
 		mutationId = "stormcharged",
 		mutationChance = 0.08,
-		tint = "#6C6CC8",
-		tintAmount = 0.35,
+		tint = "#7B8CFF",
+		tintAmount = 0.16,
 	},
 	{
 		id = "eclipse",
@@ -73,8 +73,8 @@ Phenomena.List = {
 		durationSeconds = 180,
 		mutationId = "umbral",
 		mutationChance = 0.05,
-		tint = "#5A2A8A",
-		tintAmount = 0.45,
+		tint = "#9B72FF",
+		tintAmount = 0.18,
 	},
 } :: { Phenomenon }
 

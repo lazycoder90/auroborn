@@ -96,7 +96,7 @@ local function createLabel(part: BasePart): TextLabel
 	label.Font = Enum.Font.GothamBold
 	label.TextSize = 15
 	label.TextColor3 = Color3.fromRGB(240, 232, 255)
-	label.TextStrokeTransparency = 0.4
+	label.TextStrokeTransparency = 0.15
 	label.TextWrapped = true
 	label.Text = ""
 	label.Parent = gui

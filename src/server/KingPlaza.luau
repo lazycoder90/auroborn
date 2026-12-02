@@ -3,11 +3,19 @@
 -- dan dinding Hall of Kings. Hanya tampilan; keputusan ada di King.luau. Dibangun sekali; isi diperbarui lewat set*.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+
+local WorldTheme = require(ReplicatedStorage.Shared.Data.WorldTheme)
 
 local KingPlaza = {}
 
 local GOLD = Color3.fromRGB(235, 185, 60)
+local PEDESTAL_COLOR = Color3.fromRGB(
+	WorldTheme.Palette.kingPedestal[1],
+	WorldTheme.Palette.kingPedestal[2],
+	WorldTheme.Palette.kingPedestal[3]
+)
 
 local root: Folder? = nil
 local boardLabel: TextLabel? = nil
@@ -79,7 +87,7 @@ local function pedestal(slot: number, position: Vector3, radius: number, height:
 		Size = Vector3.new(height, radius * 2, radius * 2),
 		CFrame = CFrame.new(position.X, height / 2, position.Z) * CFrame.Angles(0, 0, math.rad(90)),
 		Anchored = true,
-		Color = Color3.fromRGB(70, 64, 92),
+		Color = PEDESTAL_COLOR,
 		Material = Enum.Material.Marble,
 	}, root)
 	make("Part", {
@@ -107,7 +115,7 @@ local function pedestal(slot: number, position: Vector3, radius: number, height:
 		Font = Enum.Font.GothamBold,
 		TextSize = 15,
 		TextColor3 = Color3.fromRGB(255, 232, 160),
-		TextStrokeTransparency = 0.3,
+		TextStrokeTransparency = 0.15,
 		TextWrapped = true,
 		Text = "",
 	}, gui)
@@ -246,7 +254,7 @@ function KingPlaza.celebrate()
 	}, attachment)
 	make(
 		"PointLight",
-		{ Color = Color3.fromRGB(255, 225, 140), Brightness = 6, Range = 40 },
+		{ Color = Color3.fromRGB(255, 225, 140), Brightness = 1.5, Range = 40 },
 		attachment
 	)
 	emitter:Emit(160)

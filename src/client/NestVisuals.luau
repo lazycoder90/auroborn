@@ -44,7 +44,7 @@ local function createView(mound: BasePart, beastId: string): View
 	label.Font = Enum.Font.GothamBold
 	label.TextSize = 15
 	label.TextColor3 = Color3.fromRGB(255, 240, 200)
-	label.TextStrokeTransparency = 0.4
+	label.TextStrokeTransparency = 0.15
 	label.TextWrapped = true
 	label.Parent = gui
 
@@ -133,7 +133,7 @@ local function updateCarryMarker(player: Player)
 		text.Font = Enum.Font.GothamBold
 		text.TextSize = 16
 		text.TextColor3 = Color3.fromRGB(255, 232, 150)
-		text.TextStrokeTransparency = 0.3
+		text.TextStrokeTransparency = 0.15
 		text.Text = "Carrying an egg"
 		text.Parent = gui
 	elseif type(carrying) ~= "string" and marker then

@@ -1,5 +1,5 @@
 --!strict
--- Dunia permainan: suasana senja, hub (kios toko + lapak jual), 8 pulau pemain di cincin, jembatan.
+-- Dunia permainan: suasana siang cerah, hub (kios toko + lapak jual), 8 pulau pemain di cincin, jembatan.
 -- Dibangun dari kode (bisa diulang). Server hanya membuat struktur dan mengatur ATRIBUT petak;
 -- gambar tanaman, label, dan prompt digambar klien (client/PlotVisuals) dari atribut itu.
 --
@@ -32,6 +32,11 @@ local Furnace = require(ReplicatedStorage.Shared.Data.Furnace)
 local EggActions = require(ReplicatedStorage.Shared.EggActions)
 local FurnaceActions = require(ReplicatedStorage.Shared.FurnaceActions)
 local NestData = require(ReplicatedStorage.Shared.Data.Nest)
+local WorldTheme = require(ReplicatedStorage.Shared.Data.WorldTheme)
+
+local function rgb(c: WorldTheme.Rgb): Color3
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
 
 local ISLAND_COUNT = Config.MaxPlayers
 local HUB_RADIUS = 35
@@ -72,13 +77,13 @@ local function block(
 	}, parent)
 end
 
--- Lampu tiang: tiang + bola neon + cahaya hangat.
+-- Lentera tiang: ornamen tiang + bola kaca lentera (tanpa sorot lampu berlebih di siang hari).
 local function lamp(parent: Instance, position: Vector3)
 	block(
 		"LampPost",
 		Vector3.new(0.8, 8, 0.8),
 		CFrame.new(position + Vector3.new(0, 4, 0)),
-		Color3.fromRGB(40, 36, 52),
+		rgb(WorldTheme.Lamp.postColor),
 		Enum.Material.Metal,
 		parent
 	)
@@ -87,53 +92,70 @@ local function lamp(parent: Instance, position: Vector3)
 		Shape = Enum.PartType.Ball,
 		Size = Vector3.new(2, 2, 2),
 		CFrame = CFrame.new(position + Vector3.new(0, 8.6, 0)),
-		Color = Color3.fromRGB(255, 200, 120),
-		Material = Enum.Material.Neon,
+		Color = rgb(WorldTheme.Lamp.bulbColor),
+		Material = Enum.Material.SmoothPlastic,
 		Anchored = true,
 		CanCollide = false,
 	}, parent)
-	make(
-		"PointLight",
-		{ Color = Color3.fromRGB(255, 190, 120), Brightness = 1.4, Range = 30, Shadows = false },
-		bulb
-	)
+	make("PointLight", {
+		Color = rgb(WorldTheme.Lamp.bulbColor),
+		Brightness = WorldTheme.Lamp.lightBrightness,
+		Enabled = WorldTheme.Lamp.lightEnabled,
+		Range = 30,
+		Shadows = false,
+	}, bulb)
 end
 
 local function setupLighting()
-	Lighting.ClockTime = 19.3
-	Lighting.Brightness = 1.6
-	Lighting.Ambient = Color3.fromRGB(70, 66, 108)
-	Lighting.OutdoorAmbient = Color3.fromRGB(86, 80, 128)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 176, 140)
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.6
-	Lighting.GlobalShadows = true
+	local lightCfg = WorldTheme.Lighting
+	Lighting.ClockTime = lightCfg.clockTime
+	Lighting.Brightness = lightCfg.brightness
+	Lighting.Ambient = rgb(lightCfg.ambient)
+	Lighting.OutdoorAmbient = rgb(lightCfg.outdoorAmbient)
+	Lighting.ColorShift_Top = rgb(lightCfg.colorShiftTop)
+	Lighting.EnvironmentDiffuseScale = lightCfg.environmentDiffuseScale
+	Lighting.EnvironmentSpecularScale = lightCfg.environmentSpecularScale
+	Lighting.GlobalShadows = lightCfg.globalShadows
 
-	for _, name in { "AuroAtmosphere", "AuroBloom", "AuroColor" } do
-		local old = Lighting:FindFirstChild(name)
-		if old then
-			old:Destroy()
+	-- Bersihkan Sky, Atmosphere, dan PostEffect bawaan template Studio agar Auro* menjadi efek aktif tunggal.
+	for _, child in Lighting:GetChildren() do
+		if
+			(child:IsA("Sky") or child:IsA("Atmosphere") or child:IsA("PostEffect"))
+			and child.Name ~= "PhenomenonTint"
+			and child.Name ~= "BreakthroughCC"
+		then
+			child:Destroy()
 		end
 	end
+	make("Sky", {
+		Name = "AuroSky",
+		SunAngularSize = WorldTheme.Sky.sunAngularSize,
+		CelestialBodiesShown = WorldTheme.Sky.celestialBodiesShown,
+	}, Lighting)
+	local atmCfg = WorldTheme.Atmosphere
 	make("Atmosphere", {
 		Name = "AuroAtmosphere",
-		Density = 0.32,
-		Offset = 0.2,
-		Color = Color3.fromRGB(150, 128, 190),
-		Decay = Color3.fromRGB(92, 70, 128),
-		Glare = 0.5,
-		Haze = 1.6,
+		Density = atmCfg.density,
+		Offset = atmCfg.offset,
+		Color = rgb(atmCfg.color),
+		Decay = rgb(atmCfg.decay),
+		Glare = atmCfg.glare,
+		Haze = atmCfg.haze,
 	}, Lighting)
-	make(
-		"BloomEffect",
-		{ Name = "AuroBloom", Intensity = 0.45, Size = 24, Threshold = 0.95 },
-		Lighting
-	)
+	local bloomCfg = WorldTheme.Bloom
+	make("BloomEffect", {
+		Name = "AuroBloom",
+		Intensity = bloomCfg.intensity,
+		Size = bloomCfg.size,
+		Threshold = bloomCfg.threshold,
+	}, Lighting)
+	local ccCfg = WorldTheme.ColorCorrection
 	make("ColorCorrectionEffect", {
 		Name = "AuroColor",
-		Saturation = 0.12,
-		Contrast = 0.08,
-		TintColor = Color3.fromRGB(236, 226, 255),
+		Brightness = ccCfg.brightness,
+		Saturation = ccCfg.saturation,
+		Contrast = ccCfg.contrast,
+		TintColor = rgb(ccCfg.tintColor),
 	}, Lighting)
 end
 
@@ -142,7 +164,7 @@ local function buildSign(island: Model, localCFrame: CFrame): TextLabel
 		"Sign",
 		Vector3.new(14, 5, 0.6),
 		localCFrame,
-		Color3.fromRGB(36, 32, 50),
+		rgb(WorldTheme.Palette.signWood),
 		Enum.Material.Wood,
 		island
 	)
@@ -150,13 +172,14 @@ local function buildSign(island: Model, localCFrame: CFrame): TextLabel
 		Face = Enum.NormalId.Front,
 		SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
 		PixelsPerStud = 40,
+		LightInfluence = 0,
 	}, sign)
 	return make("TextLabel", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBold,
 		TextScaled = true,
-		TextColor3 = Color3.fromRGB(240, 232, 255),
+		TextColor3 = rgb(WorldTheme.Palette.signText),
 		Text = "Empty island",
 	}, gui)
 end
@@ -176,19 +199,18 @@ local function buildIsland(index: number, folder: Folder): Island
 		"Base",
 		Vector3.new(ISLAND_SIZE, 2, ISLAND_SIZE),
 		frame * CFrame.new(0, -1, 0),
-		Color3.fromRGB(58, 54, 78),
-		Enum.Material.Slate,
+		rgb(WorldTheme.Palette.islandBase),
+		Enum.Material.Grass,
 		model
 	)
 	block(
 		"Rim",
 		Vector3.new(ISLAND_SIZE + 2, 0.6, ISLAND_SIZE + 2),
 		frame * CFrame.new(0, -0.4, 0),
-		Color3.fromRGB(110, 90, 160),
-		Enum.Material.Neon,
+		rgb(WorldTheme.Palette.islandRim),
+		Enum.Material.Cobblestone,
 		model
-	).Transparency =
-		0.7
+	)
 
 	-- Petak: 2 baris x 3 kolom. Nomor 1-3 baris depan, 4-6 baris belakang.
 	local plots: { BasePart } = {}
@@ -201,7 +223,7 @@ local function buildIsland(index: number, folder: Folder): Island
 				`Plot_{plotIndex}`,
 				Vector3.new(9, 0.8, 9),
 				frame * CFrame.new(columns[column], 0.4, rows[row]),
-				Color3.fromRGB(74, 50, 38),
+				rgb(WorldTheme.Palette.plotSoil),
 				Enum.Material.Ground,
 				model
 			)
@@ -218,9 +240,9 @@ local function buildIsland(index: number, folder: Folder): Island
 		Anchored = true,
 		Neutral = true,
 		CanCollide = false,
-		Transparency = 0.6,
-		Color = Color3.fromRGB(150, 130, 220),
-		Material = Enum.Material.Neon,
+		Transparency = 0.35,
+		Color = rgb(WorldTheme.Palette.spawnPad),
+		Material = Enum.Material.SmoothPlastic,
 		Duration = 0,
 		TopSurface = Enum.SurfaceType.Smooth,
 	}, model)
@@ -230,7 +252,7 @@ local function buildIsland(index: number, folder: Folder): Island
 		"Furnace",
 		Vector3.new(7, 5, 7),
 		frame * CFrame.new(-17, 2.5, 17),
-		Color3.fromRGB(70, 64, 86),
+		rgb(WorldTheme.Palette.furnaceStone),
 		Enum.Material.Cobblestone,
 		model
 	)
@@ -240,7 +262,7 @@ local function buildIsland(index: number, folder: Folder): Island
 		"FurnaceChimney",
 		Vector3.new(2, 4, 2),
 		frame * CFrame.new(-17, 7, 17),
-		Color3.fromRGB(50, 46, 62),
+		rgb(WorldTheme.Palette.furnaceChimney),
 		Enum.Material.Cobblestone,
 		model
 	)
@@ -259,7 +281,7 @@ local function buildIsland(index: number, folder: Folder): Island
 		"Altar",
 		Vector3.new(6, 3, 6),
 		frame * CFrame.new(19.5, 1.5, 19.5),
-		Color3.fromRGB(84, 78, 104),
+		rgb(WorldTheme.Palette.altarStone),
 		Enum.Material.Slate,
 		model
 	)
@@ -289,7 +311,7 @@ local function buildIsland(index: number, folder: Folder): Island
 		`Bridge_{index}`,
 		Vector3.new(8, 1, outer - inner + 1),
 		CFrame.lookAt(bridgePos, Vector3.new(0, -0.5, 0)),
-		Color3.fromRGB(88, 70, 60),
+		rgb(WorldTheme.Palette.bridge),
 		Enum.Material.WoodPlanks,
 		folder
 	)
@@ -311,7 +333,7 @@ local function buildHub(folder: Folder)
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(2, HUB_RADIUS * 2, HUB_RADIUS * 2),
 		CFrame = CFrame.new(0, -1, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(64, 60, 86),
+		Color = rgb(WorldTheme.Palette.hub),
 		Material = Enum.Material.Slate,
 		Anchored = true,
 	}, folder)
@@ -406,13 +428,13 @@ local function buildHub(folder: Folder)
 		Duration = 0,
 	}, folder)
 
-	-- Lantai gelap jauh di bawah sebagai penangkap jatuh; mencegah jatuh tanpa akhir.
+	-- Lantai biru cerah jauh di bawah sebagai penangkap jatuh; menjaga pemandangan bawah pulau tetap terang.
 	block(
 		"Ground",
 		Vector3.new(1400, 2, 1400),
 		CFrame.new(0, -14, 0),
-		Color3.fromRGB(26, 24, 40),
-		Enum.Material.Slate,
+		rgb(WorldTheme.Palette.seaFloor),
+		Enum.Material.SmoothPlastic,
 		folder
 	)
 end
@@ -604,8 +626,8 @@ function buildNest(folder: Folder, beastId: string, angle: number, color: Color3
 		"NestBase",
 		Vector3.new(26, 2, 26),
 		CFrame.new(center.X, -1, center.Z),
-		Color3.fromRGB(70, 60, 62),
-		Enum.Material.Ground,
+		rgb(WorldTheme.Palette.nestBase),
+		Enum.Material.Grass,
 		model
 	)
 	local bridgeLength = (radius - 13) - HUB_RADIUS + 1
@@ -616,7 +638,7 @@ function buildNest(folder: Folder, beastId: string, angle: number, color: Color3
 			dir * (HUB_RADIUS + bridgeLength / 2 - 0.5) + Vector3.new(0, -0.5, 0),
 			Vector3.new(0, -0.5, 0)
 		),
-		Color3.fromRGB(88, 70, 60),
+		rgb(WorldTheme.Palette.bridge),
 		Enum.Material.WoodPlanks,
 		model
 	)
