@@ -36,6 +36,8 @@ local REASONS: { [string]: string } = {
 	max_tier = "You have reached the peak.",
 	busy = "A breakthrough is already underway.",
 	no_data = "Data is still loading.",
+	stunned = "You are stunned.",
+	flying = "Land first.",
 }
 
 local function format(n: number): string

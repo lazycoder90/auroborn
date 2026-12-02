@@ -20,6 +20,7 @@ local GuardianMath = require(Shared.GuardianMath)
 local MonetizationData = require(Shared.Data.Monetization)
 local NestData = require(Shared.Data.Nest)
 local Remotes = require(Shared.Remotes)
+local Flight = require(script.Parent.Flight)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
 local ProductMath = require(Shared.ProductMath)
@@ -190,6 +191,9 @@ local function onTake(player: Player, beastId: unknown)
 	end
 	if player:GetAttribute("Stunned") == true then
 		return fail("stunned")
+	end
+	if Flight.isFlying(player) then
+		return fail("flying") -- M15: telur dicuri dengan berjalan kaki (penjaga mengejar di darat)
 	end
 	if #data.eggs + #list >= NestData.MaxEggs then
 		return fail("eggs_full")

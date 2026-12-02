@@ -25,6 +25,7 @@ local RoutineActions = require(Shared.RoutineActions)
 local RoutineMath = require(Shared.RoutineMath)
 local SpiritVein = require(script.Parent.SpiritVein)
 local Peak = require(script.Parent.Peak)
+local Flight = require(script.Parent.Flight)
 local MeditationPose = require(Shared.Data.MeditationPose)
 local MeditationPoseMath = require(Shared.MeditationPoseMath)
 
@@ -419,6 +420,11 @@ local function resolveBreakthrough(player: Player, tierFrom: number, unfreeze: (
 end
 
 -- Memulai terobosan. Mengembalikan (dimulai, alasan bila tidak). Hasil datang lewat BreakthroughResult.
+-- Adegan terobosan sedang berjalan (dipakai Flight lewat Main.server).
+function Cultivation.isBusy(player: Player): boolean
+	return breakingThrough[player] == true
+end
+
 function Cultivation.attemptBreakthrough(player: Player): (boolean, string?)
 	local data = PlayerData.get(player)
 	if data == nil then
@@ -430,6 +436,9 @@ function Cultivation.attemptBreakthrough(player: Player): (boolean, string?)
 	-- Pingsan (disambar penjaga) membekukan WalkSpeed; terobosan di tengah pingsan membuat kecepatan pemain macet di 0.
 	if player:GetAttribute("Stunned") == true then
 		return false, "stunned"
+	end
+	if Flight.isFlying(player) then
+		return false, "flying" -- M15: mendarat dulu (adegan membekukan karakter)
 	end
 	local ok, reason = CultivationMath.checkBreakthrough(data, os.time())
 	if not ok then
@@ -490,6 +499,10 @@ function Cultivation.start()
 		end
 		if breakingThrough[player] then
 			notify(player, { action = "meditate", ok = false, reason = "busy" })
+			return
+		end
+		if value and Flight.isFlying(player) then
+			notify(player, { action = "meditate", ok = false, reason = "flying" })
 			return
 		end
 		if value and not isStill(player) then

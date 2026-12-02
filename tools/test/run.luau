@@ -5097,6 +5097,7 @@ do
 		.. fs.readFile("src/server/Elder.luau")
 		.. fs.readFile("src/server/DebugCommands.luau")
 		.. fs.readFile("src/server/Peak.luau")
+		.. fs.readFile("src/server/Flight.luau")
 	local unknown = {}
 	for name in string.gmatch(src, "grantQi%b()") do
 		for quoted in string.gmatch(name, '"([%w_]+)"') do
@@ -5952,6 +5953,141 @@ do
 	check(PM.multiplier(PeakD.MinTier, true) == PeakD.QiMultiplier, "tingkat 8 di puncak: pengali")
 	check(PM.multiplier(PeakD.MinTier - 1, true) == 1, "tingkat 7 di puncak: tanpa pengali")
 	check(PM.multiplier(PeakD.MinTier, false) == 1, "tingkat 8 di luar puncak: tanpa pengali")
+end
+
+------------------------------------------------------------------ M15 Terbang pedang (FlightMath)
+print("")
+print("M15 Terbang pedang")
+do
+	local FD = shared("Data/Flight")
+	local FM = shared("FlightMath")
+	local Realms15 = shared("Data/Realms")
+	local WL = shared("Data/WorldLayout")
+	local RemotesSrc = fs.readFile("src/shared/Remotes.luau")
+
+	check(
+		Realms15.getTier(FD.MinTier).unlocks == "Sword flight",
+		`tingkat {FD.MinTier} membuka "Sword flight"`
+	)
+	check(FD.Speed > 16 and FD.VerticalSpeed > 0, "terbang lebih cepat dari lari (16)")
+	check(FD.MaxY > WL.surfaceY + WL.mountain.height, "batas tinggi di atas puncak gunung")
+	check(FD.MinY < WL.moat.floorY, "batas bawah di bawah dasar sungai")
+	check(string.find(RemotesSrc, '"SetFlying"', 1, true) ~= nil, "remote SetFlying terdaftar")
+
+	local function state(over)
+		local s = {
+			alive = true,
+			tier = FD.MinTier,
+			carrying = false,
+			meditating = false,
+			stunned = false,
+			busy = false,
+			x = 0,
+			y = 5,
+			z = 0,
+		}
+		for k, v in over do
+			s[k] = v
+		end
+		return s
+	end
+	check(FM.canStartFlight(state({})) == true, "tingkat 6 di hub, sehat: boleh terbang")
+	check(select(2, FM.canStartFlight(state({ alive = false }))) == "dead", "mati: dead")
+	check(
+		select(2, FM.canStartFlight(state({ tier = FD.MinTier - 1 }))) == "tier",
+		"tingkat 5: tier"
+	)
+	check(
+		select(2, FM.canStartFlight(state({ carrying = true }))) == "carrying",
+		"bawa telur: carrying"
+	)
+	check(
+		select(2, FM.canStartFlight(state({ meditating = true }))) == "meditating",
+		"meditasi: meditating"
+	)
+	check(select(2, FM.canStartFlight(state({ stunned = true }))) == "stunned", "pingsan: stunned")
+	check(select(2, FM.canStartFlight(state({ busy = true }))) == "busy", "terobosan: busy")
+	check(
+		select(2, FM.canStartFlight(state({ x = WL.hollow.center.x, z = WL.hollow.center.z })))
+			== "realm",
+		"di lubang Realm: realm"
+	)
+	check(
+		select(
+			2,
+			FM.canStartFlight(state({ alive = false, tier = 1, carrying = true, stunned = true }))
+		) == "dead",
+		"urutan alasan: dead sebelum tier/carrying/stunned"
+	)
+	check(
+		select(2, FM.canStartFlight(state({ tier = 1, carrying = true }))) == "tier",
+		"urutan alasan: tier sebelum carrying"
+	)
+	check(
+		not FM.inHollow(
+			WL.hollow.center.x,
+			WL.hollow.center.z + WL.hollow.wallOuterRadius + FD.HollowMargin + 1
+		),
+		"tepat di luar margin lubang: bukan realm"
+	)
+
+	-- clampVelocity
+	local vx, vy, vz = FM.clampVelocity(100, 0, 0, 5)
+	check(approx(vx, FD.Speed, 1e-9) and vz == 0, "mendatar dibatasi Speed")
+	vx, vy, vz = FM.clampVelocity(30, 0, 40, 5)
+	check(
+		approx(math.sqrt(vx * vx + vz * vz), FD.Speed, 1e-9),
+		"mendatar diagonal dibatasi Speed (bukan per sumbu)"
+	)
+	vx, vy, vz = FM.clampVelocity(10, 0, 0, 5)
+	check(vx == 10, "di bawah batas: tidak diubah")
+	vx, vy, vz = FM.clampVelocity(0, 999, 0, 5)
+	check(vy == FD.VerticalSpeed, "naik dibatasi VerticalSpeed")
+	vx, vy, vz = FM.clampVelocity(0, -999, 0, 5)
+	check(vy == -FD.VerticalSpeed, "turun dibatasi VerticalSpeed")
+	vx, vy, vz = FM.clampVelocity(0 / 0, math.huge, -math.huge, 5)
+	check(vx == 0 and vy == 0 and vz == 0, "NaN/inf = 0")
+	vx, vy, vz = FM.clampVelocity(0, 10, 0, FD.MaxY)
+	check(vy == 0, "di batas tinggi: tidak naik")
+	vx, vy, vz = FM.clampVelocity(0, -10, 0, FD.MaxY)
+	check(vy == -10, "di batas tinggi: masih boleh turun")
+	vx, vy, vz = FM.clampVelocity(0, -10, 0, FD.MinY)
+	check(vy == 0, "di batas bawah: tidak turun")
+
+	-- shouldEndFlight
+	check(FM.shouldEndFlight(state({})) == false, "terbang normal: lanjut")
+	check(select(2, FM.shouldEndFlight(state({ alive = false }))) == "dead", "mati: berhenti")
+	check(
+		select(2, FM.shouldEndFlight(state({ carrying = true }))) == "carrying",
+		"dapat telur: berhenti"
+	)
+	check(
+		select(2, FM.shouldEndFlight(state({ stunned = true }))) == "stunned",
+		"pingsan: berhenti"
+	)
+	check(select(2, FM.shouldEndFlight(state({ busy = true }))) == "busy", "terobosan: berhenti")
+	check(
+		select(2, FM.shouldEndFlight(state({ meditating = true }))) == "meditating",
+		"meditasi: berhenti"
+	)
+	check(
+		select(2, FM.shouldEndFlight(state({ x = WL.hollow.center.x, z = WL.hollow.center.z })))
+			== "realm",
+		"masuk lubang Realm: berhenti"
+	)
+	check(
+		FM.shouldEndFlight(state({ y = FD.MaxY + FD.HeightTolerance })) == false,
+		"tepat di toleransi tinggi: lanjut"
+	)
+	check(
+		select(2, FM.shouldEndFlight(state({ y = FD.MaxY + FD.HeightTolerance + 0.01 })))
+			== "too_high",
+		"di atas toleransi: too_high"
+	)
+	check(
+		select(2, FM.shouldEndFlight(state({ y = FD.MinY - 1 }))) == "too_low",
+		"jatuh di bawah MinY: too_low"
+	)
 end
 
 print("")

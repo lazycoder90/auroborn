@@ -96,6 +96,7 @@ local REASONS: { [string]: string } = {
 	-- Meditasi (M15)
 	moving = "Stand still on the ground to meditate.",
 	busy = "Wait for the breakthrough to finish.",
+	flying = "Land first.",
 }
 
 local Toast = require(script.Parent.Toast)

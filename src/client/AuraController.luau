@@ -445,6 +445,11 @@ local function updateLod()
 	end
 end
 
+-- Tingkat detail aura pemain ("full" | "lite" | "none"); dipakai FlightController untuk jejak pedang (M15).
+function AuraController.lodOf(player: Player): string
+	return lodOf[player] or "full"
+end
+
 function AuraController.start()
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)

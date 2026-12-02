@@ -15,6 +15,7 @@ local Season = require(script.Parent.Season)
 local SpiritVein = require(script.Parent.SpiritVein)
 local Furnace = require(script.Parent.Furnace)
 local Elder = require(script.Parent.Elder)
+local Flight = require(script.Parent.Flight)
 local King = require(script.Parent.King)
 local Garden = require(script.Parent.Garden)
 local PlayerData = require(script.Parent.PlayerData)
@@ -37,6 +38,9 @@ Phenomenon.start()
 SpiritVein.start()
 Monetization.onChanged = Movement.refresh
 Movement.start()
+Flight.isCarrying = Nest.carryingEgg
+Flight.isBusy = Cultivation.isBusy
+Flight.start()
 Monetization.start()
 Elder.start()
 task.spawn(King.start) -- KingStore.init bisa menunggu DataStore (sampai ~9 dtk): jangan menahan modul lain (audit M14)
