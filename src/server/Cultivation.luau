@@ -6,6 +6,7 @@
 -- sehingga seluruh klien bisa menggambar aura pemain lain tanpa remote tambahan.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
@@ -334,15 +335,42 @@ end
 
 -- Terobosan ---------------------------------------------------------------------------------
 
+-- Membekukan karakter selama adegan dan (M16, keputusan pemilik) membuatnya melayang: akar dijangkar
+-- di server, naik BreakthroughLiftStuds dalam BreakthroughLiftSeconds, lalu berputar pelan dan
+-- berayun sampai hasil. Fungsi balik memulihkan kecepatan, jangkar, dan posisi semula.
 local function freezeCharacter(player: Player): (() -> ())?
-	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if humanoid == nil then
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if humanoid == nil or root == nil or not root:IsA("BasePart") then
 		return nil
 	end
 	local speed, jump = humanoid.WalkSpeed, humanoid.JumpPower
 	humanoid.WalkSpeed = 0
 	humanoid.JumpPower = 0
+
+	local origin = root.CFrame
+	root.Anchored = true
+	local levitating = true
+	task.spawn(function()
+		local t = 0
+		while levitating and root.Parent ~= nil do
+			t += RunService.Heartbeat:Wait()
+			local rise = math.clamp(t / Config.BreakthroughLiftSeconds, 0, 1)
+			local eased = 1 - (1 - rise) * (1 - rise)
+			local bob = math.sin(t * 2) * 0.25 * eased
+			root.CFrame = origin
+				* CFrame.new(0, Config.BreakthroughLiftStuds * eased + bob, 0)
+				* CFrame.Angles(0, t * 0.5, 0)
+		end
+	end)
+
 	return function()
+		levitating = false
+		if root.Parent then
+			root.CFrame = origin
+			root.Anchored = false
+		end
 		if humanoid.Parent then
 			humanoid.WalkSpeed = speed
 			humanoid.JumpPower = jump

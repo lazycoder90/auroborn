@@ -6476,6 +6476,16 @@ do
 			and TM16.targetKind(5) == "breakthrough",
 		"tutorial langkah 5 mengarahkan ke Pil Terobosan di hotbar"
 	)
+
+	-- Melayang saat terobosan (M16.3): naik selesai jauh sebelum hasil, tinggi wajar.
+	local C16 = shared("Config")
+	check(
+		C16.BreakthroughLiftStuds > 0
+			and C16.BreakthroughLiftStuds <= 6
+			and C16.BreakthroughLiftSeconds > 0
+			and C16.BreakthroughLiftSeconds < C16.BreakthroughSceneSeconds / 2,
+		"melayang: 0 < tinggi <= 6 stud, naik < setengah lama adegan"
+	)
 end
 
 print("")

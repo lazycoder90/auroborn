@@ -26,6 +26,8 @@ local Config = {
 	-- Kultivasi
 	MeditateQiFraction = 0.4, -- Qi meditasi = 40% dari laju Qi/jam yang diharapkan di tingkat itu (M11: dari 25%)
 	BreakthroughSceneSeconds = 7, -- lama adegan terobosan sebelum hasil keluar
+	BreakthroughLiftStuds = 3, -- M16: pemain melayang setinggi ini selama adegan (dijangkar server)
+	BreakthroughLiftSeconds = 1.5, -- lama naik sampai tinggi penuh
 	BreakthroughBonusRadius = 40, -- pemain sedekat ini ikut dapat Qi saat terobosan berhasil
 	BreakthroughBonusFraction = 0.05, -- bonus = 5% biaya level pemain itu
 	-- Resonansi meditasi (M15): bermeditasi dekat ResonanceMinOthers pemain lain yang juga bermeditasi -> pengali kecil.
