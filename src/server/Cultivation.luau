@@ -351,6 +351,7 @@ local function freezeCharacter(player: Player): (() -> ())?
 
 	local origin = root.CFrame
 	root.Anchored = true
+	humanoid.PlatformStand = true -- akar dijangkar: tanpa ini Humanoid jatuh bebas dan memutar animasi jatuh
 	local levitating = true
 	task.spawn(function()
 		local t = 0
@@ -372,6 +373,7 @@ local function freezeCharacter(player: Player): (() -> ())?
 			root.Anchored = false
 		end
 		if humanoid.Parent then
+			humanoid.PlatformStand = false
 			humanoid.WalkSpeed = speed
 			humanoid.JumpPower = jump
 		end

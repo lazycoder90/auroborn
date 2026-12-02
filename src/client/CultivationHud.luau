@@ -25,7 +25,7 @@ CultivationHud.barFill = nil :: Frame?
 
 -- Tata letak bawah tengah: hotbar 10 x 52 + 9 x 6 = 574 lebar; tombol di kiri/kanannya.
 CultivationHud.BottomMargin = 16
-CultivationHud.SideGap = 297 -- setengah lebar hotbar + 10
+CultivationHud.SideGap = 258 -- setengah lebar hotbar (10 x 46 + 9 x 4 = 496) + 10
 
 local localPlayer = Players.LocalPlayer
 local create = UiKit.create
@@ -148,7 +148,7 @@ function CultivationHud.start()
 	local harvestButton = create("TextButton", {
 		Name = "HarvestAll",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(0.5, -CultivationHud.SideGap - 132, 1, -CultivationHud.BottomMargin),
+		Position = UDim2.new(0.5, -CultivationHud.SideGap, 1, -CultivationHud.BottomMargin - 60),
 		Size = UDim2.fromOffset(110, 52),
 		BackgroundColor3 = Theme.success,
 		Font = Enum.Font.GothamBold,

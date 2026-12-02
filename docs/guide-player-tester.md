@@ -6,9 +6,10 @@ Untuk pemilik yang bermain/menguji di Studio. Angka diambil dari `src/shared/Dat
 | Tombol | Fungsi |
 |---|---|
 | **E** | berinteraksi dengan prompt di dunia (tanam, panen, ambil telur, kios, tungku, altar, gerbang) |
-| **B** | Bag (jual herbal, pakai pil) |
-| **R** | panen semua |
-| **M** | meditasi (diam; berhenti otomatis bila bergerak) |
+| **1-9, 0** | hotbar (M16): pilih bibit, pakai Pil Qi, makan herbal mentah (Mortal), **Pil Terobosan = terobosan** |
+| **B** | Bag (jual herbal, pakai pil, item di luar 10 slot) |
+| **R** | panen semua (tombol di kiri hotbar) |
+| **M** | meditasi (tombol di kiri hotbar; diam; berhenti otomatis bila bergerak) |
 | **F** | terbang pedang (tingkat >= 6); **Space** naik, **Shift** turun (gamepad A / L2); W/A/S/D relatif kamera; masuk lubang Realm dari udara = dipindahkan ke hub (M15) |
 | **Esc** | menutup semua panel (M15) |
 | **Q / P / L / G / H** | Quests / Store / Ranking / Secret Realm / Season Pass |
@@ -18,7 +19,7 @@ Semua panel juga punya tombol di layar (cocok untuk sentuh; terbang: tombol Fly 
 ## Alur 5 menit pertama
 1. Tanam bibit Moonleaf di petak pulau sendiri (E) -> tunggu ±10 detik -> panen (E atau R).
 2. Makan herbal mentah dari Bag (hanya tingkat Mortal) -> isi Qi.
-3. Qi penuh di level 10 -> tekan **Breakthrough** (Pil Terobosan awal sudah ada; terobosan pertama dijamin berhasil) -> Qi Gathering dengan aura pertama.
+3. Qi penuh di level 10 -> tekan **slot Pil Terobosan di hotbar** (berdenyut "Breakthrough!"; pil awal sudah ada; terobosan pertama dijamin berhasil) -> pemain melayang 7 detik lalu Qi Gathering dengan aura pertama.
 Pelacak tujuan di kiri atas memandu 5 langkah ini.
 
 ## Cara naik tingkat
@@ -61,6 +62,7 @@ Perintah `/king*`, `/realm*`, `/season`, `/buy`, `/pass` hanya di Studio. Di ser
 13. **Pendamping**: `/egg spirit_wolf 4 3`, tetas (`/hatchdone`), tombol Companion; pendamping mengikuti dan bercahaya (kelangkaan >= 4).
 14. **Resonansi/Puncak** (2+ pemain): 3 pemain duduk bersama -> label "Resonance"; `/tier 8 1` lalu meditasi di Puncak -> label "Mountain Peak".
 15. **Tanaman dan juice**: lihat 3 tahap tumbuh, kilau mutasi, teks "+Qi", kilat naik level, guncangan saat terobosan, penanda tutorial (`/tutorial 1`).
+16. **M16** (belum pernah dilihat di Studio): lantai hijau tanpa helai; prompt petak "Growing 4m 20s"; hotbar 1-9,0 (bibit/pil/herbal) di sentuh dan keyboard; terobosan lewat slot pil: melayang, rune, pilar cahaya, FOV; kolom menu kanan di layar kecil; penjaga dan pendamping berkaki/bersayap beranimasi (chase cepat, "Zzz" menunduk); kios/lapak/tungku/altar baru dan patung King pengganti. Daftar lengkap: `docs/design/m16-review-followup.md`.
 
 ## Yang belum terbukti
-DataStore dan King lintas server di place yang dipublikasikan, pembelian Robux sungguhan, perangkat nyata, 2+ pemain asli untuk Urat Roh/King, suara dan model buatan sendiri, dan **seluruh M15** (peta Terrain, sungai, penjaga di jalur, terbang, pendamping, resonansi/Puncak, visual tanaman, juice; lihat `docs/design/m15-world-gameplay.md`). Daftar lengkap tugas Anda: `docs/release-checklist.md`.
+DataStore dan King lintas server di place yang dipublikasikan, pembelian Robux sungguhan, perangkat nyata, 2+ pemain asli untuk Urat Roh/King, suara dan model buatan sendiri, **seluruh M15** (peta Terrain, sungai, penjaga di jalur, terbang, pendamping, resonansi/Puncak, visual tanaman, juice; lihat `docs/design/m15-world-gameplay.md`), dan **seluruh M16** (hotbar, UI baru, melayang saat terobosan, rig binatang, properti; `docs/design/m16-review-followup.md`). Daftar lengkap tugas Anda: `docs/release-checklist.md`.

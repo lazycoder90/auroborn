@@ -29,6 +29,7 @@ local REASONS: { [string]: string } = {
 	not_enough = "Not enough Realm Tokens.",
 	tier_too_low = "Your cultivation tier is too low for this realm.",
 	cooling_down = "That is still regrowing.",
+	busy = "Wait for the breakthrough to finish.",
 }
 
 function RealmUi.start()

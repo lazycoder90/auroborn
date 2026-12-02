@@ -83,7 +83,7 @@ function BeastRigMath.pose(
 		local flap = BeastRigMath.WingRest + wave * BeastRigMath.WingFlap * amp
 		return {
 			pivot = { o[1] - side * half, o[2], o[3] },
-			anim = { 0, 0, -side * flap * (1 - doze) },
+			anim = { 0, 0, side * flap * (1 - doze) }, -- ujung sayap naik saat flap > 0
 			arm = { side * half, 0, 0 },
 			rot = rot,
 		}
@@ -101,7 +101,7 @@ function BeastRigMath.pose(
 		local bob = math.sin(p * 2 * TWO_PI) * BeastRigMath.HeadBob * amp
 		return {
 			pivot = { o[1], o[2] - halfY, o[3] + halfZ },
-			anim = { bob + doze * BeastRigMath.DozePitch, 0, 0 },
+			anim = { bob - doze * BeastRigMath.DozePitch, 0, 0 }, -- sudut X negatif = menunduk
 			arm = { 0, halfY, -halfZ },
 			rot = rot,
 		}

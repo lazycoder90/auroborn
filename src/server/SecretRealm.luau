@@ -24,6 +24,11 @@ local PlayerData = require(script.Parent.PlayerData)
 
 local SecretRealm = {}
 
+-- Diisi Main.server (menghindari require melingkar): sedang adegan terobosan (akar dijangkar) -> gerbang menolak.
+SecretRealm.isBusy = function(_player: Player): boolean
+	return false
+end
+
 local GATE_POSITION = Vector3.new(10.7, 0, -25.9) -- di sela dua jembatan, tepi hub utara
 local HUB_RETURN = Vector3.new(0, 4, 9)
 local WINDOW_POLL_SECONDS = 30
@@ -400,6 +405,10 @@ local function buildGate()
 			return
 		end
 		if (root.Position - gate.Position).Magnitude > SecretRealms.EnterDistance + 6 then
+			return
+		end
+		if SecretRealm.isBusy(player) then
+			notify(player, { action = "realm_enter", ok = false, reason = "busy" })
 			return
 		end
 		if data.tier < window.realm.minTier then

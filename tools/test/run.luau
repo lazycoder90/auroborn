@@ -6692,9 +6692,24 @@ do
 		role = "head",
 	}
 	check(
-		BRM.pose(head, 0, 0, 1, 0).anim[1] > BRM.pose(head, 0, 0, 0, 0).anim[1] + 0.3,
-		"kepala menunduk saat terlelap"
+		BRM.pose(head, 0, 0, 1, 0).anim[1] < -0.3 and BRM.pose(head, 0, 0, 0, 0).anim[1] == 0,
+		"kepala menunduk saat terlelap (sudut X negatif = mendongak ke bawah)"
 	)
+	check(
+		BRM.pose(wingL, 0.25, 1, 0, 0).anim[3] < 0 and BRM.pose(wingR, 0.25, 1, 0, 0).anim[3] > 0,
+		"sayap: lengan kiri (-x) butuh sudut Z negatif agar ujung naik, kanan positif"
+	)
+	-- Pose diam sama dengan offset: pivot + lengan = offset untuk tiap peran.
+	local restOk = true
+	for _, part in { leg, legR, wingL, wingR, tail, head } do
+		local pose = BRM.pose(part, 0, 0, 0, 0)
+		for i = 1, 3 do
+			if not approx(pose.pivot[i] + pose.arm[i], part.offset[i], 0.001) then
+				restOk = false
+			end
+		end
+	end
+	check(restOk, "pivot + lengan = offset (pose diam di tempat semula)")
 
 	-- Bagian diam: identitas + rot derajat -> radian.
 	local horn = {

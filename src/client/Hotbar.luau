@@ -25,8 +25,8 @@ Hotbar.breakSlot = nil :: TextButton?
 local localPlayer = Players.LocalPlayer
 local create = UiKit.create
 
-local SLOT = 52
-local GAP = 6
+local SLOT = 46
+local GAP = 4
 
 local REASONS: { [string]: string } = {
 	not_ready = "Fill your Qi at level 10 first.",
@@ -251,16 +251,22 @@ function Hotbar.start()
 	end)
 
 	-- Slot Pil Terobosan berdenyut dan berteks "Breakthrough!" saat Qi penuh di level 10.
+	local wasReady = false
 	RunService.Heartbeat:Connect(function()
-		local button = Hotbar.breakSlot
-		if button == nil then
-			return
+		local view: SlotView? = nil
+		for _, candidate in views do
+			if candidate.button == Hotbar.breakSlot then
+				view = candidate
+			end
 		end
-		local view = views[tonumber(string.match(button.Name, "%d+")) or 0]
 		if view == nil or view.slot == nil then
 			return
 		end
 		local ready = breakthroughReady()
+		if wasReady and not ready then
+			applySlot(view, view.slot) -- kembalikan garis tepi dari denyut emas
+		end
+		wasReady = ready
 		local wantText = if ready then "Breakthrough!" else (view.slot :: HotbarMath.Slot).label
 		if view.name.Text ~= wantText then
 			view.name.Text = wantText

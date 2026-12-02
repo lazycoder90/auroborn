@@ -99,6 +99,7 @@ local MODULES = {
 	"Flight",
 	"Sounds",
 	"WorldLayout",
+	"Props",
 }
 
 -- Salin murni: buang fungsi, siklus, dan indeks ById (duplikat).

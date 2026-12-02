@@ -34,3 +34,8 @@
 | **Terbang pedang** | Dibuka tingkat 6 (F): kecepatan 40, batas tinggi 120; tidak bisa membawa telur, bermeditasi, atau masuk lubang Realm. |
 | **Pendamping** | Satu binatang tetasan yang mengikuti pemain (gaya saja, tanpa Qi tambahan). |
 | **Juice** | Umpan balik visual: teks "+Qi", kilat level, partikel, guncangan kamera, suara (slot kosong sampai aset dipilih). |
+| **Hotbar** | 10 slot (1-9, 0) di bawah tengah berisi item tas: Pil Terobosan, bibit, Pil Qi, herbal mentah (M16). |
+| **Terobosan lewat pil** | Terobosan dipicu dari slot Pil Terobosan di hotbar; server tetap memeriksa syarat; pemain melayang 3 stud selama adegan (M16). |
+| **UiKit.Theme** | Palet dan sistem desain UI (kartu, chip, tombol menu kanan); modul UI tidak boleh memuat warna literal (M16). |
+| **BeastRig / BeastAnimator** | Model binatang primitif dari `Beasts.visual` (akar + bagian bersendi) dan animasi lokalnya; dipakai penjaga dan pendamping (M16). |
+| **Props** | Definisi properti dunia dari primitif (`Data/Props`: kios, lapak, tungku, altar, patung King pengganti), dirakit `World.buildProp` (M16). |

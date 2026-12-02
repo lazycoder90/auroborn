@@ -207,7 +207,8 @@ function FlightController.start()
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 	UiScale.attach(gui)
 
-	-- Di kanan hotbar (M16): Fly di baris hotbar, Up/Down (sentuh) di atasnya.
+	-- Di kanan hotbar (M16): Fly di baris hotbar, Up/Down (sentuh) bertumpuk di atasnya (satu kolom agar
+	-- muat di lebar desain 900 dan tidak menyentuh kolom menu kanan).
 	local function button(name: string, text: string, x: number, y: number): TextButton
 		local b = Instance.new("TextButton")
 		b.Name = name
@@ -228,7 +229,7 @@ function FlightController.start()
 	end
 	local flyButton = button("Fly", "Fly (F)", 0, 0)
 	local upButton = button("Up", "Up", 0, -60)
-	local downButton = button("Down", "Down", 100, -60)
+	local downButton = button("Down", "Down", 0, -120)
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 	local function refreshButtons()

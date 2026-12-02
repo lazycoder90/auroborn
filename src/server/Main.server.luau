@@ -40,6 +40,7 @@ Monetization.onChanged = Movement.refresh
 Movement.start()
 Flight.isCarrying = Nest.carryingEgg
 Flight.isBusy = Cultivation.isBusy
+SecretRealm.isBusy = Cultivation.isBusy
 Flight.start()
 Monetization.start()
 Elder.start()

@@ -146,7 +146,7 @@ function World.buildProp(prop: Props.Prop, cframe: CFrame, parent: Instance): Pa
 			Vector3.new(spec.size[1], spec.size[2], spec.size[3]),
 			cframe * local_,
 			rgb(spec.color),
-			(Enum.Material :: any)[spec.material] or Enum.Material.SmoothPlastic,
+			(Enum.Material :: any):FromName(spec.material) or Enum.Material.SmoothPlastic,
 			parent
 		)
 		part.Shape = PROP_SHAPES[spec.shape or "Block"] or Enum.PartType.Block

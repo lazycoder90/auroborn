@@ -8,7 +8,7 @@ Gambar adalah tangkapan layar asli Studio (2026-11-29, satu pemain, tingkat 4 le
 - **Kiri atas**: kartu chip Spirit Stone (◆) + petunjuk bibit, pelacak tutorial sebagai kartu di bawahnya.
 - **Kanan tengah**: kolom tombol menu (`UiKit.menuButton`, urutan tetap): Bag (B), Quests (Q), Store (P), Ranking (L), Realm (G), Season (H), Elder (K, hanya admin, tanpa menyisakan celah).
 - **Atas tengah**: kartu kultivasi (tingkat, bar Qi, bonus), di bawahnya toast (y 112), lalu spanduk fenomena (y 206).
-- **Bawah tengah**: hotbar 10 slot (1-9, 0); kiri hotbar Meditate (M) dan Harvest all (R); kanan hotbar Fly/Up/Down (tingkat >= 6). Skala UI responsif: `UiScaleMath` (0,5-1; ponsel kecil diperkecil, layar besar tidak diperbesar) dipasang pada `GardenUi`, `CultivationHud`, `WorldEventsGui`.
+- **Bawah tengah**: hotbar 10 slot (1-9, 0); kiri hotbar Meditate (M) dan Harvest all (R); kanan hotbar Fly, lalu Up dan Down bertumpuk di atasnya (tingkat >= 6; satu kolom agar muat di lebar desain 900). Slot 46 px, celah 4. Skala UI responsif: `UiScaleMath` (0,5-1; ponsel kecil diperkecil, layar besar tidak diperbesar) dipasang pada `GardenUi`, `CultivationHud`, `WorldEventsGui`, `HotbarGui`, `ToastGui`, dan gui terbang (`FlightController`).
 Hanya satu panel kiri-tengah terbuka pada satu waktu: membuka satu menutup yang lain (Bag, Shop, Furnace, Hatchery, Quests, Store, Ranking, Realm, Season, Elder). Sejak M15 semua panel lewat `UiKit.show/toggle` (tween muncul) dan **Escape / tombol B gamepad / menu Roblox menutup semua**; toast digabung dalam satu antrean (`Toast.luau`, maks 3, duplikat digabung "xN").
 
 ## HUD (selalu tampil)

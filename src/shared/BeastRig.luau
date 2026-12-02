@@ -58,7 +58,6 @@ function BeastRig.build(visual: Beasts.Visual, scale: number, options: Options):
 	local model = Instance.new("Model")
 	model.Name = options.name
 	local root: BasePart? = nil
-	local parts: { [string]: BasePart } = {}
 	for _, spec in visual.parts do
 		local part = Instance.new("Part")
 		part.Name = if spec.name == "Body" then (options.rootName or "Body") else spec.name
@@ -77,7 +76,6 @@ function BeastRig.build(visual: Beasts.Visual, scale: number, options: Options):
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		part.Parent = model
-		parts[spec.name] = part
 		if spec.name == "Body" then
 			root = part
 		end
