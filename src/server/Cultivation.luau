@@ -24,6 +24,8 @@ local Telemetry = require(script.Parent.Telemetry)
 local RoutineActions = require(Shared.RoutineActions)
 local RoutineMath = require(Shared.RoutineMath)
 local SpiritVein = require(script.Parent.SpiritVein)
+local MeditationPose = require(Shared.Data.MeditationPose)
+local MeditationPoseMath = require(Shared.MeditationPoseMath)
 
 local Cultivation = {}
 
@@ -61,11 +63,90 @@ local function publish(player: Player, data: PlayerData.Data)
 	Remotes.event("CultivationUpdated"):FireClient(player, snapshot(data))
 end
 
-local function setMeditating(player: Player, value: boolean)
+-- Pose duduk: server menurunkan HipHeight (root benar-benar turun, jadi aura/nameplate/kamera ikut); klien melipat sendi.
+type Seated = { humanoid: Humanoid, standing: number, seated: number }
+local seatedHeight: { [Player]: Seated } = {}
+local meditateStartedAt: { [Player]: number } = {}
+
+local function lowerBody(player: Player)
+	if seatedHeight[player] then
+		return -- sudah duduk: jangan menyimpan tinggi duduk sebagai tinggi berdiri
+	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		return -- pose hanya untuk R15 (avatar game ini R15)
+	end
+	local standing = humanoid.HipHeight
+	local seated =
+		MeditationPoseMath.seatedHipHeight(standing, MeditationPose.SeatedHipHeightFraction)
+	seatedHeight[player] = { humanoid = humanoid, standing = standing, seated = seated }
+	humanoid.HipHeight = seated
+end
+
+local function raiseBody(player: Player)
+	local entry = seatedHeight[player]
+	seatedHeight[player] = nil
+	-- Humanoid lama (respawn) sudah hilang; dan bila sistem lain mengubah HipHeight sementara itu, jangan ditimpa.
+	if
+		entry
+		and entry.humanoid.Parent ~= nil
+		and math.abs(entry.humanoid.HipHeight - entry.seated) < 0.001
+	then
+		entry.humanoid.HipHeight = entry.standing
+	end
+end
+
+-- Bergerak atau melompat mengakhiri meditasi seketika (tanpa menunggu tick 1 detik; masa tenggang tidak berlaku).
+local stopConnections: { [Player]: { RBXScriptConnection } } = {}
+local setMeditating: (Player, boolean) -> ()
+
+local function watchMovement(player: Player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil then
+		return
+	end
+	local function stop()
+		if meditating[player] then
+			setMeditating(player, false)
+		end
+	end
+	stopConnections[player] = {
+		humanoid:GetPropertyChangedSignal("MoveDirection"):Connect(function()
+			if humanoid.MoveDirection.Magnitude >= 0.05 then
+				stop()
+			end
+		end),
+		humanoid.StateChanged:Connect(function(_, new)
+			if new == Enum.HumanoidStateType.Jumping then
+				stop()
+			end
+		end),
+	}
+end
+
+local function unwatchMovement(player: Player)
+	local connections = stopConnections[player]
+	stopConnections[player] = nil
+	if connections then
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+	end
+end
+
+function setMeditating(player: Player, value: boolean)
 	if value then
+		if not meditating[player] then
+			meditateStartedAt[player] = os.clock()
+			watchMovement(player)
+		end
 		meditating[player] = true
+		lowerBody(player)
 	else
 		meditating[player] = nil
+		meditateStartedAt[player] = nil
+		unwatchMovement(player)
+		raiseBody(player)
 		player:SetAttribute("MeditateReduced", false) -- label "tiring" hanya tampil saat sedang bermeditasi
 	end
 	player:SetAttribute("Meditating", value)
@@ -137,7 +218,16 @@ local function isStill(player: Player): boolean
 	if humanoid == nil or humanoid.Health <= 0 then
 		return false
 	end
-	return humanoid.MoveDirection.Magnitude < 0.05 and humanoid.FloorMaterial ~= Enum.Material.Air
+	if humanoid.MoveDirection.Magnitude >= 0.05 then
+		return false
+	end
+	-- Saat HipHeight diturunkan, badan jatuh sebentar (FloorMaterial = Air): jangan batalkan meditasi di masa tenggang.
+	local grace = MeditationPoseMath.inGrace(
+		meditateStartedAt[player],
+		os.clock(),
+		MeditationPose.StartGraceSeconds
+	)
+	return grace or humanoid.FloorMaterial ~= Enum.Material.Air
 end
 
 local stillTicks: { [Player]: number } = {}
@@ -174,7 +264,11 @@ local function meditationTick()
 	autoMeditateTick()
 	for player in meditating do
 		local data = PlayerData.get(player)
-		if data == nil or breakingThrough[player] or not isStill(player) then
+		local seated = seatedHeight[player]
+		-- Karakter diganti tanpa mati (mis. LoadCharacter): karakter baru berdiri, jadi meditasi lama diakhiri.
+		local characterChanged = seated ~= nil
+			and (player.Character == nil or seated.humanoid.Parent ~= player.Character)
+		if data == nil or breakingThrough[player] or characterChanged or not isStill(player) then
 			setMeditating(player, false)
 		elseif not CultivationMath.isReady(data) then
 			-- Qi penuh (level 10): tidak ada yang bisa ditambah, jadi tidak ada Qi/misi/lalu lintas replikasi.
@@ -334,6 +428,9 @@ function Cultivation.start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		meditating[player] = nil
+		meditateStartedAt[player] = nil
+		unwatchMovement(player)
+		seatedHeight[player] = nil
 		stillTicks[player] = nil
 		autoSuppressed[player] = nil
 		-- breakingThrough dibersihkan oleh resolveBreakthrough saat adegan selesai.

@@ -5280,3 +5280,110 @@ if failures > 0 then
 else
 	print("semua pengujian lolos")
 end
+------------------------------------------------------------------ MeditationPose
+print("MeditationPose")
+do
+	local Pose = shared("Data/MeditationPose")
+	local PoseMath = shared("MeditationPoseMath")
+
+	local KNOWN_R15 = {
+		Root = true,
+		Waist = true,
+		Neck = true,
+		LeftHip = true,
+		RightHip = true,
+		LeftKnee = true,
+		RightKnee = true,
+		LeftAnkle = true,
+		RightAnkle = true,
+		LeftShoulder = true,
+		RightShoulder = true,
+		LeftElbow = true,
+		RightElbow = true,
+		LeftWrist = true,
+		RightWrist = true,
+	}
+	local jointCount, jointsOk = 0, true
+	for name, joint in Pose.R15 do
+		jointCount += 1
+		if not KNOWN_R15[name] then
+			jointsOk = false
+			print(`        sendi tidak dikenal: {name}`)
+		end
+		for _, axis in { "x", "y", "z" } do
+			local v = joint[axis]
+			if type(v) ~= "number" or v ~= v or v < -180 or v > 180 then
+				jointsOk = false
+				print(`        sudut di luar [-180,180]: {name}.{axis}`)
+			end
+		end
+	end
+	check(
+		jointCount >= 8 and jointsOk,
+		`pose R15: {jointCount} sendi bernama Motor6D R15, sudut di [-180, 180]`
+	)
+	check(
+		Pose.R15.LeftHip ~= nil
+			and Pose.R15.RightHip ~= nil
+			and Pose.R15.LeftKnee ~= nil
+			and Pose.R15.RightKnee ~= nil,
+		"pose R15 melipat kedua pinggul dan lutut (duduk, bukan berdiri)"
+	)
+	check(
+		Pose.R15.LeftHip.y == -Pose.R15.RightHip.y and Pose.R15.LeftKnee.z == -Pose.R15.RightKnee.z,
+		"pose kiri/kanan simetris"
+	)
+	check(Pose.BlendSeconds > 0 and Pose.BlendSeconds <= 1, "durasi paduan pose di (0, 1] detik")
+	check(
+		Pose.SeatedHipHeightFraction > 0 and Pose.SeatedHipHeightFraction < 1,
+		"HipHeight duduk lebih rendah dari berdiri"
+	)
+	check(
+		Pose.StartGraceSeconds >= 0.5 and Pose.StartGraceSeconds < 3,
+		"masa tenggang awal >= 0.5 s (badan turun) dan < 3 s (tick 1 s)"
+	)
+
+	-- stepAlpha
+	check(PoseMath.stepAlpha(0, 1, 0.1, 0.4) == 0.25, "stepAlpha naik sebesar dt/blend")
+	check(PoseMath.stepAlpha(1, 0, 0.1, 0.4) == 0.75, "stepAlpha turun sebesar dt/blend")
+	check(PoseMath.stepAlpha(0.9, 1, 0.5, 0.4) == 1, "stepAlpha tidak melampaui 1")
+	check(PoseMath.stepAlpha(0.1, 0, 0.5, 0.4) == 0, "stepAlpha tidak di bawah 0")
+	check(PoseMath.stepAlpha(0.3, 1, 0, 0.4) == 0.3, "stepAlpha dt=0 tidak berubah")
+	check(PoseMath.stepAlpha(0.3, 1, -1, 0.4) == 0.3, "stepAlpha dt negatif tidak mundur")
+	check(PoseMath.stepAlpha(0.3, 1, 0.1, 0) == 1, "stepAlpha blend=0 langsung ke target")
+	local a, frames = 0, 0
+	while a < 1 and frames < 1000 do
+		a = PoseMath.stepAlpha(a, 1, 1 / 60, Pose.BlendSeconds)
+		frames += 1
+	end
+	check(
+		a == 1 and math.abs(frames - Pose.BlendSeconds * 60) <= 1,
+		`paduan penuh dalam ~BlendSeconds pada 60 fps ({frames} frame)`
+	)
+
+	-- ease
+	check(PoseMath.ease(0) == 0 and PoseMath.ease(1) == 1, "ease(0)=0, ease(1)=1")
+	check(PoseMath.ease(-1) == 0 and PoseMath.ease(2) == 1, "ease dibatasi di [0, 1]")
+	local monotone, prev = true, -1
+	for i = 0, 20 do
+		local e = PoseMath.ease(i / 20)
+		if e < prev then
+			monotone = false
+		end
+		prev = e
+	end
+	check(monotone, "ease monoton naik")
+
+	-- inGrace
+	check(PoseMath.inGrace(10, 10.5, 1.5), "inGrace: di dalam jendela")
+	check(not PoseMath.inGrace(10, 11.5, 1.5), "inGrace: tepat di batas sudah lewat")
+	check(not PoseMath.inGrace(10, 20, 1.5), "inGrace: lama setelahnya")
+	check(not PoseMath.inGrace(nil, 10, 1.5), "inGrace: tidak bermeditasi (nil)")
+	check(not PoseMath.inGrace(10, 9, 1.5), "inGrace: waktu sebelum mulai")
+
+	-- seatedHipHeight
+	check(PoseMath.seatedHipHeight(2, 0.25) == 0.5, "HipHeight duduk R15 bawaan: 2 x 0.25 = 0.5")
+	check(PoseMath.seatedHipHeight(2, -1) == 0, "HipHeight duduk tidak negatif")
+	check(PoseMath.seatedHipHeight(2, 5) == 2, "HipHeight duduk tidak melebihi berdiri")
+end
+
