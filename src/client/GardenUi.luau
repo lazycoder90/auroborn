@@ -122,6 +122,8 @@ local function describeItem(key: string): (string, number)
 	return title, GardenMath.sellValue(parsed.herbId, parsed.sizeId, parsed.mutationId)
 end
 
+GardenUi.bagButton = nil :: TextButton? -- diisi start()
+
 function GardenUi.start()
 	local gui = create(
 		"ScreenGui",
@@ -166,6 +168,7 @@ function GardenUi.start()
 		true,
 		function() end
 	)
+	GardenUi.bagButton = bagButton -- dipakai TutorialMarkers (M15)
 	local harvestButton = button(
 		stats,
 		"Harvest all (R)",

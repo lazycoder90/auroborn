@@ -6291,6 +6291,91 @@ do
 	end
 end
 
+------------------------------------------------------------------ M15 Juice, suara, penanda tutorial
+print("")
+print("M15 Juice + suara + penanda tutorial")
+do
+	local JM = shared("JuiceMath")
+	local SoundsD = shared("Data/Sounds")
+	local TM15 = shared("TutorialMath")
+
+	-- qiDelta
+	local a = { tier = 2, level = 3, qi = 100, cost = 500 }
+	check(JM.qiDelta(nil, a) == 0, "prev nil: 0")
+	check(
+		JM.qiDelta(a, { tier = 2, level = 3, qi = 160, cost = 500 }) == 60,
+		"level sama: selisih qi"
+	)
+	check(
+		JM.qiDelta(a, { tier = 2, level = 3, qi = 50, cost = 500 }) == 0,
+		"qi turun di level sama: 0, bukan negatif"
+	)
+	check(
+		JM.qiDelta(a, { tier = 2, level = 4, qi = 20, cost = 700 }) == 420,
+		"naik level: sisa biaya lama (400) + qi baru (20)"
+	)
+	check(JM.qiDelta(a, { tier = 3, level = 1, qi = 5, cost = 900 }) == 0, "ganti tingkat: 0")
+	check(
+		JM.qiDelta(a, { tier = 2, level = 2, qi = 999, cost = 400 }) == 0,
+		"level turun (reset debug): 0"
+	)
+
+	-- accumulate: tumpuk sampai interval, lalu kosong.
+	local acc = { total = 0, since = nil }
+	check(JM.accumulate(acc, 10, 0, 0.8) == nil and acc.total == 10, "t=0: ditumpuk, belum tampil")
+	check(JM.accumulate(acc, 5, 0.5, 0.8) == nil and acc.total == 15, "t=0,5: masih ditumpuk")
+	check(JM.accumulate(acc, 0, 0.79, 0.8) == nil, "t=0,79: belum lewat interval")
+	check(
+		JM.accumulate(acc, 0, 0.8, 0.8) == 15 and acc.total == 0 and acc.since == nil,
+		"t=0,8: tampil 15, tumpukan kosong"
+	)
+	check(JM.accumulate(acc, 0, 5, 0.8) == nil, "tanpa selisih baru: tidak tampil lagi")
+	check(
+		JM.accumulate(acc, 0, 6, 0.8) == nil and acc.since == nil,
+		"delta 0 tidak memulai tumpukan"
+	)
+
+	-- shake
+	check(
+		JM.shakeMagnitude(0) == 0 and JM.shakeMagnitude(1) == 1 and JM.shakeMagnitude(0.5) == 0.25,
+		"besar guncangan = trauma^2"
+	)
+	check(
+		JM.shakeMagnitude(5) == 1 and JM.shakeMagnitude(-1) == 0 and JM.shakeMagnitude(0 / 0) == 0,
+		"trauma dijepit 0..1, NaN = 0"
+	)
+	check(
+		JM.decayTrauma(1, 0.5, 0.6) == 0.7 and JM.decayTrauma(0.1, 1, 0.6) == 0,
+		"trauma meluruh linear, tidak negatif"
+	)
+
+	-- targetKind
+	check(TM15.targetKind(1) == "plot" and TM15.targetKind(2) == "plot", "langkah 1-2: petak")
+	check(TM15.targetKind(3) == "bag" and TM15.targetKind(4) == "bag", "langkah 3-4: Bag")
+	check(TM15.targetKind(5) == "breakthrough", "langkah 5: Breakthrough")
+	check(TM15.targetKind(6) == nil and TM15.targetKind(0) == nil, "selesai / 0: nil")
+	check(TM15.targetKind(2.5) == nil and TM15.targetKind(0 / 0) == nil, "pecahan / NaN: nil")
+	check(#TM15.Targets == #TM15.Steps, "setiap langkah tutorial punya sasaran")
+
+	-- Bentuk slot suara.
+	local required = { "harvest", "hatch", "levelup", "breakthrough", "caught", "buy", "bell" }
+	for _, name in required do
+		check(SoundsD.Slots[name] ~= nil, `slot suara '{name}' ada`)
+	end
+	for name, slot in SoundsD.Slots do
+		local okId = slot.id == "" or string.match(slot.id, "^rbxassetid://%d+$") ~= nil
+		check(okId, `slot {name}: id kosong atau rbxassetid://<angka>`)
+		check(
+			type(slot.volume) == "number" and slot.volume > 0 and slot.volume <= 1,
+			`slot {name}: volume (0,1]`
+		)
+	end
+	check(
+		SoundsD.get("harvest") ~= nil and SoundsD.get("nope") == nil,
+		"Sounds.get: slot ada / tidak ada"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

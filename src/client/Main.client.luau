@@ -26,6 +26,8 @@ local GardenState = require(script.Parent.GardenState)
 local GardenUi = require(script.Parent.GardenUi)
 local PlotVisuals = require(script.Parent.PlotVisuals)
 local Toast = require(script.Parent.Toast)
+local Juice = require(script.Parent.Juice)
+local TutorialMarkers = require(script.Parent.TutorialMarkers)
 local UiKit = require(script.Parent.UiKit)
 
 Toast.start()
@@ -51,6 +53,8 @@ ElderUi.start()
 KingUi.start()
 RealmUi.start()
 SeasonUi.start()
+Juice.start() -- setelah CultivationHud (bar) dan GardenUi (hasil aksi)
+TutorialMarkers.start() -- setelah GardenUi.bagButton dan CultivationHud.breakButton terisi
 UiKit.start() -- Escape / menu menutup semua panel
 
 print(`[{Config.GameName}] client started`)

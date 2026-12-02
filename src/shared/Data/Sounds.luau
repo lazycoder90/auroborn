@@ -1,0 +1,24 @@
+--!strict
+-- Slot suara (M15). id "" = senyap (slot ada, aset belum dipilih). Isi hanya dengan audio milik Roblox
+-- ("rbxassetid://<angka>") setelah diperiksa di Studio; tes menjaga bentuknya. Volume 0 < v <= 1.
+
+local Sounds = {}
+
+export type Slot = { id: string, volume: number }
+
+Sounds.Slots = {
+	harvest = { id = "", volume = 0.5 }, -- panen herbal
+	hatch = { id = "", volume = 0.6 }, -- binatang menetas
+	levelup = { id = "", volume = 0.6 }, -- naik level
+	breakthrough = { id = "", volume = 0.8 }, -- terobosan berhasil
+	caught = { id = "", volume = 0.7 }, -- disambar penjaga
+	buy = { id = "", volume = 0.4 }, -- beli / jual
+	bell = { id = "", volume = 0.5 }, -- lonceng isi ulang sarang / rotasi toko
+	flight = { id = "", volume = 0.4 }, -- mulai terbang
+} :: { [string]: Slot }
+
+function Sounds.get(name: string): Slot?
+	return Sounds.Slots[name]
+end
+
+return Sounds

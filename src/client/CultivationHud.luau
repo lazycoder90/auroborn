@@ -4,6 +4,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -15,6 +16,10 @@ local Toast = require(script.Parent.Toast)
 local UiScale = require(script.Parent.UiScale)
 
 local CultivationHud = {}
+
+-- Diisi start(); dipakai Juice (kilat bar) dan TutorialMarkers (denyut tombol), M15.
+CultivationHud.barFill = nil :: Frame?
+CultivationHud.breakButton = nil :: TextButton?
 
 local localPlayer = Players.LocalPlayer
 
@@ -145,6 +150,8 @@ function CultivationHud.start()
 		Text = "Breakthrough",
 	}, panel)
 	create("UICorner", { CornerRadius = UDim.new(0, 8) }, breakButton)
+	CultivationHud.barFill = barFill
+	CultivationHud.breakButton = breakButton
 
 	local reducedLabel = create("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -206,7 +213,15 @@ function CultivationHud.start()
 		end
 		local tierName = Realms.getTier(s.tier).name
 		title.Text = `{tierName}  -  Level {s.level}/{Realms.LevelsPerTier}`
-		barFill.Size = UDim2.fromScale(math.clamp(s.qi / s.cost, 0, 1), 1)
+		-- Bar Qi bergerak halus (M15); turun (ganti level/tingkat) langsung tanpa tween agar tidak "mundur".
+		local target = UDim2.fromScale(math.clamp(s.qi / s.cost, 0, 1), 1)
+		if target.X.Scale < barFill.Size.X.Scale then
+			barFill.Size = target
+		else
+			TweenService
+				:Create(barFill, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Size = target })
+				:Play()
+		end
 		qiText.Text = `Qi {format(s.qi)} / {format(s.cost)}    Breakthrough Pills: {s.pills}`
 
 		local now = os.time()

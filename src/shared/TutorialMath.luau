@@ -16,6 +16,17 @@ TutorialMath.Steps = {
 	{ event = "breakthrough", text = "Press Breakthrough to become a Qi Gatherer!" },
 } :: { { event: string, text: string } }
 
+-- Sasaran penanda dunia/UI per langkah (M15, TutorialMarkers): "plot" (petak), "bag" (tombol Bag),
+-- "breakthrough" (tombol Breakthrough); nil bila selesai atau langkah tak dikenal.
+TutorialMath.Targets = { "plot", "plot", "bag", "bag", "breakthrough" } :: { string }
+
+function TutorialMath.targetKind(step: number): string?
+	if type(step) ~= "number" or step ~= step or step ~= math.floor(step) then
+		return nil
+	end
+	return TutorialMath.Targets[step]
+end
+
 -- Langkah berikutnya setelah `event` (hanya bila itu kejadian yang ditunggu).
 function TutorialMath.advance(step: number, event: string): number
 	local current = TutorialMath.Steps[step]
