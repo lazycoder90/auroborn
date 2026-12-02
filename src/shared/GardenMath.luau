@@ -70,6 +70,21 @@ function GardenMath.progress(plot: Plot, now: number): number
 	return math.clamp((now - plot.plantedAt) / total, 0, 1)
 end
 
+-- Tahap tumbuh 1..3 dari kemajuan 0..1 (M15, visual tanaman): batas Herbs.StageThresholds inklusif
+-- (progress >= ambang = tahap berikutnya); NaN / di luar rentang dijepit ke tahap 1 atau 3.
+function GardenMath.growthStage(progress: number): number
+	if progress ~= progress then
+		return 1
+	end
+	local stage = 1
+	for _, threshold in Herbs.StageThresholds do
+		if progress >= threshold then
+			stage += 1
+		end
+	end
+	return stage
+end
+
 -- Daftar peluang ukuran. SATU daftar dipakai untuk panel peluang dan untuk undian,
 -- agar peluang yang ditampilkan tidak bisa berbeda dari yang sebenarnya.
 function GardenMath.sizeEntries(luckBoost: number?): { WeightedRandom.Entry<number> }

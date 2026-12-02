@@ -15,7 +15,6 @@ local GardenMath = require(Shared:WaitForChild("GardenMath"))
 local Herbs = require(Data:WaitForChild("Herbs"))
 local Mutations = require(Data:WaitForChild("Mutations"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
-local Rarities = require(Data:WaitForChild("Rarities"))
 local Realms = require(Data:WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Sizes = require(Data:WaitForChild("Sizes"))
@@ -34,23 +33,23 @@ local localPlayer = Players.LocalPlayer
 type View = {
 	part: BasePart,
 	island: Model,
-	plant: Part?,
-	light: PointLight?,
+	plant: Model?, -- model tanaman (M15: bagian primitif per herbal dan tahap, dari Herbs.Forms)
 	label: TextLabel,
 	prompt: ProximityPrompt?,
-	lastPlantKey: string?, -- ringkasan tampilan tanaman terakhir; properti tidak ditulis ulang bila sama
+	lastPlantKey: string?, -- ringkasan tampilan tanaman terakhir; model dibangun ulang hanya bila berubah
 }
 
 local views: { View } = {}
 
--- Warna tint mutasi (tampilan saja; nilai ada di Data/Mutations).
-local MUTATION_COLORS: { [string]: Color3 } = {
-	dewy = Color3.fromRGB(120, 190, 255),
-	crimson = Color3.fromRGB(220, 60, 70),
-	prismatic = Color3.fromRGB(200, 120, 255),
-	stormcharged = Color3.fromRGB(120, 140, 255),
-	umbral = Color3.fromRGB(100, 60, 150),
+local SHAPES: { [string]: Enum.PartType } = {
+	Block = Enum.PartType.Block,
+	Ball = Enum.PartType.Ball,
+	Cylinder = Enum.PartType.Cylinder,
 }
+
+local function rgb(c: { number }): Color3
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
 
 local function readPlot(part: BasePart): GardenMath.Plot?
 	local herbId = part:GetAttribute("HerbId")
@@ -103,35 +102,91 @@ local function createLabel(part: BasePart): TextLabel
 	return label
 end
 
-local function ensurePlant(view: View): Part
+local function destroyPlant(view: View)
 	if view.plant then
-		return view.plant
+		view.plant:Destroy()
+		view.plant = nil
 	end
-	local plant = Instance.new("Part")
-	plant.Name = "PlantVisual"
-	plant.Shape = Enum.PartType.Ball
-	plant.Anchored = true
-	plant.CanCollide = false
-	plant.CanQuery = false
-	plant.CanTouch = false
-	plant.CastShadow = false
-	plant.Parent = view.part
-	view.plant = plant
-	return plant
 end
 
-local function ensureLight(view: View, plant: Part): PointLight
-	if view.light then
-		return view.light
+-- Membangun model tanaman: bagian dari Herbs.Forms[form][stage] diskalakan Sizes.scale; mutasi memberi warna
+-- kilau (Neon pada bagian utama + kilau partikel), siap panen memberi cahaya.
+local function buildPlant(
+	view: View,
+	herbId: string,
+	stage: number,
+	sizeId: number,
+	mutationId: string?,
+	ready: boolean
+)
+	destroyPlant(view)
+	local visual = Herbs.visual(herbId)
+	local parts = Herbs.Forms[visual.form][stage]
+	local scale = Sizes.get(sizeId).scale
+	local glow: Color3? = if mutationId then rgb(Mutations.get(mutationId).glow) else nil
+	local base = view.part.CFrame * CFrame.new(0, view.part.Size.Y / 2, 0)
+	local model = Instance.new("Model")
+	model.Name = "PlantVisual"
+	local top: BasePart? = nil
+	local topY = -math.huge
+	for i, spec in parts do
+		local part = Instance.new("Part")
+		part.Name = `P{i}`
+		part.Shape = SHAPES[spec.shape] or Enum.PartType.Block
+		part.Size = Vector3.new(spec.size[1], spec.size[2], spec.size[3]) * scale
+		local isMain = spec.color == "main"
+		local color = if isMain then rgb(visual.main) else rgb(visual.leaf)
+		if glow and isMain then
+			color = color:Lerp(glow, 0.6)
+		end
+		part.Color = color
+		part.Material = if (glow and isMain) or (ready and isMain)
+			then Enum.Material.Neon
+			else Enum.Material.SmoothPlastic
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		local offset = Vector3.new(spec.offset[1], spec.offset[2], spec.offset[3]) * scale
+		-- Silinder Roblox memanjang di sumbu X: tegakkan agar menjadi batang.
+		local rotation = if spec.shape == "Cylinder"
+			then CFrame.Angles(0, 0, math.rad(90))
+			else CFrame.new()
+		part.CFrame = base * CFrame.new(offset) * rotation
+		part.Parent = model
+		if offset.Y > topY then
+			topY = offset.Y
+			top = part
+		end
 	end
-	local light = Instance.new("PointLight")
-	light.Range = 14
-	light.Brightness = 1.6
-	light.Shadows = false
-	light.Enabled = false
-	light.Parent = plant
-	view.light = light
-	return light
+	if top then
+		model.PrimaryPart = top
+		if ready then
+			local light = Instance.new("PointLight")
+			light.Range = 14
+			light.Brightness = 1.6
+			light.Shadows = false
+			light.Color = glow or rgb(visual.main)
+			light.Parent = top
+		end
+		if glow then
+			-- Kilau hanya pada tanaman bermutasi (hemat partikel; 6 petak x 8 pulau).
+			local sparkle = Instance.new("ParticleEmitter")
+			sparkle.Name = "Sparkle"
+			sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			sparkle.Color = ColorSequence.new(glow)
+			sparkle.LightEmission = 1
+			sparkle.Rate = 4
+			sparkle.Lifetime = NumberRange.new(0.8, 1.4)
+			sparkle.Speed = NumberRange.new(0.5, 1.2)
+			sparkle.Size = NumberSequence.new(0.35 * scale, 0)
+			sparkle.Transparency = NumberSequence.new(0.2, 1)
+			sparkle.Parent = top
+		end
+	end
+	model.Parent = view.part
+	view.plant = model
 end
 
 local function refreshPrompt(view: View, plot: GardenMath.Plot?, locked: boolean, ready: boolean)
@@ -190,35 +245,17 @@ local function refreshView(view: View)
 	end
 
 	if plot == nil or locked then
-		if view.plant and view.lastPlantKey ~= "hidden" then
-			view.plant.Transparency = 1
+		if view.lastPlantKey ~= "hidden" then
+			destroyPlant(view)
 			view.lastPlantKey = "hidden"
 		end
-		if view.light then
-			view.light.Enabled = false
-		end
 	else
-		local herb = Herbs.get(plot.herbId)
-		local size = Sizes.get(plot.sizeId)
-		local progress = GardenMath.progress(plot, now)
-		local diameter = 1.4 * size.scale * (0.25 + 0.75 * progress)
-		local mutationColor = if plot.mutationId then MUTATION_COLORS[plot.mutationId] else nil
-		local color = mutationColor or Color3.fromHex(Rarities.get(herb.rarity).color)
-		-- Tulis properti hanya bila tampilan benar-benar berubah (selisih ukuran >= 0,01 stud, warna, atau status siap).
-		local key = string.format("%.2f|%s|%s", diameter, color:ToHex(), tostring(ready))
+		-- Model dibangun ulang hanya saat kunci tampilan berubah: herbal | tahap | ukuran | mutasi | siap.
+		local stage = GardenMath.growthStage(GardenMath.progress(plot, now))
+		local key = `{plot.herbId}|{stage}|{plot.sizeId}|{plot.mutationId or "-"}|{ready}`
 		if key ~= view.lastPlantKey then
 			view.lastPlantKey = key
-			local plant = ensurePlant(view)
-			local light = ensureLight(view, plant)
-			plant.Size = Vector3.new(diameter, diameter, diameter)
-			plant.CFrame = part.CFrame * CFrame.new(0, part.Size.Y / 2 + diameter / 2, 0)
-			plant.Transparency = 0
-			plant.Color = color
-			plant.Material = if mutationColor or ready
-				then Enum.Material.Neon
-				else Enum.Material.SmoothPlastic
-			light.Color = color
-			light.Enabled = ready
+			buildPlant(view, plot.herbId, stage, plot.sizeId, plot.mutationId, ready)
 		end
 	end
 
@@ -268,7 +305,6 @@ local function tryAddPlot(instance: Instance)
 		part = instance,
 		island = island,
 		plant = nil,
-		light = nil,
 		label = createLabel(instance),
 		prompt = nil,
 		lastPlantKey = nil,

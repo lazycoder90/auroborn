@@ -6215,6 +6215,82 @@ do
 	)
 end
 
+------------------------------------------------------------------ M15 Visual tanaman
+print("")
+print("M15 Visual tanaman")
+do
+	local HerbsD = shared("Data/Herbs")
+	local MutD = shared("Data/Mutations")
+	local GM15 = shared("GardenMath")
+	local t = HerbsD.StageThresholds
+	check(
+		#t == 2 and t[1] > 0 and t[1] < t[2] and t[2] < 1,
+		`ambang tahap naik ketat di (0,1): {t[1]}, {t[2]}`
+	)
+
+	-- 12 herbal x 3 tahap, tiap tahap >= 1 bagian valid; tahap dewasa lebih tinggi dari tunas.
+	for _, herb in HerbsD.List do
+		local v = HerbsD.Visuals[herb.id]
+		local form = v and HerbsD.Forms[v.form]
+		local okForm = form ~= nil and #form == 3
+		local top = {}
+		if okForm then
+			for stage = 1, 3 do
+				local parts = form[stage]
+				okForm = okForm and type(parts) == "table" and #parts >= 1
+				top[stage] = -math.huge
+				for _, p in parts or {} do
+					if
+						not (p.shape == "Block" or p.shape == "Ball" or p.shape == "Cylinder")
+						or #p.size ~= 3
+						or #p.offset ~= 3
+						or not (p.color == "main" or p.color == "leaf")
+					then
+						okForm = false
+					else
+						top[stage] = math.max(top[stage], p.offset[2] + p.size[2] / 2)
+					end
+				end
+			end
+		end
+		check(
+			okForm and #v.main == 3 and #v.leaf == 3,
+			`visual {herb.id}: bentuk '{v and v.form}' 3 tahap, warna RGB`
+		)
+		check(
+			okForm and top[1] < top[2] and top[2] < top[3],
+			`visual {herb.id}: tiap tahap lebih tinggi`
+		)
+	end
+	local okVisualFn = pcall(HerbsD.visual, "moonleaf")
+	local badVisualFn = pcall(HerbsD.visual, "unknown_herb")
+	check(okVisualFn and not badVisualFn, "Herbs.visual: herbal ada -> tabel, tidak ada -> error")
+
+	-- growthStage: batas inklusif, NaN -> 1, di luar rentang dijepit.
+	check(GM15.growthStage(0) == 1, "progress 0: tahap 1")
+	check(GM15.growthStage(t[1] - 0.001) == 1, "tepat di bawah ambang 1: tahap 1")
+	check(GM15.growthStage(t[1]) == 2, "tepat di ambang 1: tahap 2 (inklusif)")
+	check(GM15.growthStage(t[2] - 0.001) == 2, "tepat di bawah ambang 2: tahap 2")
+	check(GM15.growthStage(t[2]) == 3, "tepat di ambang 2: tahap 3 (inklusif)")
+	check(GM15.growthStage(1) == 3, "progress 1: tahap 3")
+	check(GM15.growthStage(0 / 0) == 1, "NaN: tahap 1")
+	check(GM15.growthStage(-5) == 1 and GM15.growthStage(7) == 3, "di luar rentang dijepit 1..3")
+
+	-- Semua mutasi punya warna kilau RGB.
+	for _, m in MutD.List do
+		local g = m.glow
+		local okGlow = type(g) == "table" and #g == 3
+		if okGlow then
+			for _, c in g do
+				if type(c) ~= "number" or c < 0 or c > 255 then
+					okGlow = false
+				end
+			end
+		end
+		check(okGlow, `mutasi {m.id} punya glow RGB`)
+	end
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)
