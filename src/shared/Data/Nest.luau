@@ -44,7 +44,15 @@ Nest.Guardian = {
 	CatchRadius = 4.5,
 	StunSeconds = 3,
 	GiveUpDistance = 80, -- penjaga kembali ke sarang bila target lebih jauh dari ini dari sarang (M15: >= 0,8 x jalur hutan liar)
+	-- Siklus terjaga/terlelap (M15, lihat GuardianMath). Saat terlelap: diam di rumah, reaksi lebih lama, kejar lebih lambat.
+	AwakeSeconds = 45,
+	DozeSeconds = 15,
+	DozeReactionSeconds = 2.5,
+	DozeChaseSpeed = 18,
 }
+
+-- Penyesuaian per sarang (kunci = beastId, nilai = subset kunci Guardian). Kosong = semua memakai Nest.Guardian.
+Nest.GuardianOverrides = {} :: { [string]: { GiveUpDistance: number? } }
 
 Nest.HatchSlotsBase = 1
 Nest.HatchSlotsExtra = 2 -- mulai tingkat ExtraSlotTier

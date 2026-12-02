@@ -5749,6 +5749,108 @@ do
 	check(PoseMath.seatedHipHeight(2, 5) == 2, "HipHeight duduk tidak melebihi berdiri")
 end
 
+------------------------------------------------------------------ M15 Penjaga doze (GuardianMath)
+print("")
+print("M15 Penjaga doze")
+do
+	local GM = shared("GuardianMath")
+	local NestD = shared("Data/Nest")
+	local g = NestD.Guardian
+	check(
+		g.AwakeSeconds > 0
+			and g.DozeSeconds > 0
+			and g.AwakeSeconds + g.DozeSeconds == GM.cycleSeconds(),
+		`siklus = terjaga + terlelap ({GM.cycleSeconds()} dtk)`
+	)
+	check(g.DozeSeconds < g.AwakeSeconds, "terlelap lebih singkat dari terjaga")
+	check(
+		g.DozeReactionSeconds > g.ReactionSeconds,
+		"reaksi saat terlelap lebih lama (head start pencuri)"
+	)
+	check(
+		g.DozeChaseSpeed < g.ChaseSpeed and g.DozeChaseSpeed > 16,
+		"kejar saat terlelap lebih lambat, tapi masih lebih cepat dari pemain (16)"
+	)
+	check(GM.offsetSeconds(0) == 0, "seed 0 tanpa geseran")
+
+	-- Fase per detik, seed 0: [0, Awake) terjaga, [Awake, siklus) terlelap, lalu berulang.
+	local cycle = GM.cycleSeconds()
+	local allOk = true
+	for t = 0, cycle * 2 do
+		local phase, endsAt = GM.phase(t, 0)
+		local expected = if (t % cycle) < g.AwakeSeconds then "awake" else "dozing"
+		if phase ~= expected or endsAt <= t then
+			allOk = false
+		end
+	end
+	check(allOk, "seed 0: fase per detik selama 2 siklus sesuai dan endsAt > now")
+	local p0, e0 = GM.phase(0, 0)
+	check(p0 == "awake" and e0 == g.AwakeSeconds, `t=0 terjaga, berakhir di {g.AwakeSeconds}`)
+	local pA, eA = GM.phase(g.AwakeSeconds, 0)
+	check(pA == "dozing" and eA == cycle, `t={g.AwakeSeconds} terlelap, berakhir di {cycle}`)
+	check(
+		select(1, GM.phase(g.AwakeSeconds - 1, 0)) == "awake",
+		"sedetik sebelum terlelap masih terjaga"
+	)
+	check(
+		select(1, GM.phase(cycle - 1, 0)) == "dozing",
+		"sedetik sebelum siklus habis masih terlelap"
+	)
+	check(select(1, GM.phase(cycle, 0)) == "awake", "awal siklus berikutnya terjaga")
+	check(select(1, GM.phase(1e9 + 3, 0)) == "awake", "jam besar (epoch) tetap valid")
+
+	-- Seed berbeda menggeser siklus: tidak semua sarang terlelap bersamaan.
+	local seeds = #NestD.BeastIds
+	local dozingAtOnce = 0
+	local staggered = false
+	for t = 0, cycle - 1 do
+		local count = 0
+		for seed = 0, seeds - 1 do
+			if GM.phase(t, seed) == "dozing" then
+				count += 1
+			end
+		end
+		dozingAtOnce = math.max(dozingAtOnce, count)
+		if GM.phase(t, 0) ~= GM.phase(t, 1) then
+			staggered = true
+		end
+	end
+	check(staggered, "seed 0 dan 1 berbeda fase pada suatu waktu")
+	check(
+		dozingAtOnce < seeds,
+		`tidak pernah semua {seeds} penjaga terlelap bersamaan (maks {dozingAtOnce})`
+	)
+	check(GM.phase(10, seeds) == GM.phase(10, 0), "seed melingkar modulo jumlah sarang")
+
+	-- Reaksi / kecepatan per fase.
+	check(GM.reactionSeconds("awake") == g.ReactionSeconds, "reaksi terjaga = ReactionSeconds")
+	check(
+		GM.reactionSeconds("dozing") == g.DozeReactionSeconds,
+		"reaksi terlelap = DozeReactionSeconds"
+	)
+	check(GM.chaseSpeed("awake") == g.ChaseSpeed, "kejar terjaga = ChaseSpeed")
+	check(GM.chaseSpeed("dozing") == g.DozeChaseSpeed, "kejar terlelap = DozeChaseSpeed")
+
+	-- Override per sarang.
+	check(
+		GM.giveUpDistance("spirit_chicken") == g.GiveUpDistance,
+		"tanpa override: jarak menyerah umum"
+	)
+	NestD.GuardianOverrides.spirit_chicken = { GiveUpDistance = 55 }
+	check(GM.giveUpDistance("spirit_chicken") == 55, "override GiveUpDistance dipakai")
+	check(
+		GM.giveUpDistance("spirit_wolf") == g.GiveUpDistance,
+		"override tidak bocor ke sarang lain"
+	)
+	NestD.GuardianOverrides.spirit_chicken = nil
+	for beastId, override in NestD.GuardianOverrides do
+		check(
+			type(override) == "table" and table.find(NestD.BeastIds, beastId) ~= nil,
+			`override {beastId} berupa tabel untuk sarang yang ada`
+		)
+	end
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

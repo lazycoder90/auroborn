@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local EggActions = require(Shared.EggActions)
 local EggMath = require(Shared.EggMath)
+local GuardianMath = require(Shared.GuardianMath)
 local MonetizationData = require(Shared.Data.Monetization)
 local NestData = require(Shared.Data.Nest)
 local Remotes = require(Shared.Remotes)
@@ -31,9 +32,18 @@ local TELEPORT_SPEED_FACTOR = 1.6 -- toleransi lompat/jatuh/lag terhadap WalkSpe
 local TELEPORT_TOLERANCE = 12 -- stud tambahan (selisih posisi saat ambil)
 local CARRY_MAX_SECONDS = 180 -- telur curian kembali ke sarang bila tak sampai pulau dalam waktu ini
 
-type Carry = { egg: EggMath.Egg, fromBeast: string, since: number, fromPos: Vector3 }
+-- reaction: jeda reaksi penjaga yang berlaku saat telur diambil (lebih lama bila penjaga sedang terlelap, M15).
+type Carry = {
+	egg: EggMath.Egg,
+	fromBeast: string,
+	since: number,
+	fromPos: Vector3,
+	reaction: number,
+}
 
 local nests: { [string]: EggActions.NestState } = {}
+local nestSeed: { [string]: number } = {} -- indeks sarang: geseran siklus terjaga/terlelap
+local lastPhase: { [string]: GuardianMath.Phase } = {} -- atribut Dozing/PhaseEndsAt hanya ditulis saat berubah
 -- Telur curian per pemain (1; atau 2 dengan game pass Carry Two).
 local carrying: { [Player]: { Carry } } = {}
 local protectedUntil: { [Player]: number } = {} -- jimat pelindung aktif sampai os.clock() ini
@@ -192,11 +202,13 @@ local function onTake(player: Player, beastId: unknown)
 		return fail("nest_empty")
 	end
 	local takeRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local phase = GuardianMath.phase(workspace:GetServerTimeNow(), nestSeed[beastId] or 0)
 	table.insert(list, {
 		egg = egg,
 		fromBeast = beastId,
 		since = os.clock(),
 		fromPos = if takeRoot and takeRoot:IsA("BasePart") then takeRoot.Position else Vector3.zero,
+		reaction = GuardianMath.reactionSeconds(phase),
 	})
 	carrying[player] = list
 	setCarryAttributes(player)
@@ -225,7 +237,24 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+-- Menulis fase terjaga/terlelap ke atribut gundukan (klien menggambar "Zzz" dan baris label) hanya saat berubah.
+local function syncPhase(
+	beastId: string,
+	parts: World.NestParts,
+	phase: GuardianMath.Phase,
+	endsAt: number
+)
+	if lastPhase[beastId] == phase then
+		return
+	end
+	lastPhase[beastId] = phase
+	parts.mound:SetAttribute("Dozing", phase == "dozing")
+	parts.mound:SetAttribute("PhaseEndsAt", endsAt)
+end
+
 -- Satu langkah penjaga: mengejar pembawa telur dari sarangnya (setelah jeda reaksi), menangkap, atau berpatroli.
+-- Saat terlelap (M15) penjaga diam di rumah; pencurian tetap membangunkannya setelah jeda reaksi yang lebih lama,
+-- dan ia mengejar lebih lambat sampai fase terjaga berikutnya.
 local function stepGuardian(beastId: string, dt: number, now: number)
 	local parts = World.nests()[beastId]
 	if parts == nil then
@@ -233,6 +262,11 @@ local function stepGuardian(beastId: string, dt: number, now: number)
 	end
 	local guardian, home = parts.guardian, parts.home
 	local g = NestData.Guardian
+	local phase, phaseEndsAt =
+		GuardianMath.phase(workspace:GetServerTimeNow(), nestSeed[beastId] or 0)
+	syncPhase(beastId, parts, phase, phaseEndsAt)
+	local chaseSpeed = GuardianMath.chaseSpeed(phase)
+	local giveUp = GuardianMath.giveUpDistance(beastId)
 
 	local target: Player? = nil
 	local targetRoot: BasePart? = nil
@@ -240,7 +274,7 @@ local function stepGuardian(beastId: string, dt: number, now: number)
 	for player, list in carrying do
 		local chasing = false
 		for _, carry in list do
-			if carry.fromBeast == beastId and os.clock() - carry.since >= g.ReactionSeconds then
+			if carry.fromBeast == beastId and os.clock() - carry.since >= carry.reaction then
 				chasing = true
 			end
 		end
@@ -248,7 +282,7 @@ local function stepGuardian(beastId: string, dt: number, now: number)
 		if root then
 			local distFromNest = (flat(root.Position) - flat(parts.mound.Position)).Magnitude
 			local distToGuardian = (flat(root.Position) - flat(guardian.Position)).Magnitude
-			if distFromNest <= g.GiveUpDistance and distToGuardian < closest then
+			if distFromNest <= giveUp and distToGuardian < closest then
 				closest = distToGuardian
 				target, targetRoot = player, root
 			end
@@ -280,7 +314,7 @@ local function stepGuardian(beastId: string, dt: number, now: number)
 		end
 		local direction = flat(targetRoot.Position) - flat(position)
 		-- Berhenti sebelum tepat di atas target (lookAt ke titik yang sama menghasilkan CFrame tidak valid saat dt besar).
-		local step = math.clamp(closest - g.CatchRadius * 0.5, 0, g.ChaseSpeed * dt)
+		local step = math.clamp(closest - g.CatchRadius * 0.5, 0, chaseSpeed * dt)
 		local newPos = position + direction.Unit * step
 		local lookTarget = Vector3.new(targetRoot.Position.X, newPos.Y, targetRoot.Position.Z)
 		if (lookTarget - newPos).Magnitude > 0.05 then
@@ -291,13 +325,19 @@ local function stepGuardian(beastId: string, dt: number, now: number)
 	else
 		guardian:SetAttribute("State", "patrol")
 		-- Berputar pelan di sekitar rumah; bila terseret jauh, kembali dengan kecepatan pengejaran.
+		-- Terlelap: diam tepat di rumah (hanya pulang bila terseret).
 		local t = now * g.PatrolSpeed / g.PatrolRadius
-		local patrolPoint = home
-			+ Vector3.new(math.cos(t) * g.PatrolRadius * 0.6, 0, math.sin(t) * g.PatrolRadius * 0.6)
+		local patrolPoint = if phase == "dozing"
+			then home
+			else home + Vector3.new(
+				math.cos(t) * g.PatrolRadius * 0.6,
+				0,
+				math.sin(t) * g.PatrolRadius * 0.6
+			)
 		local toPoint = patrolPoint - position
 		local dist = toPoint.Magnitude
 		if dist > 0.05 then
-			local speed = if dist > 3 then g.ChaseSpeed else g.PatrolSpeed
+			local speed = if dist > 3 then chaseSpeed else g.PatrolSpeed
 			local newPos = position + toPoint.Unit * math.min(dist, speed * dt)
 			guardian.CFrame = CFrame.lookAt(newPos, newPos + toPoint.Unit)
 		end
@@ -316,8 +356,9 @@ function Nest.carryingEgg(player: Player): boolean
 end
 
 function Nest.start()
-	for _, beastId in NestData.BeastIds do
+	for index, beastId in NestData.BeastIds do
 		nests[beastId] = { beastId = beastId, eggs = {}, lastRefillAt = 0 }
+		nestSeed[beastId] = index - 1
 		refill(beastId)
 	end
 

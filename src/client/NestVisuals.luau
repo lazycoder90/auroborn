@@ -1,6 +1,7 @@
 --!strict
 -- Visual sarang di dunia, digambar LOKAL dari atribut yang diatur server: label (telur tersisa + hitung mundur
--- isi ulang), prompt "Take egg" (E), dan penanda telur di atas pemain yang sedang membawa telur curian.
+-- isi ulang + penjaga terjaga/terlelap), gelembung "Zzz" di atas penjaga yang terlelap (M15), prompt "Take egg" (E),
+-- dan penanda telur di atas pemain yang sedang membawa telur curian.
 -- Server tetap memvalidasi tingkat, jarak, dan kepemilikan.
 
 local Players = game:GetService("Players")
@@ -23,6 +24,34 @@ local localPlayer = Players.LocalPlayer
 
 type View = { mound: BasePart, label: TextLabel, prompt: ProximityPrompt, lastText: string }
 local views: { [BasePart]: View } = {}
+local guardians: { [string]: BasePart } = {} -- beastId -> bagian penjaga (untuk "Zzz" saat terlelap, M15)
+
+-- Gelembung "Zzz" di atas penjaga: dibuat sekali, hanya Enabled yang dibalik.
+local function dozeBubble(guardian: BasePart): BillboardGui
+	local existing = guardian:FindFirstChild("DozeBubble")
+	if existing and existing:IsA("BillboardGui") then
+		return existing
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "DozeBubble"
+	gui.Size = UDim2.fromOffset(80, 36)
+	gui.StudsOffset = Vector3.new(0, 4.5, 0)
+	gui.MaxDistance = 90
+	gui.ResetOnSpawn = false
+	gui.Enabled = false
+	gui.Adornee = guardian
+	gui.Parent = guardian
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.GothamBold
+	text.TextSize = 24
+	text.TextColor3 = Color3.fromRGB(200, 215, 255)
+	text.TextStrokeTransparency = 0.2
+	text.Text = "Zzz"
+	text.Parent = gui
+	return gui
+end
 
 local function localTier(): number
 	local tier = localPlayer:GetAttribute("Tier")
@@ -32,7 +61,7 @@ end
 local function createView(mound: BasePart, beastId: string): View
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "NestLabel"
-	gui.Size = UDim2.fromOffset(220, 56)
+	gui.Size = UDim2.fromOffset(220, 72)
 	gui.StudsOffset = Vector3.new(0, 5, 0)
 	gui.MaxDistance = 90
 	gui.ResetOnSpawn = false
@@ -69,19 +98,30 @@ local function update(view: View)
 	end
 	local beast = Beasts.get(beastId)
 	local unlocked = EggMath.nestUnlocked(beastId, localTier())
+	local dozing = mound:GetAttribute("Dozing") == true
+	local guardian = guardians[beastId]
+	if guardian then
+		dozeBubble(guardian).Enabled = dozing and guardian:GetAttribute("State") ~= "chase"
+	end
 	local text
 	if not unlocked then
 		text = `{beast.name} Nest\nUnlocks at {Realms.getTier(beast.unlockTier).name}`
 	else
 		local eggs = mound:GetAttribute("Eggs")
 		local refillAt = mound:GetAttribute("RefillAt")
-		local left = if type(refillAt) == "number"
-			then math.max(0, refillAt - workspace:GetServerTimeNow())
+		local now = workspace:GetServerTimeNow()
+		local left = if type(refillAt) == "number" then math.max(0, refillAt - now) else 0
+		local phaseEndsAt = mound:GetAttribute("PhaseEndsAt")
+		local phaseLeft = if type(phaseEndsAt) == "number"
+			then math.max(0, phaseEndsAt - now)
 			else 0
+		local guardLine = if dozing
+			then `Guardian dozing - {math.ceil(phaseLeft)}s`
+			else "Guardian awake"
 		text =
 			`{beast.name} Nest\n{if type(eggs) == "number" then eggs else 0} eggs - refills in {NumberFormat.clock(
 				math.ceil(left)
-			)}`
+			)}\n{guardLine}`
 	end
 	if text ~= view.lastText then
 		view.lastText = text
@@ -96,16 +136,19 @@ local function update(view: View)
 end
 
 local function tryAdd(instance: Instance)
-	if
-		instance:IsA("BasePart")
-		and views[instance] == nil
-		and instance:GetAttribute("Kind") == "Nest"
-	then
-		local beastId = instance:GetAttribute("BeastId")
-		if type(beastId) == "string" then
-			views[instance] = createView(instance, beastId)
-			update(views[instance])
-		end
+	if not instance:IsA("BasePart") then
+		return
+	end
+	local kind = instance:GetAttribute("Kind")
+	local beastId = instance:GetAttribute("BeastId")
+	if type(beastId) ~= "string" then
+		return
+	end
+	if kind == "Guardian" then
+		guardians[beastId] = instance
+	elseif kind == "Nest" and views[instance] == nil then
+		views[instance] = createView(instance, beastId)
+		update(views[instance])
 	end
 end
 
