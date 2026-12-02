@@ -11,21 +11,17 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = Shared:WaitForChild("Data")
 local Beasts = require(Data:WaitForChild("Beasts"))
+local BeastRig = require(Shared:WaitForChild("BeastRig"))
 local EggMath = require(Shared:WaitForChild("EggMath"))
 local Rarities = require(Data:WaitForChild("Rarities"))
 local Sizes = require(Data:WaitForChild("Sizes"))
 local AuraController = require(script.Parent.AuraController)
+local BeastAnimator = require(script.Parent.BeastAnimator)
 
 local CompanionController = {}
 
 type Rig = { key: string, model: Model, light: PointLight?, board: BillboardGui?, phase: number }
 local rigs: { [Player]: Rig } = {}
-
-local SHAPES: { [string]: Enum.PartType } = {
-	Block = Enum.PartType.Block,
-	Ball = Enum.PartType.Ball,
-	Cylinder = Enum.PartType.Cylinder,
-}
 
 local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -35,6 +31,7 @@ local function destroyRig(player: Player)
 	local rig = rigs[player]
 	if rig then
 		rigs[player] = nil
+		BeastAnimator.unregister(rig.model)
 		rig.model:Destroy()
 	end
 end
@@ -44,34 +41,17 @@ local function buildRig(player: Player, key: string, egg: EggMath.Egg): Rig
 	local visual = beast.visual
 	local scale = Beasts.CompanionScale * Sizes.get(egg.sizeId).scale
 	local glow = egg.rarity >= Beasts.GlowRarity
-	local model = Instance.new("Model")
-	model.Name = `Companion_{player.UserId}`
+	-- Rig bersama penjaga (BeastRig, M16); bagian ditata BeastAnimator tiap frame.
+	local model, body = BeastRig.build(visual, scale, {
+		name = `Companion_{player.UserId}`,
+		glow = glow,
+	})
+	BeastAnimator.register(model, body, visual, scale, function()
+		return AuraController.lodOf(player) ~= "none"
+	end)
 	local light: PointLight? = nil
 	local board: BillboardGui? = nil
-	local primary: BasePart? = nil
-	for _, spec in visual.parts do
-		local part = Instance.new("Part")
-		part.Name = spec.name
-		part.Shape = SHAPES[spec.shape] or Enum.PartType.Block
-		part.Size = Vector3.new(spec.size[1], spec.size[2], spec.size[3]) * scale
-		local accent = spec.color == "accent"
-		part.Color = if accent then rgb(visual.accent) else rgb(visual.body)
-		part.Material = if accent and glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.CFrame =
-			CFrame.new(spec.offset[1] * scale, spec.offset[2] * scale, spec.offset[3] * scale)
-		part.Parent = model
-		if spec.name == "Body" then
-			primary = part
-		end
-	end
-	local body = primary or model:FindFirstChildWhichIsA("BasePart")
-	if body then
-		model.PrimaryPart = body
+	do
 		if glow then
 			local l = Instance.new("PointLight")
 			l.Color = rgb(visual.accent)
@@ -157,11 +137,12 @@ local function step(dt: number, now: number)
 		)
 		local alpha = math.clamp(dt * Beasts.FollowLerp, 0, 1)
 		-- Jauh tertinggal (teleport / spawn ulang): langsung menyusul.
-		local current = rig.model:GetPivot()
+		local current = body.CFrame
 		if (current.Position - goal.Position).Magnitude > 40 then
 			alpha = 1
 		end
-		rig.model:PivotTo(current:Lerp(goal, alpha))
+		-- Hanya akar yang digerakkan; bagian lain ditata BeastAnimator dari akar (M16).
+		body.CFrame = current:Lerp(goal, alpha)
 	end
 end
 

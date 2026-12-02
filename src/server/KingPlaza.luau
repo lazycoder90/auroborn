@@ -6,7 +6,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Props = require(ReplicatedStorage.Shared.Data.Props)
 local WorldTheme = require(ReplicatedStorage.Shared.Data.WorldTheme)
+local World = require(script.Parent.World)
 
 local KingPlaza = {}
 
@@ -25,6 +27,31 @@ local plaques: { [number]: TextLabel } = {}
 local statueUserId: { [number]: number? } = {}
 local statueModels: { [number]: Model? } = {}
 local statueToken: { [number]: number } = {}
+local placeholder: Model? = nil -- patung pengganti (Data/Props.KingPlaceholder) selama belum ada King (M16)
+
+-- Alas King kosong -> kultivator emas bersila dari primitif; dihapus saat avatar pemenang terpasang.
+local function setPlaceholder(visible: boolean)
+	local pedestalPart: Part? = pedestals[1]
+	if root == nil or pedestalPart == nil then
+		return
+	end
+	if visible and not placeholder then
+		local model = Instance.new("Model")
+		model.Name = "KingPlaceholder"
+		local top = pedestalPart.Position.Y * 2
+		World.buildProp(
+			Props.KingPlaceholder,
+			CFrame.new(pedestalPart.Position.X, top, pedestalPart.Position.Z)
+				* CFrame.Angles(0, math.rad(180), 0),
+			model
+		)
+		model.Parent = root
+		placeholder = model
+	elseif not visible and placeholder then
+		placeholder:Destroy()
+		placeholder = nil
+	end
+end
 
 local function make(className: string, props: { [string]: any }, parent: Instance?): any
 	local instance = Instance.new(className)
@@ -134,6 +161,7 @@ function KingPlaza.build()
 		makeSign("KingBoard", Vector3.new(11, 6, 0), Vector3.new(0, 6, 0), "Top cultivators")
 	hallLabel =
 		makeSign("HallOfKings", Vector3.new(-11, 6, 0), Vector3.new(0, 6, 0), "Hall of Kings")
+	setPlaceholder(true)
 end
 
 function KingPlaza.setBoard(text: string)
@@ -189,6 +217,9 @@ function KingPlaza.setStatue(slot: number, userId: number?, caption: string)
 		label.Text = caption
 	end
 	if statueUserId[slot] == userId and (userId == nil or statueModels[slot] ~= nil) then
+		if slot == 1 and userId == nil then
+			setPlaceholder(true)
+		end
 		return
 	end
 	statueUserId[slot] = userId
@@ -200,6 +231,9 @@ function KingPlaza.setStatue(slot: number, userId: number?, caption: string)
 		statueModels[slot] = nil
 	end
 	if userId == nil then
+		if slot == 1 then
+			setPlaceholder(true)
+		end
 		return
 	end
 	task.spawn(function()
@@ -230,6 +264,9 @@ function KingPlaza.setStatue(slot: number, userId: number?, caption: string)
 				* CFrame.Angles(0, math.rad(if slot == 1 then 180 else 180), 0)
 		)
 		statueModels[slot] = statue
+		if slot == 1 then
+			setPlaceholder(false)
+		end
 	end)
 end
 

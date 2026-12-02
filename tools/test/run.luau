@@ -6200,31 +6200,49 @@ do
 	IS15.repair(frac)
 	check(frac.companion == 0, "pecahan -> 0")
 
-	-- Data visual lengkap.
+	-- Data visual lengkap (M16: nama unik, warna body/accent/dark/eye, peran sendi, >= 1 kaki atau sayap).
+	local COLORS = { body = true, accent = true, dark = true, eye = true }
+	local ROLES = { leg = true, wing = true, tail = true, head = true }
 	for _, beast in BeastsD.List do
 		local v = beast.visual
-		local okParts = type(v) == "table" and type(v.parts) == "table" and #v.parts >= 2
-		local hasBody = false
+		local okParts = type(v) == "table" and type(v.parts) == "table" and #v.parts >= 8
+		local hasBody, hasLimb = false, false
+		local names = {}
 		if okParts then
 			for _, p in v.parts do
 				if p.name == "Body" then
 					hasBody = true
 				end
+				if names[p.name] then
+					okParts = false
+				end
+				names[p.name] = true
 				if
 					not (p.shape == "Block" or p.shape == "Ball" or p.shape == "Cylinder")
 					or #p.size ~= 3
 					or #p.offset ~= 3
-					or not (p.color == "body" or p.color == "accent")
+					or p.size[1] <= 0
+					or p.size[2] <= 0
+					or p.size[3] <= 0
+					or not COLORS[p.color]
+					or (p.role ~= nil and not ROLES[p.role])
+					or (p.role ~= nil and p.shape == "Cylinder")
+					or (p.phase ~= nil and (p.phase < 0 or p.phase >= 1))
+					or (p.rot ~= nil and #p.rot ~= 3)
 				then
 					okParts = false
+				end
+				if p.role == "leg" or p.role == "wing" then
+					hasLimb = true
 				end
 			end
 		end
 		check(
-			okParts and hasBody and #v.body == 3 and #v.accent == 3,
-			`visual {beast.id} lengkap (Body, bentuk, warna)`
+			okParts and hasBody and hasLimb and #v.body == 3 and #v.accent == 3 and #v.eye == 3,
+			`visual {beast.id} lengkap (Body, nama unik, bentuk, warna, sendi)`
 		)
 	end
+	check(BeastsD.GuardianScale > 1, "penjaga lebih besar dari skala 1")
 	check(
 		BeastsD.CompanionScale > 0 and BeastsD.CompanionScale < 1,
 		"pendamping lebih kecil dari induk"
@@ -6592,6 +6610,195 @@ do
 		type(SoundsUi.Slots.click) == "table" and type(SoundsUi.Slots.click.id) == "string",
 		"Data/Sounds punya slot 'click'"
 	)
+end
+
+------------------------------------------------------------------ M16 Rig binatang + properti
+print("")
+print("M16 Rig binatang + properti")
+do
+	local BRM = shared("BeastRigMath")
+	local BeastsR = shared("Data/Beasts")
+	local PropsD = shared("Data/Props")
+
+	local leg = {
+		name = "LegL",
+		shape = "Block",
+		size = { 0.4, 1.6, 0.5 },
+		offset = { -0.5, -1.3, -1 },
+		color = "body",
+		role = "leg",
+		phase = 0,
+	}
+	local legR = table.clone(leg)
+	legR.name, legR.offset, legR.phase = "LegR", { 0.5, -1.3, -1 }, 0.5
+
+	-- Kaki: sendi di pangkal atas, lengan turun setengah tinggi; fase 0 -> lurus, 0,25 -> ayun maksimum.
+	local p0 = BRM.pose(leg, 0, 1, 0, 0)
+	check(
+		approx(p0.pivot[2], -0.5, 0.001)
+			and approx(p0.arm[2], -0.8, 0.001)
+			and approx(p0.anim[1], 0, 0.001),
+		"kaki: pivot di pangkal atas, lengan -tinggi/2, fase 0 lurus"
+	)
+	local p25 = BRM.pose(leg, 0.25, 1, 0, 0)
+	check(approx(p25.anim[1], BRM.LegSwing, 0.001), "kaki: fase 0,25 = ayun maksimum")
+	local r25 = BRM.pose(legR, 0.25, 1, 0, 0)
+	check(approx(r25.anim[1], -BRM.LegSwing, 0.001), "kaki kanan (fase 0,5) berlawanan dengan kiri")
+	check(
+		approx(BRM.pose(leg, 0.25, 0.5, 0, 0).anim[1], BRM.LegSwing * 0.5, 0.001),
+		"amplitudo menskalakan ayun"
+	)
+	check(approx(BRM.pose(leg, 0.25, 1, 1, 0).anim[1], 0, 0.001), "terlelap: kaki diam")
+
+	-- Sayap: pivot di sisi dekat tubuh, kiri/kanan mengepak ke arah yang sama (cermin).
+	local wingL = {
+		name = "WingL",
+		shape = "Block",
+		size = { 2, 0.2, 1 },
+		offset = { -1.5, 0.4, 0 },
+		color = "body",
+		role = "wing",
+	}
+	local wingR = table.clone(wingL)
+	wingR.offset = { 1.5, 0.4, 0 }
+	local wl, wr = BRM.pose(wingL, 0.25, 1, 0, 0), BRM.pose(wingR, 0.25, 1, 0, 0)
+	check(
+		approx(wl.pivot[1], -0.5, 0.001)
+			and approx(wr.pivot[1], 0.5, 0.001)
+			and approx(wl.anim[3], -wr.anim[3], 0.001),
+		"sayap: pivot dekat tubuh, kiri/kanan cermin"
+	)
+
+	-- Ekor: pivot di ujung depan; kepala: pivot di pangkal leher, menunduk saat terlelap.
+	local tail = {
+		name = "Tail",
+		shape = "Block",
+		size = { 0.4, 0.4, 1.6 },
+		offset = { 0, 0.6, 2.3 },
+		color = "accent",
+		role = "tail",
+	}
+	local tp = BRM.pose(tail, 0, 1, 0, 0)
+	check(
+		approx(tp.pivot[3], 1.5, 0.001) and approx(tp.arm[3], 0.8, 0.001),
+		"ekor: pivot di pangkal depan"
+	)
+	local head = {
+		name = "Head",
+		shape = "Block",
+		size = { 1.3, 1.2, 1.5 },
+		offset = { 0, 0.9, -2 },
+		color = "body",
+		role = "head",
+	}
+	check(
+		BRM.pose(head, 0, 0, 1, 0).anim[1] > BRM.pose(head, 0, 0, 0, 0).anim[1] + 0.3,
+		"kepala menunduk saat terlelap"
+	)
+
+	-- Bagian diam: identitas + rot derajat -> radian.
+	local horn = {
+		name = "Horn",
+		shape = "Block",
+		size = { 0.2, 1, 0.2 },
+		offset = { 0.4, 1.7, -2.3 },
+		rot = { -90, 0, 0 },
+		color = "accent",
+	}
+	local hp = BRM.pose(horn, 0.7, 1, 0, 3)
+	check(
+		approx(hp.pivot[2], 1.7, 0.001)
+			and hp.anim[1] == 0
+			and hp.arm[1] == 0
+			and approx(hp.rot[1], -math.pi / 2, 0.001),
+		"bagian tanpa peran: diam, rot dalam radian"
+	)
+
+	-- Fase dan amplitudo.
+	check(approx(BRM.advance(0.9, BRM.StrideStuds * 0.2, 1), 0.1, 0.001), "fase berulang 0..1")
+	check(
+		approx(BRM.advance(0, BRM.StrideStuds, 2), 0.5, 0.001),
+		"skala 2: langkah dua kali lebih panjang"
+	)
+	check(
+		BRM.amplitude(0, 1) == BRM.IdleBreath and BRM.amplitude(1000, 1) == 1,
+		"amplitudo: diam = napas, lari = 1"
+	)
+	check(approx(BRM.amplitude(BRM.RunSpeed, 2), 0.5, 0.001), "amplitudo mengikuti skala")
+
+	-- Jarak kaki ke tanah: skala 1,6 serigala = (1,3 + 0,8) x 1,6.
+	local wolf = BeastsR.get("spirit_wolf").visual
+	check(approx(BRM.groundOffset(wolf, 1.6), 2.1 * 1.6, 0.001), "groundOffset serigala x1,6")
+	for _, beast in BeastsR.List do
+		check(
+			BRM.groundOffset(beast.visual, 1) > 0.5,
+			`{beast.id}: ada bagian di bawah pusat tubuh (kaki)`
+		)
+	end
+
+	-- Properti: bagian utama pertama bernama seperti sebelumnya, nama unik, ukuran > 0, warna RGB, material dikenal.
+	local MATERIALS = {
+		Wood = true,
+		WoodPlanks = true,
+		Fabric = true,
+		Metal = true,
+		Ceramic = true,
+		Grass = true,
+		Slate = true,
+		Cobblestone = true,
+		Marble = true,
+		Neon = true,
+		SmoothPlastic = true,
+	}
+	local SHAPES = { Block = true, Ball = true, Cylinder = true, Wedge = true }
+	local MAIN = {
+		ShopKiosk = "ShopKiosk",
+		SellStand = "SellStand",
+		Furnace = "Furnace",
+		Altar = "Altar",
+		KingPlaceholder = "KingPlaceholder",
+	}
+	check(#PropsD.List == 5, "5 properti")
+	for _, id in PropsD.List do
+		local prop = PropsD.get(id)
+		local ok = prop.main == MAIN[id] and #prop.parts >= 6 and prop.parts[1].name == prop.main
+		local names = {}
+		for _, part in prop.parts do
+			if names[part.name] then
+				ok = false
+			end
+			names[part.name] = true
+			local c = part.color
+			if
+				#part.size ~= 3
+				or part.size[1] <= 0
+				or part.size[2] <= 0
+				or part.size[3] <= 0
+				or #part.offset ~= 3
+				or type(c) ~= "table"
+				or #c ~= 3
+				or c[1] < 0
+				or c[1] > 255
+				or c[2] < 0
+				or c[2] > 255
+				or c[3] < 0
+				or c[3] > 255
+				or not MATERIALS[part.material]
+				or (part.shape ~= nil and not SHAPES[part.shape])
+				or (part.rot ~= nil and #part.rot ~= 3)
+				or (part.transparency ~= nil and (part.transparency < 0 or part.transparency >= 1))
+			then
+				ok = false
+			end
+		end
+		check(ok, `properti {id}: utama pertama, nama unik, ukuran/warna/material sah`)
+	end
+	-- Bagian utama kios, lapak, tungku, altar tetap padat (prompt dan jarak interaksi mengandalkannya).
+	for _, id in { "ShopKiosk", "SellStand", "Furnace", "Altar" } do
+		check(PropsD.get(id).parts[1].collide == true, `properti {id}: bagian utama padat`)
+	end
+	local badGet = pcall(PropsD.get, "nope")
+	check(not badGet, "Props.get: properti tidak ada -> error")
 end
 
 print("")

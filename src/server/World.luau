@@ -30,6 +30,10 @@ export type Island = {
 	owner: Player?,
 }
 
+local Beasts = require(ReplicatedStorage.Shared.Data.Beasts)
+local BeastRig = require(ReplicatedStorage.Shared.BeastRig)
+local BeastRigMath = require(ReplicatedStorage.Shared.BeastRigMath)
+local Props = require(ReplicatedStorage.Shared.Data.Props)
 local Furnace = require(ReplicatedStorage.Shared.Data.Furnace)
 local EggActions = require(ReplicatedStorage.Shared.EggActions)
 local FurnaceActions = require(ReplicatedStorage.Shared.FurnaceActions)
@@ -117,6 +121,46 @@ end
 
 local function v3(p: WorldMath.Vec2, y: number): Vector3
 	return Vector3.new(p.x, y, p.z)
+end
+
+local PROP_SHAPES: { [string]: Enum.PartType } = {
+	Block = Enum.PartType.Block,
+	Ball = Enum.PartType.Ball,
+	Cylinder = Enum.PartType.Cylinder,
+	Wedge = Enum.PartType.Wedge,
+}
+
+-- Merakit properti dari Data/Props (M16): `cframe` = titik tanah properti. Mengembalikan bagian utama
+-- (parts[1]; nama dan atribut Kind diisi pemanggil seperti sebelumnya). Bagian lain hias, non-kolisi
+-- kecuali `collide = true`.
+function World.buildProp(prop: Props.Prop, cframe: CFrame, parent: Instance): Part
+	local main: Part? = nil
+	for index, spec in prop.parts do
+		local rot = spec.rot
+		local local_ = CFrame.new(spec.offset[1], spec.offset[2], spec.offset[3])
+		if rot then
+			local_ = local_ * CFrame.Angles(math.rad(rot[1]), math.rad(rot[2]), math.rad(rot[3]))
+		end
+		local part = block(
+			spec.name,
+			Vector3.new(spec.size[1], spec.size[2], spec.size[3]),
+			cframe * local_,
+			rgb(spec.color),
+			(Enum.Material :: any)[spec.material] or Enum.Material.SmoothPlastic,
+			parent
+		)
+		part.Shape = PROP_SHAPES[spec.shape or "Block"] or Enum.PartType.Block
+		part.CanCollide = spec.collide == true
+		part.CanQuery = spec.collide == true
+		part.CanTouch = false
+		if spec.transparency then
+			part.Transparency = spec.transparency
+		end
+		if index == 1 then
+			main = part
+		end
+	end
+	return main :: Part
 end
 
 -- Lentera tiang: ornamen tiang + bola kaca lentera (tanpa sorot lampu berlebih di siang hari).
@@ -329,55 +373,15 @@ local function buildIsland(index: number, folder: Folder): Island
 		TopSurface = Enum.SurfaceType.Smooth,
 	}, model)
 
-	-- Tungku pil: balok batu + cerobong; label, cahaya, dan prompt digambar klien dari atribut.
-	local furnace = block(
-		"Furnace",
-		Vector3.new(7, 5, 7),
-		frame * CFrame.new(-17, 2.5, 17),
-		rgb(WorldTheme.Palette.furnaceStone),
-		Enum.Material.Cobblestone,
-		model
-	)
+	-- Tungku pil (Data/Props, M16): kuali besi di tripod batu; label, cahaya, dan prompt digambar klien dari atribut.
+	local furnace = World.buildProp(Props.Furnace, frame * CFrame.new(-17, 0, 17), model)
 	furnace:SetAttribute("Kind", "Furnace")
 	furnace:SetAttribute("Slots", 0)
-	block(
-		"FurnaceChimney",
-		Vector3.new(2, 4, 2),
-		frame * CFrame.new(-17, 7, 17),
-		rgb(WorldTheme.Palette.furnaceChimney),
-		Enum.Material.Cobblestone,
-		model
-	)
-	block(
-		"FurnaceMouth",
-		Vector3.new(3, 2, 0.4),
-		frame * CFrame.new(-17, 2, 13.3),
-		Color3.fromRGB(255, 110, 40),
-		Enum.Material.Neon,
-		model
-	).CanCollide =
-		false
 
-	-- Altar tetas: batu + permata; label, cahaya, dan prompt digambar klien dari atribut.
-	local altar = block(
-		"Altar",
-		Vector3.new(6, 3, 6),
-		frame * CFrame.new(19.5, 1.5, 19.5),
-		rgb(WorldTheme.Palette.altarStone),
-		Enum.Material.Slate,
-		model
-	)
+	-- Altar tetas (Data/Props, M16): undakan, pilar, cawan, permata; label, cahaya, dan prompt dari klien.
+	local altar = World.buildProp(Props.Altar, frame * CFrame.new(19.5, 0, 19.5), model)
 	altar:SetAttribute("Kind", "Altar")
 	altar:SetAttribute("Slots", 0)
-	block(
-		"AltarGem",
-		Vector3.new(2, 2, 2),
-		frame * CFrame.new(19.5, 4.2, 19.5) * CFrame.Angles(math.rad(45), math.rad(45), 0),
-		Color3.fromRGB(150, 220, 255),
-		Enum.Material.Neon,
-		model
-	).CanCollide =
-		false
 
 	buildSign(model, frame * CFrame.new(0, 3, 21)).Name = "SignText"
 	lamp(model, (frame * CFrame.new(-19, 0, -19)).Position)
@@ -505,76 +509,14 @@ local function buildHub(folder: Folder)
 	}, folder)
 	hub.TopSurface = Enum.SurfaceType.Smooth
 
-	-- Kios toko bibit (utara hub).
-	local kiosk = block(
-		"ShopKiosk",
-		Vector3.new(12, 4, 4),
-		CFrame.new(0, 2, -14),
-		Color3.fromRGB(132, 78, 46),
-		Enum.Material.Wood,
-		folder
-	)
+	-- Kios toko bibit (utara hub) dan lapak jual herbal (selatan hub) dari Data/Props (M16); nama bagian utama
+	-- dan atribut Kind tetap (dicari klien dan harness tools/studio).
+	local kiosk = World.buildProp(Props.ShopKiosk, CFrame.new(0, 0, -14), folder)
 	kiosk:SetAttribute("Kind", "ShopKiosk")
-	block(
-		"KioskRoof",
-		Vector3.new(15, 0.8, 8),
-		CFrame.new(0, 7.5, -14),
-		Color3.fromRGB(96, 52, 120),
-		Enum.Material.Fabric,
-		folder
-	)
-	block(
-		"KioskPostL",
-		Vector3.new(0.8, 7, 0.8),
-		CFrame.new(-6.5, 3.5, -17),
-		Color3.fromRGB(60, 40, 30),
-		Enum.Material.Wood,
-		folder
-	)
-	block(
-		"KioskPostR",
-		Vector3.new(0.8, 7, 0.8),
-		CFrame.new(6.5, 3.5, -17),
-		Color3.fromRGB(60, 40, 30),
-		Enum.Material.Wood,
-		folder
-	)
 	kioskPart = kiosk
 
-	-- Lapak jual herbal (selatan hub).
-	local stand = block(
-		"SellStand",
-		Vector3.new(12, 4, 4),
-		CFrame.new(0, 2, 14),
-		Color3.fromRGB(60, 96, 96),
-		Enum.Material.Wood,
-		folder
-	)
+	local stand = World.buildProp(Props.SellStand, CFrame.new(0, 0, 14), folder)
 	stand:SetAttribute("Kind", "SellStand")
-	block(
-		"StandRoof",
-		Vector3.new(15, 0.8, 8),
-		CFrame.new(0, 7.5, 14),
-		Color3.fromRGB(190, 150, 60),
-		Enum.Material.Fabric,
-		folder
-	)
-	block(
-		"StandPostL",
-		Vector3.new(0.8, 7, 0.8),
-		CFrame.new(-6.5, 3.5, 17),
-		Color3.fromRGB(60, 40, 30),
-		Enum.Material.Wood,
-		folder
-	)
-	block(
-		"StandPostR",
-		Vector3.new(0.8, 7, 0.8),
-		CFrame.new(6.5, 3.5, 17),
-		Color3.fromRGB(60, 40, 30),
-		Enum.Material.Wood,
-		folder
-	)
 	sellPart = stand
 
 	for i = 0, 5 do
@@ -981,30 +923,23 @@ function buildNest(folder: Folder, grove: WorldLayout.Grove)
 		model
 	)
 
-	local home = v3(WorldMath.nestHome(WorldLayout, grove), 3.6)
-	local guardian = make("Part", {
-		Name = `Guardian_{beastId}`,
-		Size = Vector3.new(5, 5, 7),
-		CFrame = CFrame.new(home),
-		Color = color:Lerp(Color3.fromRGB(30, 20, 40), 0.35),
-		Material = Enum.Material.SmoothPlastic,
-		Anchored = true,
-		CanCollide = false,
-	}, model)
+	-- Penjaga = rig binatang induk (BeastRig, skala GuardianScale, M16). Akar `Guardian_<id>` digerakkan
+	-- server/Nest; bagian lain ditata klien (BeastAnimator). Kaki menapak tanah: home.y dari groundOffset.
+	local visual = Beasts.get(beastId).visual
+	local scale = Beasts.GuardianScale
+	local home =
+		v3(WorldMath.nestHome(WorldLayout, grove), BeastRigMath.groundOffset(visual, scale) + 0.1)
+	local rig, guardian = BeastRig.build(visual, scale, {
+		name = "GuardianRig",
+		rootName = `Guardian_{beastId}`,
+		glow = true,
+	})
+	guardian.CFrame = CFrame.new(home)
+	BeastRig.applyPose(rig, visual, scale, 0, 0, 0, 0)
 	guardian:SetAttribute("Kind", "Guardian")
 	guardian:SetAttribute("BeastId", beastId)
 	guardian:SetAttribute("State", "patrol")
-	local eyes = make("Part", {
-		Name = "Eyes",
-		Size = Vector3.new(3.4, 0.9, 0.4),
-		CFrame = guardian.CFrame * CFrame.new(0, 1, -3.6),
-		Color = Color3.fromRGB(255, 70, 70),
-		Material = Enum.Material.Neon,
-		Anchored = false,
-		CanCollide = false,
-		Massless = true,
-	}, model)
-	make("WeldConstraint", { Part0 = guardian, Part1 = eyes }, guardian)
+	rig.Parent = model
 
 	nestParts[beastId] = { beastId = beastId, mound = mound, guardian = guardian, home = home }
 end
