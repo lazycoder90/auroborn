@@ -18,6 +18,7 @@ local BeastRigMath = require(Shared:WaitForChild("BeastRigMath"))
 local BeastAnimator = {}
 
 BeastAnimator.MaxDistance = 120 -- stud dari kamera: lebih jauh tidak dianimasikan
+BeastAnimator.FarPoseInterval = 0.5 -- detik antara pose statis untuk rig di luar MaxDistance
 
 type Entry = {
 	model: Model,
@@ -30,6 +31,7 @@ type Entry = {
 	lastPosition: Vector3,
 	visible: (() -> boolean)?,
 	mound: BasePart?,
+	farPoseAt: number, -- waktu pose statis berikutnya saat di luar MaxDistance
 }
 local entries: { [Model]: Entry } = {}
 
@@ -52,6 +54,7 @@ function BeastAnimator.register(
 		lastPosition = root.Position,
 		visible = visible,
 		mound = mound,
+		farPoseAt = 0,
 	}
 end
 
@@ -101,6 +104,12 @@ local function step(dt: number, t: number)
 				continue
 			end
 		elseif (position - eye).Magnitude > BeastAnimator.MaxDistance then
+			-- Jauh: tanpa animasi, tetapi bagian tetap mengikuti akar yang digerakkan server (pose statis,
+			-- 2x/detik). Tanpa ini penjaga yang berpatroli terlihat "lepas badan" dari kejauhan (uji Studio M16).
+			if t >= e.farPoseAt then
+				e.farPoseAt = t + BeastAnimator.FarPoseInterval
+				BeastRig.applyPose(model, e.visual, e.scale, e.phase, 0, e.doze, t)
+			end
 			continue
 		end
 		if moved > 40 then
@@ -120,13 +129,16 @@ local function step(dt: number, t: number)
 end
 
 function BeastAnimator.start()
-	local world = Workspace:WaitForChild("World")
-	for _, descendant in world:GetDescendants() do
-		tryAddGuardian(descendant)
-	end
-	world.DescendantAdded:Connect(tryAddGuardian)
 	RunService.Heartbeat:Connect(function(dt)
 		step(dt, os.clock())
+	end)
+	-- Jangan memblokir Main.client: dunia bisa terlambat (atau gagal) dibangun; pendamping tetap jalan.
+	task.spawn(function()
+		local world = Workspace:WaitForChild("World")
+		for _, descendant in world:GetDescendants() do
+			tryAddGuardian(descendant)
+		end
+		world.DescendantAdded:Connect(tryAddGuardian)
 	end)
 end
 

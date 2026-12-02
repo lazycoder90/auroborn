@@ -255,8 +255,18 @@ local function buildTerrain()
 	terrain.WaterWaveSize = water.waveSize
 	terrain.WaterWaveSpeed = water.waveSpeed
 	terrain.WaterReflectance = water.reflectance
-	-- Lantai hijau rata: tanpa helai rumput, warna Grass dari tema (tinjauan pemilik M16).
-	terrain.Decoration = WorldTheme.Terrain.decoration
+	-- Lantai hijau rata: warna Grass dari tema (tinjauan pemilik M16). `Terrain.Decoration` (helai rumput)
+	-- TIDAK bisa ditulis Script saat runtime (butuh kapabilitas plugin; terbukti di Studio): nilainya disetel
+	-- di place lewat default.project.json (Rojo) dan di sini hanya dicoba agar place lama ikut, tanpa menghentikan
+	-- pembangunan dunia bila ditolak.
+	local okDeco = pcall(function()
+		terrain.Decoration = WorldTheme.Terrain.decoration
+	end)
+	if not okDeco and terrain.Decoration ~= WorldTheme.Terrain.decoration then
+		warn(
+			"[World] Terrain.Decoration tidak bisa diubah dari Script: setel di Studio / Rojo project"
+		)
+	end
 	terrain:SetMaterialColor(Enum.Material.Grass, rgb(WorldTheme.Terrain.grassColor))
 
 	for _, op in WorldMath.terrainOps(WorldLayout) do

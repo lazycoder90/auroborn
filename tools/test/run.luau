@@ -5268,6 +5268,25 @@ do
 		WT.Terrain.decoration == false and validRgb(WT.Terrain.grassColor),
 		"Terrain: helai rumput dimatikan dan warna Grass valid (petak harus terlihat)"
 	)
+	-- Script tidak boleh menulis Terrain.Decoration (uji Studio M16.7: galatnya menghentikan World.start
+	-- setelah Baseplate dihapus, pemain jatuh terus). Nilainya harus datang dari Rojo project.
+	local project = require("@lune/serde").decode("json", fs.readFile("default.project.json"))
+	local terrainProps = project.tree.Workspace
+		and project.tree.Workspace.Terrain
+		and project.tree.Workspace.Terrain["$properties"]
+	check(
+		terrainProps ~= nil and terrainProps.Decoration == WT.Terrain.decoration,
+		"Rojo project: Workspace.Terrain.$properties.Decoration sama dengan WorldTheme.Terrain.decoration"
+	)
+	check(
+		string.find(
+			fs.readFile("src/server/World.luau"),
+			"pcall(function()\n\t\tterrain.Decoration = WorldTheme.Terrain.decoration",
+			1,
+			true
+		) ~= nil,
+		"World.buildTerrain: Terrain.Decoration hanya dicoba dalam pcall"
+	)
 	check(
 		validRgb(WT.Water.color)
 			and WT.Water.transparency >= 0

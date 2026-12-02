@@ -3,7 +3,7 @@
 Semua UI dibangun dengan kode (`src/client/*.luau`, helper bersama `UiKit.luau`), tanpa aset gambar. Server tetap berwenang: UI hanya mengirim niat lewat remote (`src/shared/Remotes.luau`) dan menampilkan hasil.
 Gambar adalah tangkapan layar asli Studio (2026-11-29, satu pemain, tingkat 4 level 3, data uji). **Kedaluwarsa sejak M16 (2026-12-02)**: tata letak dan palet berubah (lihat "Tata letak M16" di bawah dan `m16-review-followup.md`); pengambilan ulang menunggu pemilik di Studio.
 
-## Tata letak M16 (belum ada tangkapan layar)
+## Tata letak M16 (tangkapan layar Studio MCP 2026-12-03 di `../images/m16/`: `hud_hub.jpg`, `breakthrough_levitate.jpg`, `plot_ready_in.jpg`, `companion_altar.jpg`, `guardian_crane.jpg`, `guardian_dragon_doze.jpg`, `king_placeholder.jpg`; satu pemain, data uji)
 - `UiKit.Theme` satu palet gelap kaca untuk semua panel; tes Lune menolak `Color3.fromRGB(angka)` di modul UI selain `UiKit.luau`.
 - **Kiri atas**: kartu chip Spirit Stone (◆) + petunjuk bibit, pelacak tutorial sebagai kartu di bawahnya.
 - **Kanan tengah**: kolom tombol menu (`UiKit.menuButton`, urutan tetap): Bag (B), Quests (Q), Store (P), Ranking (L), Realm (G), Season (H), Elder (K, hanya admin, tanpa menyisakan celah).
