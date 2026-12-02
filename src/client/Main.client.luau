@@ -24,6 +24,7 @@ local FurnaceUi = require(script.Parent.FurnaceUi)
 local FurnaceVisuals = require(script.Parent.FurnaceVisuals)
 local GardenState = require(script.Parent.GardenState)
 local GardenUi = require(script.Parent.GardenUi)
+local Hotbar = require(script.Parent.Hotbar)
 local PlotVisuals = require(script.Parent.PlotVisuals)
 local Toast = require(script.Parent.Toast)
 local Juice = require(script.Parent.Juice)
@@ -40,6 +41,7 @@ CompanionController.start()
 DebugCommands.start()
 GardenState.start()
 GardenUi.start()
+Hotbar.start() -- setelah GardenState (isi tas) dan Toast
 PlotVisuals.start()
 FurnaceVisuals.start()
 FurnaceUi.start()
@@ -54,7 +56,7 @@ KingUi.start()
 RealmUi.start()
 SeasonUi.start()
 Juice.start() -- setelah CultivationHud (bar) dan GardenUi (hasil aksi)
-TutorialMarkers.start() -- setelah GardenUi.bagButton dan CultivationHud.breakButton terisi
+TutorialMarkers.start() -- setelah GardenUi.bagButton dan Hotbar.breakSlot terisi
 UiKit.start() -- Escape / menu menutup semua panel
 
 print(`[{Config.GameName}] client started`)

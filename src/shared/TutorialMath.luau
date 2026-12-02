@@ -13,11 +13,14 @@ TutorialMath.Steps = {
 	{ event = "harvest", text = "Wait for it to grow, then press E to harvest." },
 	{ event = "eat", text = "Open your Bag (B) and Eat the herb for Qi." },
 	{ event = "ready", text = "Keep eating herbs until your Qi bar is full (level 10)." },
-	{ event = "breakthrough", text = "Press Breakthrough to become a Qi Gatherer!" },
+	{
+		event = "breakthrough",
+		text = "Use the Breakthrough Pill in your hotbar (bottom) to become a Qi Gatherer!",
+	},
 } :: { { event: string, text: string } }
 
 -- Sasaran penanda dunia/UI per langkah (M15, TutorialMarkers): "plot" (petak), "bag" (tombol Bag),
--- "breakthrough" (tombol Breakthrough); nil bila selesai atau langkah tak dikenal.
+-- "breakthrough" (slot Pil Terobosan di hotbar, M16); nil bila selesai atau langkah tak dikenal.
 TutorialMath.Targets = { "plot", "plot", "bag", "bag", "breakthrough" } :: { string }
 
 function TutorialMath.targetKind(step: number): string?

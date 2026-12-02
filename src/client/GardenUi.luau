@@ -133,6 +133,7 @@ function GardenUi.start()
 	UiScale.attach(gui) -- ponsel: perkecil seluruh antarmuka agar panel muat
 
 	-- Panel statistik (kiri atas)
+	-- Bibit terpilih kini terlihat di hotbar; Harvest all pindah ke samping hotbar (CultivationHud), M16.
 	local stats = create("Frame", {
 		Position = UDim2.fromOffset(16, 16),
 		Size = UDim2.fromOffset(250, 104),
@@ -150,34 +151,18 @@ function GardenUi.start()
 		Color3.fromRGB(255, 220, 130),
 		true
 	)
-	local seedLabel = label(
-		stats,
-		"Seed: none",
-		UDim2.fromOffset(14, 34),
-		UDim2.new(1, -28, 0, 18),
-		13,
-		MUTED,
-		false
-	)
+	local seedLabel =
+		label(stats, "", UDim2.fromOffset(14, 34), UDim2.new(1, -28, 0, 18), 13, MUTED, false)
 	local bagButton = button(
 		stats,
 		"Bag (B)",
 		UDim2.fromOffset(14, 62),
-		UDim2.fromOffset(108, 30),
+		UDim2.fromOffset(222, 30),
 		Color3.fromRGB(60, 80, 140),
 		true,
 		function() end
 	)
 	GardenUi.bagButton = bagButton -- dipakai TutorialMarkers (M15)
-	local harvestButton = button(
-		stats,
-		"Harvest all (R)",
-		UDim2.fromOffset(130, 62),
-		UDim2.fromOffset(106, 30),
-		Color3.fromRGB(100, 120, 60),
-		true,
-		function() end
-	)
 
 	-- Notifikasi lewat antrean Toast terpadu (M15).
 	local say = Toast.say
@@ -622,10 +607,10 @@ function GardenUi.start()
 		stonesLabel.Text = `Spirit Stones: {NumberFormat.compact(data.spiritStones)}`
 		local selected = GardenState.selectedSeed
 		if selected then
-			seedLabel.Text = `Planting: {Herbs.get(selected).name} (x{data.seeds[selected] or 0})`
+			seedLabel.Text = `Planting: {Herbs.get(selected).name} (hotbar 1-0 to switch)`
 		else
 			seedLabel.Text = if GardenState.seedCount() > 0
-				then "Seed: none selected"
+				then "Pick a seed in the hotbar (1-0)"
 				else "No seeds - visit the Seed Shop"
 		end
 	end
@@ -646,22 +631,16 @@ function GardenUi.start()
 		end
 	end
 
-	local function harvestAll()
-		Remotes.event("PlotAction"):FireServer(0, nil)
-	end
-
 	bagButton.Activated:Connect(function()
 		togglePanel(bagFrame, rebuildBag)
 	end)
-	harvestButton.Activated:Connect(harvestAll)
+	-- Harvest all (R) kini di CultivationHud, di samping hotbar (M16).
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.B then
 			togglePanel(bagFrame, rebuildBag)
-		elseif input.KeyCode == Enum.KeyCode.R then
-			harvestAll()
 		end
 	end)
 

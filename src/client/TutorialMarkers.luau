@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TutorialMath = require(Shared:WaitForChild("TutorialMath"))
-local CultivationHud = require(script.Parent.CultivationHud)
+local Hotbar = require(script.Parent.Hotbar)
 local GardenState = require(script.Parent.GardenState)
 local GardenUi = require(script.Parent.GardenUi)
 
@@ -166,7 +166,16 @@ local function refresh()
 	elseif kind == "bag" then
 		pulse(GardenUi.bagButton)
 	elseif kind == "breakthrough" then
-		pulse(CultivationHud.breakButton)
+		-- Slot Pil Terobosan di hotbar (M16); nil bila pil belum ada. Slotnya bisa berpindah indeks:
+		-- buang denyut di tombol lain dulu.
+		local target = Hotbar.breakSlot
+		for button in strokes do
+			if button ~= target then
+				clearStrokes()
+				break
+			end
+		end
+		pulse(target)
 	end
 end
 

@@ -6392,6 +6392,92 @@ do
 	)
 end
 
+------------------------------------------------------------------ M16 Hotbar
+print("M16 Hotbar")
+do
+	local HB = shared("HotbarMath")
+	local IK16 = shared("ItemKey")
+	local TM16 = shared("TutorialMath")
+	local FurnaceD16 = shared("Data/Furnace")
+
+	check(HB.MaxSlots == 10, "hotbar 10 slot (tombol 1-9,0)")
+	check(
+		HB.keyToIndex("One") == 1
+			and HB.keyToIndex("Nine") == 9
+			and HB.keyToIndex("Zero") == 10
+			and HB.keyToIndex("M") == nil
+			and HB.keyToIndex(5) == nil,
+		"keyToIndex: One..Nine = 1..9, Zero = 10, lainnya nil"
+	)
+
+	local herbKey = IK16.make("moonleaf", 3, nil)
+	local rareKey = IK16.make("jade_bamboo", 3, nil)
+	local slots = HB.build(
+		{ jade_bamboo = 2, moonleaf = 5 },
+		{ [herbKey] = 4, [rareKey] = 1 },
+		{ breakthrough = 1, ["qi|40"] = 2, ["qi|18"] = 3 },
+		1,
+		"jade_bamboo"
+	)
+	local kinds = {}
+	for _, s in slots do
+		table.insert(kinds, `{s.kind}:{s.key}`)
+	end
+	check(
+		table.concat(kinds, ",")
+			== `pill_break:breakthrough,seed:moonleaf,seed:jade_bamboo,pill_qi:qi|18,pill_qi:qi|40,herb:{rareKey},herb:{herbKey}`,
+		"urutan: pil terobosan, bibit (kelangkaan naik), pil Qi (Qi naik), herbal (nilai turun)"
+	)
+	check(
+		slots[3].selected == true and slots[2].selected == false and slots[1].selected == false,
+		"bibit terpilih ditandai, hanya bibit"
+	)
+	check(
+		slots[1].count == 1 and slots[2].count == 5 and slots[4].count == 3 and slots[6].count == 1,
+		"jumlah per slot"
+	)
+	check(
+		slots[2].color == "#B8B8B8" and slots[3].color == "#5FD068",
+		"warna bibit = warna kelangkaan"
+	)
+	check(
+		slots[2].label == "Moonleaf seed" and slots[4].label == "Qi Pill +18",
+		"label bibit dan pil Qi"
+	)
+
+	local noRaw = HB.build({}, { [herbKey] = 4 }, {}, FurnaceD16.RawHerbMaxTier + 1, nil)
+	check(#noRaw == 0, "herbal mentah hilang dari hotbar di atas tingkat makan mentah")
+	check(
+		#HB.build({}, { [herbKey] = 4 }, {}, 1, nil) == 1,
+		"herbal mentah tampil di tingkat Mortal"
+	)
+
+	local manySeeds = {}
+	for _, herb in Herbs.List do
+		manySeeds[herb.id] = 1
+	end
+	local full = HB.build(manySeeds, {}, { breakthrough = 1 }, 1, nil)
+	check(
+		#full == HB.MaxSlots and full[1].kind == "pill_break",
+		"dipotong di 10 slot, pil terobosan dulu"
+	)
+
+	local junk = HB.build(
+		{ moonleaf = 0, dewgrass = -2, jade_bamboo = 0 / 0 },
+		{ ["bukan|kunci"] = 3 },
+		{ ["qi|x"] = 2, breakthrough = 0 },
+		1,
+		nil
+	)
+	check(#junk == 0, "jumlah 0/negatif/NaN, kunci herbal atau pil rusak diabaikan")
+
+	check(
+		string.find(TM16.Steps[5].text, "Breakthrough Pill") ~= nil
+			and TM16.targetKind(5) == "breakthrough",
+		"tutorial langkah 5 mengarahkan ke Pil Terobosan di hotbar"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

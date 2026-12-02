@@ -34,7 +34,7 @@ function WorldEvents.start()
 
 	local banner = Instance.new("TextLabel")
 	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Position = UDim2.new(0.5, 0, 0, 8)
+	banner.Position = UDim2.new(0.5, 0, 0, 112) -- di bawah kartu kultivasi (8 + 96 + 8), M16
 	banner.Size = UDim2.fromOffset(460, 50)
 	banner.BackgroundColor3 = Color3.fromRGB(18, 18, 30)
 	banner.BackgroundTransparency = 0.25

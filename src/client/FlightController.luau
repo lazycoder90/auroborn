@@ -17,6 +17,7 @@ local FlightMath = require(Shared:WaitForChild("FlightMath"))
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local AuraController = require(script.Parent.AuraController)
+local CultivationHud = require(script.Parent.CultivationHud) -- posisi tombol relatif hotbar (M16)
 local Toast = require(script.Parent.Toast)
 local UiScale = require(script.Parent.UiScale)
 
@@ -204,12 +205,13 @@ function FlightController.start()
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 	UiScale.attach(gui)
 
+	-- Di kanan hotbar (M16): Fly di baris hotbar, Up/Down (sentuh) di atasnya.
 	local function button(name: string, text: string, x: number, y: number): TextButton
 		local b = Instance.new("TextButton")
 		b.Name = name
-		b.AnchorPoint = Vector2.new(1, 1)
-		b.Position = UDim2.new(1, x, 1, y)
-		b.Size = UDim2.fromOffset(92, 36)
+		b.AnchorPoint = Vector2.new(0, 1)
+		b.Position = UDim2.new(0.5, CultivationHud.SideGap + x, 1, -CultivationHud.BottomMargin + y)
+		b.Size = UDim2.fromOffset(92, 52)
 		b.BackgroundColor3 = Color3.fromRGB(40, 60, 110)
 		b.Font = Enum.Font.GothamBold
 		b.TextSize = 14
@@ -222,9 +224,9 @@ function FlightController.start()
 		corner.Parent = b
 		return b
 	end
-	local flyButton = button("Fly", "Fly (F)", -16, -150)
-	local upButton = button("Up", "Up", -16, -196)
-	local downButton = button("Down", "Down", -116, -196)
+	local flyButton = button("Fly", "Fly (F)", 0, 0)
+	local upButton = button("Up", "Up", 0, -60)
+	local downButton = button("Down", "Down", 100, -60)
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 	local function refreshButtons()
