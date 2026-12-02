@@ -15,6 +15,7 @@ Sounds.Slots = {
 	buy = { id = "", volume = 0.4 }, -- beli / jual
 	bell = { id = "", volume = 0.5 }, -- lonceng isi ulang sarang / rotasi toko
 	flight = { id = "", volume = 0.4 }, -- mulai terbang
+	click = { id = "", volume = 0.3 }, -- tombol UI (M16)
 } :: { [string]: Slot }
 
 function Sounds.get(name: string): Slot?

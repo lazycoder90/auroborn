@@ -6488,6 +6488,112 @@ do
 	)
 end
 
+------------------------------------------------------------------ M16 UI modern (sistem desain UiKit)
+print("")
+print("M16 UI modern")
+do
+	-- Semua warna antarmuka berasal dari UiKit.Theme: modul UI tidak boleh memuat Color3.fromRGB(angka).
+	-- Dikecualikan: UiKit.luau (pemilik palet) dan modul adegan/visual dunia (warna dari Data/Auras dll.).
+	local UI_MODULES = {
+		"GardenUi",
+		"FurnaceUi",
+		"HatchUi",
+		"RoutineUi",
+		"StoreUi",
+		"ElderUi",
+		"KingUi",
+		"RealmUi",
+		"SeasonUi",
+		"WorldEvents",
+		"Toast",
+		"FlightController",
+		"Hotbar",
+		"CultivationHud",
+	}
+	local offenders = {}
+	for _, name in UI_MODULES do
+		local text = fs.readFile(`src/client/{name}.luau`)
+		if string.find(text, "Color3%.fromRGB%(%s*%d") then
+			table.insert(offenders, name)
+		end
+		if not string.find(text, "UiKit.Theme", 1, true) then
+			table.insert(offenders, `{name} (tanpa UiKit.Theme)`)
+		end
+	end
+	check(
+		#offenders == 0,
+		`modul UI tanpa Color3.fromRGB(angka) dan memakai UiKit.Theme (pelanggar: {table.concat(
+			offenders,
+			", "
+		)})`
+	)
+
+	-- Palet lengkap: setiap token Theme ada dan merupakan Color3 (dibaca dari sumber karena UiKit butuh Roblox).
+	local kitSource = fs.readFile("src/client/UiKit.luau")
+	for _, token in
+		{
+			"bg",
+			"card",
+			"slot",
+			"track",
+			"stroke",
+			"text",
+			"muted",
+			"primary",
+			"primaryActive",
+			"success",
+			"successText",
+			"warn",
+			"warnText",
+			"gold",
+			"danger",
+			"dangerText",
+			"accent",
+			"accentText",
+			"info",
+			"infoText",
+		}
+	do
+		check(
+			string.find(kitSource, `\n\t{token} = Color3.fromRGB(`, 1, true) ~= nil,
+			`UiKit.Theme.{token} didefinisikan`
+		)
+	end
+	check(
+		string.find(kitSource, "function UiKit.menuButton(", 1, true) ~= nil
+			and string.find(kitSource, "function UiKit.chip(", 1, true) ~= nil
+			and string.find(kitSource, "function UiKit.card(", 1, true) ~= nil,
+		"UiKit menyediakan menuButton, chip, card"
+	)
+
+	-- Tombol menu kanan: tiap panel memakai urutan unik (tanpa tumpang tindih).
+	local orders: { [number]: string } = {}
+	local dup = {}
+	for _, name in UI_MODULES do
+		local text = fs.readFile(`src/client/{name}.luau`)
+		for key, order in
+			string.gmatch(text, 'UiKit%.menuButton%(%s*gui,%s*"%w+",%s*"(%w)",%s*(%d+)')
+		do
+			local n = tonumber(order) :: number
+			if orders[n] then
+				table.insert(dup, `{order}: {orders[n]} vs {name}`)
+			end
+			orders[n] = `{name}/{key}`
+		end
+	end
+	check(
+		#dup == 0 and orders[1] ~= nil,
+		`urutan tombol menu unik (ganda: {table.concat(dup, ", ")})`
+	)
+
+	-- Slot suara klik tombol (M16.4) ada di Data/Sounds.
+	local SoundsUi = shared("Data/Sounds")
+	check(
+		type(SoundsUi.Slots.click) == "table" and type(SoundsUi.Slots.click.id) == "string",
+		"Data/Sounds punya slot 'click'"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

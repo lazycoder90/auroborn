@@ -15,6 +15,7 @@ local PeakData = require(Shared:WaitForChild("Data"):WaitForChild("Peak"))
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 local UiScale = require(script.Parent.UiScale)
 
 local CultivationHud = {}
@@ -77,12 +78,12 @@ function CultivationHud.start()
 	local barBack = create("Frame", {
 		Position = UDim2.fromOffset(14, 34),
 		Size = UDim2.new(1, -28, 0, 14),
-		BackgroundColor3 = Color3.fromRGB(40, 40, 60),
+		BackgroundColor3 = Theme.track,
 	}, card)
 	create("UICorner", { CornerRadius = UDim.new(0, 7) }, barBack)
 	local barFill = create("Frame", {
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Color3.fromRGB(110, 170, 255),
+		BackgroundColor3 = Theme.primaryActive,
 	}, barBack)
 	create("UICorner", { CornerRadius = UDim.new(0, 7) }, barFill)
 	CultivationHud.barFill = barFill
@@ -106,7 +107,7 @@ function CultivationHud.start()
 		Font = Enum.Font.GothamBold,
 		TextSize = 12,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromRGB(170, 235, 255),
+		TextColor3 = Theme.infoText,
 		Text = "",
 	}, card)
 	local function refreshBonus()
@@ -120,9 +121,9 @@ function CultivationHud.start()
 		end
 		if localPlayer:GetAttribute("MeditateReduced") == true then
 			table.insert(parts, "Tired: reduced Qi until 00:00 UTC")
-			bonusLabel.TextColor3 = Color3.fromRGB(255, 170, 120)
+			bonusLabel.TextColor3 = Theme.warnText
 		else
-			bonusLabel.TextColor3 = Color3.fromRGB(170, 235, 255)
+			bonusLabel.TextColor3 = Theme.infoText
 		end
 		bonusLabel.Text = if #parts > 0 then table.concat(parts, "   ") else "Meditate (M) for Qi"
 	end
@@ -137,7 +138,7 @@ function CultivationHud.start()
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(0.5, -CultivationHud.SideGap, 1, -CultivationHud.BottomMargin),
 		Size = UDim2.fromOffset(124, 52),
-		BackgroundColor3 = Color3.fromRGB(60, 80, 140),
+		BackgroundColor3 = Theme.primary,
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
 		TextColor3 = Color3.new(1, 1, 1),
@@ -149,7 +150,7 @@ function CultivationHud.start()
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(0.5, -CultivationHud.SideGap - 132, 1, -CultivationHud.BottomMargin),
 		Size = UDim2.fromOffset(110, 52),
-		BackgroundColor3 = Color3.fromRGB(100, 120, 60),
+		BackgroundColor3 = Theme.success,
 		Font = Enum.Font.GothamBold,
 		TextSize = 14,
 		TextColor3 = Color3.new(1, 1, 1),
@@ -196,9 +197,7 @@ function CultivationHud.start()
 
 		local meditating = localPlayer:GetAttribute("Meditating") == true
 		meditateButton.Text = if meditating then "Stop (M)" else "Meditate (M)"
-		meditateButton.BackgroundColor3 = if meditating
-			then Color3.fromRGB(70, 130, 200)
-			else Color3.fromRGB(60, 80, 140)
+		meditateButton.BackgroundColor3 = if meditating then Theme.primaryActive else Theme.primary
 	end
 
 	local function toggleMeditation()

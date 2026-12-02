@@ -14,6 +14,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local GardenState = require(script.Parent.GardenState)
 local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 local UiScale = require(script.Parent.UiScale)
 
 local Hotbar = {}
@@ -97,7 +98,7 @@ local function applySlot(view: SlotView, slot: HotbarMath.Slot?)
 	view.slot = slot
 	local button = view.button
 	if slot == nil then
-		button.BackgroundColor3 = Color3.fromRGB(28, 28, 44)
+		button.BackgroundColor3 = Theme.slot
 		button.BackgroundTransparency = 0.45
 		view.name.Text = ""
 		view.count.Text = ""
@@ -105,11 +106,11 @@ local function applySlot(view: SlotView, slot: HotbarMath.Slot?)
 		view.stroke.Transparency = 0.7
 		return
 	end
-	button.BackgroundColor3 = hex(slot.color):Lerp(Color3.fromRGB(18, 18, 30), 0.55)
+	button.BackgroundColor3 = hex(slot.color):Lerp(Theme.bg, 0.55)
 	button.BackgroundTransparency = 0.1
 	view.name.Text = slot.label
 	view.count.Text = if slot.count > 1 then `x{slot.count}` else ""
-	view.stroke.Color = if slot.selected then Color3.fromRGB(255, 240, 180) else hex(slot.color)
+	view.stroke.Color = if slot.selected then Theme.gold else hex(slot.color)
 	view.stroke.Transparency = if slot.selected then 0 else 0.5
 	view.stroke.Thickness = if slot.selected then 2.5 else 1.5
 end
@@ -172,7 +173,7 @@ function Hotbar.start()
 			Name = `Slot{index}`,
 			LayoutOrder = index,
 			Size = UDim2.fromOffset(SLOT, SLOT),
-			BackgroundColor3 = Color3.fromRGB(28, 28, 44),
+			BackgroundColor3 = Theme.slot,
 			BackgroundTransparency = 0.45,
 			Text = "",
 			AutoButtonColor = true,
@@ -215,7 +216,7 @@ function Hotbar.start()
 			Font = Enum.Font.GothamBold,
 			TextSize = 11,
 			TextXAlignment = Enum.TextXAlignment.Right,
-			TextColor3 = Color3.fromRGB(255, 232, 170),
+			TextColor3 = Theme.gold,
 			Text = "",
 		}, button)
 		local view: SlotView =
@@ -266,7 +267,7 @@ function Hotbar.start()
 		end
 		if ready then
 			local alpha = 0.5 + 0.5 * math.sin(os.clock() * 6)
-			view.stroke.Color = Color3.fromRGB(255, 220, 120)
+			view.stroke.Color = Theme.gold
 			view.stroke.Transparency = 0.5 * (1 - alpha)
 			view.stroke.Thickness = 2 + 2 * alpha
 		end

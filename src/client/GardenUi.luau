@@ -102,8 +102,8 @@ local REASONS: { [string]: string } = {
 local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
 local UiScale = require(script.Parent.UiScale)
-local PANEL_BG, PANEL_STROKE, TEXT, MUTED =
-	UiKit.PANEL_BG, UiKit.PANEL_STROKE, UiKit.TEXT, UiKit.MUTED
+local Theme = UiKit.Theme
+local TEXT, MUTED = UiKit.TEXT, UiKit.MUTED
 local create, panelFrame, clearList, sectionHeader =
 	UiKit.create, UiKit.panelFrame, UiKit.clearList, UiKit.sectionHeader
 local row, label, button, rarityColor = UiKit.row, UiKit.label, UiKit.button, UiKit.rarityColor
@@ -132,36 +132,18 @@ function GardenUi.start()
 	)
 	UiScale.attach(gui) -- ponsel: perkecil seluruh antarmuka agar panel muat
 
-	-- Panel statistik (kiri atas)
-	-- Bibit terpilih kini terlihat di hotbar; Harvest all pindah ke samping hotbar (CultivationHud), M16.
-	local stats = create("Frame", {
+	-- Kartu kiri atas (M16): chip Spirit Stone + petunjuk bibit. Bibit terpilih terlihat di hotbar;
+	-- Harvest all di samping hotbar (CultivationHud); Bag di kolom menu kanan.
+	local stats = UiKit.card(gui, {
+		Name = "Stats",
 		Position = UDim2.fromOffset(16, 16),
-		Size = UDim2.fromOffset(250, 104),
-		BackgroundColor3 = PANEL_BG,
-		BackgroundTransparency = 0.15,
-	}, gui)
-	create("UICorner", { CornerRadius = UDim.new(0, 12) }, stats)
-	create("UIStroke", { Color = PANEL_STROKE, Thickness = 1.5 }, stats)
-	local stonesLabel = label(
-		stats,
-		"Spirit Stones: ...",
-		UDim2.fromOffset(14, 8),
-		UDim2.new(1, -28, 0, 24),
-		18,
-		Color3.fromRGB(255, 220, 130),
-		true
-	)
+		Size = UDim2.fromOffset(250, 80),
+	})
+	local stonesLabel = UiKit.chip(stats, "◆", Theme.gold, UDim2.fromOffset(8, 8))
+	stonesLabel.Text = "..."
 	local seedLabel =
-		label(stats, "", UDim2.fromOffset(14, 34), UDim2.new(1, -28, 0, 18), 13, MUTED, false)
-	local bagButton = button(
-		stats,
-		"Bag (B)",
-		UDim2.fromOffset(14, 62),
-		UDim2.fromOffset(222, 30),
-		Color3.fromRGB(60, 80, 140),
-		true,
-		function() end
-	)
+		label(stats, "", UDim2.fromOffset(14, 50), UDim2.new(1, -28, 0, 18), 12, MUTED, false)
+	local bagButton = UiKit.menuButton(gui, "Bag", "B", 1, Theme.primary)
 	GardenUi.bagButton = bagButton -- dipakai TutorialMarkers (M15)
 
 	-- Notifikasi lewat antrean Toast terpadu (M15).
@@ -228,7 +210,7 @@ function GardenUi.start()
 					if selected then "Selected" else "Select",
 					UDim2.new(1, -92, 0.5, -14),
 					UDim2.fromOffset(80, 28),
-					if selected then Color3.fromRGB(80, 130, 90) else Color3.fromRGB(60, 80, 140),
+					if selected then Theme.success else Theme.primary,
 					not selected,
 					function()
 						GardenState.selectSeed(herb.id)
@@ -302,7 +284,7 @@ function GardenUi.start()
 						`Eat 1 (+{raw})`,
 						UDim2.new(1, -348, 0.5, -14),
 						UDim2.fromOffset(94, 28),
-						Color3.fromRGB(70, 130, 110),
+						Theme.success,
 						not qiFull,
 						function()
 							Remotes.event("EatHerb"):FireServer(key, 1)
@@ -313,7 +295,7 @@ function GardenUi.start()
 						"Eat all",
 						UDim2.new(1, -250, 0.5, -14),
 						UDim2.fromOffset(70, 28),
-						Color3.fromRGB(60, 110, 100),
+						Theme.success,
 						not qiFull,
 						function()
 							Remotes.event("EatHerb"):FireServer(key, count)
@@ -325,7 +307,7 @@ function GardenUi.start()
 					"Sell 1",
 					UDim2.new(1, -170, 0.5, -14),
 					UDim2.fromOffset(70, 28),
-					Color3.fromRGB(150, 110, 50),
+					Theme.warn,
 					true,
 					function()
 						Remotes.event("SellItems"):FireServer(key, 1)
@@ -336,7 +318,7 @@ function GardenUi.start()
 					"Sell all",
 					UDim2.new(1, -92, 0.5, -14),
 					UDim2.fromOffset(80, 28),
-					Color3.fromRGB(150, 90, 50),
+					Theme.warn,
 					true,
 					function()
 						Remotes.event("SellItems"):FireServer(key, count)
@@ -369,7 +351,7 @@ function GardenUi.start()
 				"Sell everything",
 				UDim2.fromOffset(0, 4),
 				UDim2.fromOffset(180, 32),
-				Color3.fromRGB(170, 100, 40),
+				Theme.warn,
 				true,
 				function()
 					Remotes.event("SellItems"):FireServer("all", nil)
@@ -400,7 +382,7 @@ function GardenUi.start()
 			local info = FurnaceMath.parsePillKey(key)
 			if info and info.kind == "qi" and info.qi then
 				local qi = info.qi
-				local r = row(bagList, order, Color3.fromRGB(150, 100, 230))
+				local r = row(bagList, order, Theme.accent)
 				label(
 					r,
 					`Qi Pill (+{NumberFormat.compact(qi)} Qi)  x{n}`,
@@ -415,7 +397,7 @@ function GardenUi.start()
 					"Use 1",
 					UDim2.new(1, -170, 0.5, -14),
 					UDim2.fromOffset(70, 28),
-					Color3.fromRGB(110, 80, 170),
+					Theme.accent,
 					not qiFull,
 					function()
 						Remotes.event("UsePill"):FireServer(key, 1)
@@ -426,7 +408,7 @@ function GardenUi.start()
 					"Use all",
 					UDim2.new(1, -92, 0.5, -14),
 					UDim2.fromOffset(80, 28),
-					Color3.fromRGB(95, 65, 150),
+					Theme.accent,
 					not qiFull,
 					function()
 						Remotes.event("UsePill"):FireServer(key, n)
@@ -434,7 +416,7 @@ function GardenUi.start()
 				)
 				order += 1
 			elseif info and info.kind == "breakthrough" then
-				local r = row(bagList, order, Color3.fromRGB(255, 190, 80))
+				local r = row(bagList, order, Theme.gold)
 				label(
 					r,
 					`Breakthrough Pill  x{n}`,
@@ -533,7 +515,7 @@ function GardenUi.start()
 				"Buy 1",
 				UDim2.new(1, -148, 0.5, -14),
 				UDim2.fromOffset(64, 28),
-				Color3.fromRGB(70, 130, 90),
+				Theme.success,
 				canBuy,
 				function()
 					Remotes.event("ShopBuy"):FireServer(entry.herbId, 1)
@@ -559,7 +541,7 @@ function GardenUi.start()
 				`Max ({maxQty})`,
 				UDim2.new(1, -78, 0.5, -14),
 				UDim2.fromOffset(66, 28),
-				Color3.fromRGB(60, 100, 140),
+				Theme.primary,
 				maxQty > 1,
 				function()
 					Remotes.event("ShopBuy"):FireServer(entry.herbId, maxQty)
@@ -604,7 +586,7 @@ function GardenUi.start()
 		if data == nil then
 			return
 		end
-		stonesLabel.Text = `Spirit Stones: {NumberFormat.compact(data.spiritStones)}`
+		stonesLabel.Text = `{NumberFormat.compact(data.spiritStones)} Spirit Stones`
 		local selected = GardenState.selectedSeed
 		if selected then
 			seedLabel.Text = `Planting: {Herbs.get(selected).name} (hotbar 1-0 to switch)`

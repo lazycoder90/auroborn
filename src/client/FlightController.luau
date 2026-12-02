@@ -19,7 +19,9 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local AuraController = require(script.Parent.AuraController)
 local CultivationHud = require(script.Parent.CultivationHud) -- posisi tombol relatif hotbar (M16)
 local Toast = require(script.Parent.Toast)
+local UiKit = require(script.Parent.UiKit)
 local UiScale = require(script.Parent.UiScale)
+local Theme = UiKit.Theme
 
 local FlightController = {}
 
@@ -212,7 +214,7 @@ function FlightController.start()
 		b.AnchorPoint = Vector2.new(0, 1)
 		b.Position = UDim2.new(0.5, CultivationHud.SideGap + x, 1, -CultivationHud.BottomMargin + y)
 		b.Size = UDim2.fromOffset(92, 52)
-		b.BackgroundColor3 = Color3.fromRGB(40, 60, 110)
+		b.BackgroundColor3 = Theme.primary
 		b.Font = Enum.Font.GothamBold
 		b.TextSize = 14
 		b.TextColor3 = Color3.new(1, 1, 1)

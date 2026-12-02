@@ -20,6 +20,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Sizes = require(Data:WaitForChild("Sizes"))
 local GardenState = require(script.Parent.GardenState)
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 
 local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
 local TEXT, MUTED = UiKit.TEXT, UiKit.MUTED
@@ -91,7 +92,7 @@ function HatchUi.start()
 			if slot > capacity and inc == nil then
 				continue
 			end
-			local r = row(list, order, Color3.fromRGB(150, 220, 255))
+			local r = row(list, order, Theme.infoText)
 			if inc == nil then
 				freeSlot = freeSlot or slot
 				label(
@@ -129,7 +130,7 @@ function HatchUi.start()
 						"Hatch",
 						UDim2.new(1, -112, 0.5, -14),
 						UDim2.fromOffset(100, 28),
-						Color3.fromRGB(80, 150, 90),
+						Theme.success,
 						true,
 						function()
 							Remotes.event("HatchCollect"):FireServer(slot)
@@ -141,7 +142,7 @@ function HatchUi.start()
 						"Finish (R$)",
 						UDim2.new(1, -112, 0.5, -14),
 						UDim2.fromOffset(100, 28),
-						Color3.fromRGB(170, 120, 40),
+						Theme.warn,
 						true,
 						function()
 							Remotes.event("PromptPurchase")
@@ -184,7 +185,7 @@ function HatchUi.start()
 					"Place",
 					UDim2.new(1, -112, 0.5, -14),
 					UDim2.fromOffset(100, 28),
-					Color3.fromRGB(60, 110, 160),
+					Theme.primary,
 					true,
 					function()
 						Remotes.event("EggPlace"):FireServer(index, freeSlot)
@@ -237,7 +238,7 @@ function HatchUi.start()
 				if active then "Active" else "Companion",
 				UDim2.new(1, -112, 0.5, -14),
 				UDim2.fromOffset(100, 28),
-				if active then Color3.fromRGB(80, 150, 90) else Color3.fromRGB(90, 80, 140),
+				if active then Theme.success else Theme.accent,
 				true,
 				function()
 					Remotes.event("SetCompanion"):FireServer(index)
@@ -312,7 +313,7 @@ function HatchUi.start()
 		text.BackgroundTransparency = 1
 		text.Font = Enum.Font.GothamBold
 		text.TextSize = 15
-		text.TextColor3 = Color3.fromRGB(190, 235, 255)
+		text.TextColor3 = Theme.infoText
 		text.TextStrokeTransparency = 0.4
 		text.TextWrapped = true
 		text.Parent = board

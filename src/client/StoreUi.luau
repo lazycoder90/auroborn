@@ -22,6 +22,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Sizes = require(Data:WaitForChild("Sizes"))
 local GardenState = require(script.Parent.GardenState)
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 
 local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
 local TEXT, MUTED = UiKit.TEXT, UiKit.MUTED
@@ -80,16 +81,7 @@ function StoreUi.start()
 		RunPotion = "runUntil",
 	}
 
-	local storeButton = button(
-		gui,
-		"Store (P)",
-		UDim2.fromOffset(130, 118),
-		UDim2.fromOffset(106, 26),
-		Color3.fromRGB(170, 110, 40),
-		true,
-		function() end
-	)
-	storeButton.ZIndex = 4
+	local storeButton = UiKit.menuButton(gui, "Store", "P", 3, UiKit.Theme.warn)
 
 	local function describe(key: string, data: any): (string, boolean, string)
 		-- Mengembalikan (keterangan status, tombol beli aktif, teks tombol)
@@ -194,9 +186,7 @@ function StoreUi.start()
 				local r = row(
 					list,
 					order,
-					if product.kind == "gamepass"
-						then Color3.fromRGB(255, 190, 80)
-						else Color3.fromRGB(130, 120, 190)
+					if product.kind == "gamepass" then Theme.gold else Theme.accent
 				)
 				label(
 					r,
@@ -229,7 +219,7 @@ function StoreUi.start()
 					buttonText,
 					UDim2.new(1, -112, 0.5, -14),
 					UDim2.fromOffset(100, 28),
-					Color3.fromRGB(170, 110, 40),
+					Theme.warn,
 					enabled,
 					function()
 						Remotes.event("PromptPurchase"):FireServer(key, nil)
@@ -238,7 +228,7 @@ function StoreUi.start()
 				order += 1
 				if key == "RefillNest" then
 					-- "Panggil fenomena": satu tombol per fenomena bermutasi (berlaku se-server)
-					local pr = row(list, order, Color3.fromRGB(130, 200, 255))
+					local pr = row(list, order, Theme.infoText)
 					label(
 						pr,
 						"Call Phenomenon (whole server)",
@@ -256,7 +246,7 @@ function StoreUi.start()
 								ph.name,
 								UDim2.fromOffset(x, 22),
 								UDim2.fromOffset(92, 20),
-								Color3.fromRGB(70, 110, 170),
+								Theme.primary,
 								true,
 								function()
 									Remotes.event("PromptPurchase")
@@ -302,7 +292,7 @@ function StoreUi.start()
 					if equipped then "Unequip" else "Equip",
 					UDim2.new(1, -112, 0.5, -14),
 					UDim2.fromOffset(100, 28),
-					Color3.fromRGB(70, 130, 90),
+					Theme.success,
 					true,
 					function()
 						Remotes.event("EquipCosmetic")
@@ -316,7 +306,7 @@ function StoreUi.start()
 					if available then "Buy" else "Soon",
 					UDim2.new(1, -112, 0.5, -14),
 					UDim2.fromOffset(100, 28),
-					Color3.fromRGB(170, 110, 40),
+					Theme.warn,
 					available,
 					function()
 						Remotes.event("PromptPurchase"):FireServer(productKey, nil)
@@ -329,13 +319,7 @@ function StoreUi.start()
 			cosmeticRow("aura", aura.id, aura.name, aura.productKey, Color3.fromHex(aura.color))
 		end
 		for _, titleData in Cosmetics.Titles do
-			cosmeticRow(
-				"title",
-				titleData.id,
-				titleData.text,
-				titleData.productKey,
-				Color3.fromRGB(255, 220, 150)
-			)
+			cosmeticRow("title", titleData.id, titleData.text, titleData.productKey, Theme.gold)
 		end
 
 		-- Peluang ukuran (produk acak berbayar harus menampilkan peluang)
@@ -355,7 +339,7 @@ function StoreUi.start()
 					`{Sizes.get(entry.sizeId).name} {string.format("%.1f", entry.percent)}%`
 				)
 			end
-			local r = row(list, order, Color3.fromRGB(150, 150, 170))
+			local r = row(list, order, Theme.muted)
 			r.Size = UDim2.new(1, -8, 0, 46)
 			label(
 				r,

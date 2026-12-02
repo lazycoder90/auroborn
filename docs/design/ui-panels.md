@@ -1,7 +1,14 @@
 # Panel UI permainan
 
 Semua UI dibangun dengan kode (`src/client/*.luau`, helper bersama `UiKit.luau`), tanpa aset gambar. Server tetap berwenang: UI hanya mengirim niat lewat remote (`src/shared/Remotes.luau`) dan menampilkan hasil.
-Gambar adalah tangkapan layar asli Studio (2026-11-29, satu pemain, tingkat 4 level 3, data uji). Skala UI responsif: `UiScaleMath` (0,5-1; ponsel kecil diperkecil, layar besar tidak diperbesar) dipasang pada `GardenUi`, `CultivationHud`, `WorldEventsGui`.
+Gambar adalah tangkapan layar asli Studio (2026-11-29, satu pemain, tingkat 4 level 3, data uji). **Kedaluwarsa sejak M16 (2026-12-02)**: tata letak dan palet berubah (lihat "Tata letak M16" di bawah dan `m16-review-followup.md`); pengambilan ulang menunggu pemilik di Studio.
+
+## Tata letak M16 (belum ada tangkapan layar)
+- `UiKit.Theme` satu palet gelap kaca untuk semua panel; tes Lune menolak `Color3.fromRGB(angka)` di modul UI selain `UiKit.luau`.
+- **Kiri atas**: kartu chip Spirit Stone (◆) + petunjuk bibit, pelacak tutorial sebagai kartu di bawahnya.
+- **Kanan tengah**: kolom tombol menu (`UiKit.menuButton`, urutan tetap): Bag (B), Quests (Q), Store (P), Ranking (L), Realm (G), Season (H), Elder (K, hanya admin, tanpa menyisakan celah).
+- **Atas tengah**: kartu kultivasi (tingkat, bar Qi, bonus), di bawahnya toast (y 112), lalu spanduk fenomena (y 206).
+- **Bawah tengah**: hotbar 10 slot (1-9, 0); kiri hotbar Meditate (M) dan Harvest all (R); kanan hotbar Fly/Up/Down (tingkat >= 6). Skala UI responsif: `UiScaleMath` (0,5-1; ponsel kecil diperkecil, layar besar tidak diperbesar) dipasang pada `GardenUi`, `CultivationHud`, `WorldEventsGui`.
 Hanya satu panel kiri-tengah terbuka pada satu waktu: membuka satu menutup yang lain (Bag, Shop, Furnace, Hatchery, Quests, Store, Ranking, Realm, Season, Elder). Sejak M15 semua panel lewat `UiKit.show/toggle` (tween muncul) dan **Escape / tombol B gamepad / menu Roblox menutup semua**; toast digabung dalam satu antrean (`Toast.luau`, maks 3, duplikat digabung "xN").
 
 ## HUD (selalu tampil)

@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Phenomena = require(Shared:WaitForChild("Data"):WaitForChild("Phenomena"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 
 local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
 local TEXT, MUTED = UiKit.TEXT, UiKit.MUTED
@@ -28,7 +29,7 @@ local function textBox(
 	local box = UiKit.create("TextBox", {
 		Position = position,
 		Size = size,
-		BackgroundColor3 = Color3.fromRGB(24, 22, 40),
+		BackgroundColor3 = Theme.card,
 		Font = Enum.Font.Gotham,
 		TextSize = 13,
 		TextColor3 = TEXT,
@@ -53,16 +54,7 @@ function ElderUi.start()
 	local playerRows: { Instance } = {}
 	local playerStrip: Frame? = nil
 
-	local toggleButton = button(
-		gui,
-		"Elder (K)",
-		UDim2.fromOffset(244, 118),
-		UDim2.fromOffset(106, 26),
-		Color3.fromRGB(150, 50, 70),
-		true,
-		function() end
-	)
-	toggleButton.ZIndex = 4
+	local toggleButton = UiKit.menuButton(gui, "Elder", "K", 7, UiKit.Theme.danger)
 	toggleButton.Visible = false
 
 	local function send(action: string, args: { [string]: any }?)
@@ -91,9 +83,7 @@ function ElderUi.start()
 				player.DisplayName,
 				UDim2.fromOffset(x, 0),
 				UDim2.fromOffset(120, 24),
-				if selectedUserId == player.UserId
-					then Color3.fromRGB(80, 150, 90)
-					else Color3.fromRGB(70, 70, 110),
+				if selectedUserId == player.UserId then Theme.success else Theme.track,
 				true,
 				function()
 					selectedUserId = player.UserId
@@ -131,21 +121,13 @@ function ElderUi.start()
 
 		sectionHeader(list, "Help a player", order)
 		order += 1
-		local r = row(list, order, Color3.fromRGB(190, 120, 120))
+		local r = row(list, order, Theme.danger)
 		r.Size = UDim2.new(1, -8, 0, 118)
 		amountBox = textBox(r, UDim2.fromOffset(16, 8), UDim2.fromOffset(110, 26), "amount", "1000")
 		seedBox =
 			textBox(r, UDim2.fromOffset(136, 8), UDim2.fromOffset(150, 26), "herb id", "moonleaf")
 		local function giveButton(text: string, x: number, y: number, w: number, fn: () -> ())
-			button(
-				r,
-				text,
-				UDim2.fromOffset(x, y),
-				UDim2.fromOffset(w, 26),
-				Color3.fromRGB(110, 90, 160),
-				true,
-				fn
-			)
+			button(r, text, UDim2.fromOffset(x, y), UDim2.fromOffset(w, 26), Theme.accent, true, fn)
 		end
 		giveButton("Give Qi", 16, 42, 80, function()
 			local id = target()
@@ -192,7 +174,7 @@ function ElderUi.start()
 			"Kick",
 			UDim2.fromOffset(326, 80),
 			UDim2.fromOffset(90, 26),
-			Color3.fromRGB(170, 60, 70),
+			Theme.danger,
 			true,
 			function()
 				local id = target()
@@ -208,7 +190,7 @@ function ElderUi.start()
 
 		sectionHeader(list, "World", order)
 		order += 1
-		local w = row(list, order, Color3.fromRGB(130, 200, 255))
+		local w = row(list, order, Theme.infoText)
 		w.Size = UDim2.new(1, -8, 0, 96)
 		label(
 			w,
@@ -226,7 +208,7 @@ function ElderUi.start()
 				ph.name,
 				UDim2.fromOffset(x, 22),
 				UDim2.fromOffset(86, 22),
-				Color3.fromRGB(70, 110, 170),
+				Theme.primary,
 				true,
 				function()
 					send("phenomenon", { id = ph.id })
@@ -242,7 +224,7 @@ function ElderUi.start()
 			"Refill nests",
 			UDim2.fromOffset(16, 62),
 			UDim2.fromOffset(110, 26),
-			Color3.fromRGB(80, 130, 90),
+			Theme.success,
 			true,
 			function()
 				send("refillNests", nil)
@@ -253,7 +235,7 @@ function ElderUi.start()
 			"Restock shop",
 			UDim2.fromOffset(132, 62),
 			UDim2.fromOffset(110, 26),
-			Color3.fromRGB(80, 130, 90),
+			Theme.success,
 			true,
 			function()
 				send("restockShop", nil)
@@ -263,7 +245,7 @@ function ElderUi.start()
 
 		sectionHeader(list, "Announcement", order)
 		order += 1
-		local a = row(list, order, Color3.fromRGB(255, 200, 120))
+		local a = row(list, order, Theme.gold)
 		announceBox = textBox(
 			a,
 			UDim2.fromOffset(16, 10),
@@ -276,7 +258,7 @@ function ElderUi.start()
 			"Send",
 			UDim2.new(1, -104, 0, 10),
 			UDim2.fromOffset(90, 26),
-			Color3.fromRGB(170, 110, 40),
+			Theme.warn,
 			true,
 			function()
 				send("announce", { text = announceBox.Text })
@@ -287,7 +269,7 @@ function ElderUi.start()
 
 		sectionHeader(list, "Cultivation King", order)
 		order += 1
-		local kingRow = row(list, order, Color3.fromRGB(255, 200, 70))
+		local kingRow = row(list, order, Theme.gold)
 		kingRow.Size = UDim2.new(1, -8, 0, 44)
 		label(
 			kingRow,
@@ -303,7 +285,7 @@ function ElderUi.start()
 			"Confirm winner",
 			UDim2.fromOffset(16, 18),
 			UDim2.fromOffset(130, 22),
-			Color3.fromRGB(170, 130, 40),
+			Theme.warn,
 			true,
 			function()
 				send("kingConfirm", nil)
@@ -330,7 +312,7 @@ function ElderUi.start()
 				if i > 3 then
 					break
 				end
-				local pr = row(list, 1000 + i, Color3.fromRGB(190, 120, 120))
+				local pr = row(list, 1000 + i, Theme.danger)
 				pr.Size = UDim2.new(1, -8, 0, 32)
 				label(
 					pr,
@@ -346,7 +328,7 @@ function ElderUi.start()
 					"Disqualify",
 					UDim2.new(1, -110, 0.5, -12),
 					UDim2.fromOffset(96, 24),
-					Color3.fromRGB(170, 60, 70),
+					Theme.danger,
 					true,
 					function()
 						send("kingDisqualify", { userId = entry.userId })

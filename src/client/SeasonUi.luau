@@ -13,6 +13,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local SeasonData = require(Shared:WaitForChild("Data"):WaitForChild("Season"))
 local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 
 local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
 local TEXT, MUTED = UiKit.TEXT, UiKit.MUTED
@@ -57,16 +58,7 @@ function SeasonUi.start()
 	local snapshot: any = nil
 	local busy = false
 
-	local seasonButton = button(
-		gui,
-		"Season (H)",
-		UDim2.fromOffset(576, 118),
-		UDim2.fromOffset(100, 26),
-		Color3.fromRGB(150, 90, 60),
-		true,
-		function() end
-	)
-	seasonButton.ZIndex = 4
+	local seasonButton = UiKit.menuButton(gui, "Season", "H", 6, UiKit.Theme.warnText)
 
 	local say = Toast.say
 
@@ -97,7 +89,7 @@ function SeasonUi.start()
 			then `{s.name} - closes in {NumberFormat.clock(left)}`
 			else "No season is running right now"
 
-		local head = row(list, order, Color3.fromRGB(255, 190, 120))
+		local head = row(list, order, Theme.gold)
 		head.Size = UDim2.new(1, -8, 0, 54)
 		label(
 			head,
@@ -127,11 +119,7 @@ function SeasonUi.start()
 		end
 		for tier = 1, SeasonData.TierCount do
 			local reached = s.tier >= tier
-			local r = row(
-				list,
-				order,
-				if reached then Color3.fromRGB(120, 200, 140) else Color3.fromRGB(90, 90, 110)
-			)
+			local r = row(list, order, if reached then Theme.successText else Theme.muted)
 			r.Size = UDim2.new(1, -8, 0, 64)
 			label(
 				r,
@@ -163,7 +151,7 @@ function SeasonUi.start()
 					if claimed then "Claimed" elseif locked then "Locked" else "Claim",
 					UDim2.new(1, -108, 0, y - 2),
 					UDim2.fromOffset(96, 20),
-					Color3.fromRGB(70, 130, 90),
+					Theme.success,
 					not claimed and not locked,
 					function()
 						Remotes.event("SeasonClaim"):FireServer(name, tier)

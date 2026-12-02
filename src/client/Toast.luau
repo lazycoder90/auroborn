@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 local UiScale = require(script.Parent.UiScale)
 
 local Toast = {}
@@ -14,9 +15,9 @@ local Toast = {}
 export type Kind = "info" | "good" | "bad"
 
 local COLORS: { [string]: Color3 } = {
-	info = Color3.fromRGB(255, 232, 170),
-	good = Color3.fromRGB(190, 255, 190),
-	bad = Color3.fromRGB(255, 140, 150),
+	info = Theme.gold,
+	good = Theme.successText,
+	bad = Theme.dangerText,
 }
 
 local HOLD_SECONDS = 3.2
@@ -118,7 +119,7 @@ function Toast.start()
 	local frame = UiKit.create("Frame", {
 		Name = "Toasts",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 210), -- di bawah baris tombol (118) dan pelacak tutorial (150-204)
+		Position = UDim2.new(0.5, 0, 0, 112), -- di bawah kartu kultivasi atas tengah (8 + 96 + 8), M16
 		Size = UDim2.fromOffset(560, 90),
 		BackgroundTransparency = 1,
 	}, gui)

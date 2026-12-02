@@ -10,8 +10,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 
-local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
+local label, row, sectionHeader = UiKit.label, UiKit.row, UiKit.sectionHeader
 local TEXT, MUTED = UiKit.TEXT, UiKit.MUTED
 
 local KingUi = {}
@@ -25,16 +26,7 @@ function KingUi.start()
 	local snapshot: any = nil
 	local busy = false
 
-	local rankButton = button(
-		gui,
-		"Ranking (L)",
-		UDim2.fromOffset(358, 118),
-		UDim2.fromOffset(106, 26),
-		Color3.fromRGB(150, 120, 40),
-		true,
-		function() end
-	)
-	rankButton.ZIndex = 4
+	local rankButton = UiKit.menuButton(gui, "Ranking", "L", 4, UiKit.Theme.gold)
 
 	local function render()
 		local s = snapshot
@@ -47,7 +39,7 @@ function KingUi.start()
 		subtitle.Text = `{s.label} - the month closes in {NumberFormat.clock(left)}`
 
 		if s.king then
-			local r = row(list, order, Color3.fromRGB(255, 200, 70))
+			local r = row(list, order, Theme.gold)
 			r.Size = UDim2.new(1, -8, 0, 50)
 			label(
 				r,
@@ -55,7 +47,7 @@ function KingUi.start()
 				UDim2.fromOffset(16, 4),
 				UDim2.new(1, -24, 0, 22),
 				16,
-				Color3.fromRGB(255, 226, 150),
+				Theme.gold,
 				true
 			)
 			label(
@@ -113,10 +105,7 @@ function KingUi.start()
 			local r = row(
 				list,
 				order,
-				if i == 1
-					then Color3.fromRGB(255, 200, 70)
-					elseif own then Color3.fromRGB(90, 160, 100)
-					else Color3.fromRGB(130, 120, 190)
+				if i == 1 then Theme.gold elseif own then Theme.success else Theme.accent
 			)
 			r.Size = UDim2.new(1, -8, 0, 32)
 			label(
@@ -156,7 +145,7 @@ function KingUi.start()
 			order += 1
 		end
 		for _, entry in s.hall do
-			local r = row(list, order, Color3.fromRGB(255, 220, 150))
+			local r = row(list, order, Theme.gold)
 			r.Size = UDim2.new(1, -8, 0, 30)
 			label(
 				r,

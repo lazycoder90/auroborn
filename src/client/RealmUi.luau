@@ -12,6 +12,7 @@ local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFor
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 
 local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
 local TEXT, MUTED = UiKit.TEXT, UiKit.MUTED
@@ -37,16 +38,7 @@ function RealmUi.start()
 	local snapshot: any = nil
 	local busy = false
 
-	local realmButton = button(
-		gui,
-		"Realm (G)",
-		UDim2.fromOffset(470, 118),
-		UDim2.fromOffset(100, 26),
-		Color3.fromRGB(60, 140, 170),
-		true,
-		function() end
-	)
-	realmButton.ZIndex = 4
+	local realmButton = UiKit.menuButton(gui, "Realm", "G", 5, UiKit.Theme.info)
 
 	local say = Toast.say
 
@@ -62,7 +54,7 @@ function RealmUi.start()
 		if s.active then
 			local left = math.max(0, s.endsAt - os.time())
 			subtitle.Text = `{s.name} - closes in {NumberFormat.clock(left)}`
-			local r = row(list, order, Color3.fromRGB(150, 225, 255))
+			local r = row(list, order, Theme.infoText)
 			r.Size = UDim2.new(1, -8, 0, 64)
 			label(
 				r,
@@ -90,7 +82,7 @@ function RealmUi.start()
 		sectionHeader(list, `Realm Tokens: {s.tokens}`, order)
 		order += 1
 		if #s.rewards == 0 then
-			local r = row(list, order, Color3.fromRGB(120, 120, 140))
+			local r = row(list, order, Theme.muted)
 			r.Size = UDim2.new(1, -8, 0, 40)
 			label(
 				r,
@@ -104,7 +96,7 @@ function RealmUi.start()
 			order += 1
 		else
 			for _, reward in s.rewards do
-				local r = row(list, order, Color3.fromRGB(255, 220, 150))
+				local r = row(list, order, Theme.gold)
 				r.Size = UDim2.new(1, -8, 0, 48)
 				label(
 					r,
@@ -132,7 +124,7 @@ function RealmUi.start()
 						"Exchange",
 						UDim2.new(1, -112, 0.5, -14),
 						UDim2.fromOffset(100, 28),
-						Color3.fromRGB(70, 130, 90),
+						Theme.success,
 						s.tokens >= reward.cost,
 						function()
 							Remotes.event("RealmAction"):FireServer("exchange", reward.id)
@@ -142,7 +134,7 @@ function RealmUi.start()
 				order += 1
 			end
 			if s.claimName and s.claimEndsAt then
-				local note = row(list, order, Color3.fromRGB(120, 120, 140))
+				local note = row(list, order, Theme.muted)
 				note.Size = UDim2.new(1, -8, 0, 30)
 				label(
 					note,

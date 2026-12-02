@@ -16,6 +16,7 @@ local RoutineMath = require(Shared:WaitForChild("RoutineMath"))
 local TutorialMath = require(Shared:WaitForChild("TutorialMath"))
 local GardenState = require(script.Parent.GardenState)
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 
 local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
 local TEXT, MUTED = UiKit.TEXT, UiKit.MUTED
@@ -32,36 +33,32 @@ function RoutineUi.start()
 	local progressLabels: { { label: TextLabel, mission: Missions.Mission, set: string } } = {}
 
 	-- Pelacak tujuan tutorial (di bawah panel statistik).
-	local tracker = UiKit.create("TextLabel", {
-		Position = UDim2.fromOffset(16, 150),
-		Size = UDim2.fromOffset(294, 54),
-		BackgroundColor3 = Color3.fromRGB(40, 32, 70),
-		BackgroundTransparency = 0.15,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 14,
-		TextWrapped = true,
-		TextColor3 = Color3.fromRGB(255, 232, 170),
-		Text = "",
+	local trackerCard = UiKit.card(gui, {
+		Name = "TutorialTracker",
+		Position = UDim2.fromOffset(16, 104),
+		Size = UDim2.fromOffset(250, 58),
+		BackgroundColor3 = UiKit.Theme.accent,
+		BackgroundTransparency = 0.6,
 		Visible = false,
 		ZIndex = 4,
-	}, gui)
-	UiKit.create("UICorner", { CornerRadius = UDim.new(0, 10) }, tracker)
+	})
+	local tracker = UiKit.create("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Font = UiKit.Font.body,
+		TextSize = 13,
+		TextWrapped = true,
+		TextColor3 = UiKit.Theme.gold,
+		Text = "",
+		ZIndex = 5,
+	}, trackerCard)
 	UiKit.create(
 		"UIPadding",
 		{ PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) },
 		tracker
 	)
 
-	local questButton = button(
-		gui,
-		"Quests (Q)",
-		UDim2.fromOffset(16, 118),
-		UDim2.fromOffset(108, 26),
-		Color3.fromRGB(120, 80, 150),
-		true,
-		function() end
-	)
-	questButton.ZIndex = 4
+	local questButton = UiKit.menuButton(gui, "Quests", "Q", 2, UiKit.Theme.accent)
 
 	local function progressOf(setName: string, data: any, id: string): number
 		local set = if setName == "daily" then data.routine.daily else data.routine.weekly
@@ -139,10 +136,7 @@ function RoutineUi.start()
 					local r = row(
 						list,
 						order,
-						if claimed
-							then Color3.fromRGB(90, 160, 100)
-							elseif done then Color3.fromRGB(255, 200, 80)
-							else Color3.fromRGB(130, 120, 190)
+						if claimed then Theme.success elseif done then Theme.gold else Theme.accent
 					)
 					label(
 						r,
@@ -179,7 +173,7 @@ function RoutineUi.start()
 							UDim2.new(1, -100, 0, 0),
 							UDim2.new(0, 90, 1, 0),
 							13,
-							Color3.fromRGB(140, 220, 150),
+							Theme.successText,
 							true
 						)
 					elseif done then
@@ -188,7 +182,7 @@ function RoutineUi.start()
 							"Claim",
 							UDim2.new(1, -112, 0.5, -14),
 							UDim2.fromOffset(100, 28),
-							Color3.fromRGB(80, 150, 90),
+							Theme.success,
 							true,
 							function()
 								Remotes.event("ClaimMission"):FireServer(setName, id)
@@ -215,12 +209,12 @@ function RoutineUi.start()
 	local function updateTracker()
 		local data = GardenState.data
 		if data == nil or data.tutorial == nil then
-			tracker.Visible = false
+			trackerCard.Visible = false
 			return
 		end
 		local step = data.tutorial.step
 		local info = TutorialMath.Steps[step]
-		tracker.Visible = info ~= nil
+		trackerCard.Visible = info ~= nil
 		if info then
 			tracker.Text = `Goal {step}/5: {info.text}`
 		end

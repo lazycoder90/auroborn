@@ -22,6 +22,7 @@ local Mutations = require(Shared:WaitForChild("Data"):WaitForChild("Mutations"))
 local FurnaceVisuals = require(script.Parent.FurnaceVisuals)
 local GardenState = require(script.Parent.GardenState)
 local UiKit = require(script.Parent.UiKit)
+local Theme = UiKit.Theme
 
 local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
 local TEXT, MUTED = UiKit.TEXT, UiKit.MUTED
@@ -60,7 +61,7 @@ function FurnaceUi.start()
 			text,
 			UDim2.new(1, -112, 0.5, -14),
 			UDim2.fromOffset(100, 28),
-			Color3.fromRGB(150, 90, 50),
+			Theme.warn,
 			true,
 			function()
 				Remotes.event("FurnaceBrew"):FireServer(slot, kind, itemKey)
@@ -135,7 +136,7 @@ function FurnaceUi.start()
 			if slot > capacity and brew == nil then
 				continue
 			end
-			local r = row(list, order, Color3.fromRGB(255, 150, 80))
+			local r = row(list, order, Theme.warnText)
 			if brew == nil then
 				freeSlot = freeSlot or slot
 				label(
@@ -178,7 +179,7 @@ function FurnaceUi.start()
 						"Collect",
 						UDim2.new(1, -112, 0.5, -14),
 						UDim2.fromOffset(100, 28),
-						Color3.fromRGB(80, 150, 90),
+						Theme.success,
 						true,
 						function()
 							Remotes.event("FurnaceCollect"):FireServer(slot)
@@ -190,7 +191,7 @@ function FurnaceUi.start()
 						"Finish (R$)",
 						UDim2.new(1, -112, 0.5, -14),
 						UDim2.fromOffset(100, 28),
-						Color3.fromRGB(170, 120, 40),
+						Theme.warn,
 						true,
 						function()
 							Remotes.event("PromptPurchase")
@@ -206,7 +207,7 @@ function FurnaceUi.start()
 		sectionHeader(list, "Breakthrough Pill", order)
 		order += 1
 		local recipe = FurnaceMath.breakthroughRecipe(data.tier)
-		local r = row(list, order, Color3.fromRGB(255, 190, 80))
+		local r = row(list, order, Theme.gold)
 		if recipe then
 			local rarityName = Rarities.get(recipe.rarity).name
 			label(

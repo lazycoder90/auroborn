@@ -19,7 +19,9 @@ local PeakData = require(Shared:WaitForChild("Data"):WaitForChild("Peak"))
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local SpiritVein = require(Shared:WaitForChild("Data"):WaitForChild("SpiritVein"))
 
+local UiKit = require(script.Parent.UiKit)
 local UiScale = require(script.Parent.UiScale)
+local Theme = UiKit.Theme
 local WorldEvents = {}
 
 local localPlayer = Players.LocalPlayer
@@ -34,13 +36,13 @@ function WorldEvents.start()
 
 	local banner = Instance.new("TextLabel")
 	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Position = UDim2.new(0.5, 0, 0, 112) -- di bawah kartu kultivasi (8 + 96 + 8), M16
+	banner.Position = UDim2.new(0.5, 0, 0, 206) -- di bawah kartu kultivasi (8+96) dan toast (112-202), M16
 	banner.Size = UDim2.fromOffset(460, 50)
-	banner.BackgroundColor3 = Color3.fromRGB(18, 18, 30)
+	banner.BackgroundColor3 = Theme.bg
 	banner.BackgroundTransparency = 0.25
 	banner.Font = Enum.Font.GothamBold
 	banner.TextSize = 16
-	banner.TextColor3 = Color3.fromRGB(240, 235, 255)
+	banner.TextColor3 = Theme.text
 	banner.TextWrapped = true
 	banner.Visible = false
 	banner.Parent = gui
@@ -85,7 +87,7 @@ function WorldEvents.start()
 			text.BackgroundTransparency = 1
 			text.Font = Enum.Font.GothamBold
 			text.TextSize = 15
-			text.TextColor3 = Color3.fromRGB(170, 235, 255)
+			text.TextColor3 = Theme.infoText
 			text.TextStrokeTransparency = 0.15
 			text.TextWrapped = true
 			text.Parent = board
@@ -113,7 +115,7 @@ function WorldEvents.start()
 		text.BackgroundTransparency = 1
 		text.Font = Enum.Font.GothamBold
 		text.TextSize = 15
-		text.TextColor3 = Color3.fromRGB(255, 235, 170)
+		text.TextColor3 = Theme.gold
 		text.TextStrokeTransparency = 0.15
 		text.TextWrapped = true
 		text.Text =
