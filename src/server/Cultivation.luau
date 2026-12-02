@@ -24,6 +24,7 @@ local Telemetry = require(script.Parent.Telemetry)
 local RoutineActions = require(Shared.RoutineActions)
 local RoutineMath = require(Shared.RoutineMath)
 local SpiritVein = require(script.Parent.SpiritVein)
+local Peak = require(script.Parent.Peak)
 local MeditationPose = require(Shared.Data.MeditationPose)
 local MeditationPoseMath = require(Shared.MeditationPoseMath)
 
@@ -105,6 +106,14 @@ end
 local stopConnections: { [Player]: { RBXScriptConnection } } = {}
 local setMeditating: (Player, boolean) -> ()
 
+-- Atribut "Resonating" = jumlah meditator lain dalam radius (hanya bila mencapai ambang), selain itu nil (M15).
+local function setResonating(player: Player, others: number)
+	local value: number? = if others >= Config.ResonanceMinOthers then others else nil
+	if player:GetAttribute("Resonating") ~= value then
+		player:SetAttribute("Resonating", value)
+	end
+end
+
 local function watchMovement(player: Player)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if humanoid == nil then
@@ -153,6 +162,8 @@ function setMeditating(player: Player, value: boolean)
 		unwatchMovement(player)
 		raiseBody(player)
 		player:SetAttribute("MeditateReduced", false) -- label "tiring" hanya tampil saat sedang bermeditasi
+		setResonating(player, 0)
+		Peak.clear(player)
 	end
 	player:SetAttribute("Meditating", value)
 end
@@ -265,8 +276,23 @@ local function autoMeditateTick()
 	end
 end
 
+-- Posisi mendatar semua meditator hidup (satu kali per tick) untuk resonansi (M15).
+local function meditatorPoints(): ({ CultivationMath.Point }, { [Player]: number })
+	local points: { CultivationMath.Point } = {}
+	local indexOf: { [Player]: number } = {}
+	for player in meditating do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			table.insert(points, { x = root.Position.X, z = root.Position.Z })
+			indexOf[player] = #points
+		end
+	end
+	return points, indexOf
+end
+
 local function meditationTick()
 	autoMeditateTick()
+	local points, indexOf = meditatorPoints()
 	for player in meditating do
 		local data = PlayerData.get(player)
 		local seated = seatedHeight[player]
@@ -281,11 +307,24 @@ local function meditationTick()
 			local factor =
 				RoutineActions.meditationFactor(data.routine, RoutineMath.dayOf(os.time()), 1)
 			player:SetAttribute("MeditateReduced", factor < 1)
-			Cultivation.grantQi(
-				player,
-				meditationQiPerSecond(data.tier) * SpiritVein.multiplier(player) * factor,
-				"meditation"
+			-- M15: resonansi (meditator lain dalam radius) dan Paviliun Puncak (tingkat 8) menggandakan meditasi.
+			local index = indexOf[player]
+			local others = if index
+				then CultivationMath.neighboursWithin(points, index, Config.ResonanceRadius)
+				else 0
+			setResonating(player, others)
+			local resonance = CultivationMath.resonanceMultiplier(
+				others,
+				Config.ResonanceMinOthers,
+				Config.ResonanceMultiplier
 			)
+			local multiplier = CultivationMath.meditationMultiplier(
+				SpiritVein.multiplier(player),
+				Peak.multiplier(player),
+				resonance,
+				factor
+			)
+			Cultivation.grantQi(player, meditationQiPerSecond(data.tier) * multiplier, "meditation")
 			Routine.record(player, "meditate", 1)
 		end
 	end

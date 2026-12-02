@@ -122,4 +122,52 @@ function CultivationMath.resolveBreakthrough(
 	return false
 end
 
+-- Resonansi meditasi (M15) ---------------------------------------------------------------------
+
+export type Point = { x: number, z: number }
+
+-- Jumlah titik LAIN dalam `points` yang berjarak mendatar <= radius (inklusif) dari points[index]; diri sendiri tidak dihitung.
+function CultivationMath.neighboursWithin(points: { Point }, index: number, radius: number): number
+	local me = points[index]
+	if me == nil then
+		return 0
+	end
+	local count = 0
+	for i, other in points do
+		if i ~= index then
+			local dx, dz = other.x - me.x, other.z - me.z
+			if dx * dx + dz * dz <= radius * radius then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+-- Pengali resonansi: `multiplier` bila tetangga >= minOthers, selain itu 1.
+function CultivationMath.resonanceMultiplier(
+	others: number,
+	minOthers: number,
+	multiplier: number
+): number
+	return if others >= minOthers then multiplier else 1
+end
+
+local function safeFactor(value: number?): number
+	if type(value) ~= "number" or value ~= value or value <= 0 or value == math.huge then
+		return 1
+	end
+	return value
+end
+
+-- Pengali meditasi total = Urat Roh x Puncak x resonansi x faktor harian. Nilai tak valid (nil, NaN, <= 0, inf) = 1.
+function CultivationMath.meditationMultiplier(
+	vein: number?,
+	peak: number?,
+	resonance: number?,
+	daily: number?
+): number
+	return safeFactor(vein) * safeFactor(peak) * safeFactor(resonance) * safeFactor(daily)
+end
+
 return CultivationMath

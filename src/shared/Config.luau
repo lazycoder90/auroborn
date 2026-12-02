@@ -28,6 +28,11 @@ local Config = {
 	BreakthroughSceneSeconds = 7, -- lama adegan terobosan sebelum hasil keluar
 	BreakthroughBonusRadius = 40, -- pemain sedekat ini ikut dapat Qi saat terobosan berhasil
 	BreakthroughBonusFraction = 0.05, -- bonus = 5% biaya level pemain itu
+	-- Resonansi meditasi (M15): bermeditasi dekat ResonanceMinOthers pemain lain yang juga bermeditasi -> pengali kecil.
+	-- Pengaruh pacing < 5%/hari: hanya berlaku saat 3+ pemain duduk bersama (lihat docs/design/balance-m11.md).
+	ResonanceMultiplier = 1.15,
+	ResonanceRadius = 8, -- stud, jarak mendatar ke meditator lain (inklusif)
+	ResonanceMinOthers = 2,
 
 	-- Toko & kebun (M3)
 	ShopRotationSeconds = 5 * 60, -- stok toko berganti tiap 5 menit (selaras dengan reset sarang)

@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local PeakData = require(Shared:WaitForChild("Data"):WaitForChild("Peak"))
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Toast = require(script.Parent.Toast)
@@ -157,6 +159,37 @@ function CultivationHud.start()
 	localPlayer:GetAttributeChangedSignal("MeditateReduced"):Connect(function()
 		reducedLabel.Visible = localPlayer:GetAttribute("MeditateReduced") == true
 	end)
+
+	-- M15: bonus meditasi aktif (resonansi dengan meditator lain, Paviliun Puncak), dari atribut server.
+	local bonusLabel = create("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -146),
+		Size = UDim2.fromOffset(380, 20),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 13,
+		TextColor3 = Color3.fromRGB(170, 235, 255),
+		TextStrokeTransparency = 0.6,
+		Text = "",
+		Visible = false,
+	}, gui)
+	local function refreshBonus()
+		local parts = {}
+		local resonating = localPlayer:GetAttribute("Resonating")
+		if type(resonating) == "number" then
+			table.insert(
+				parts,
+				`Resonance with {resonating} cultivators: x{Config.ResonanceMultiplier} Qi`
+			)
+		end
+		if localPlayer:GetAttribute("OnPeak") == true then
+			table.insert(parts, `Mountain Peak: x{PeakData.QiMultiplier} Qi`)
+		end
+		bonusLabel.Text = table.concat(parts, "   ")
+		bonusLabel.Visible = #parts > 0
+	end
+	localPlayer:GetAttributeChangedSignal("Resonating"):Connect(refreshBonus)
+	localPlayer:GetAttributeChangedSignal("OnPeak"):Connect(refreshBonus)
 
 	local current: Snapshot? = nil
 

@@ -1,7 +1,8 @@
 --!strict
 -- Tampilan peristiwa dunia, digambar LOKAL dari atribut yang diatur server:
 --  * fenomena langit: warna suasana (ColorCorrection, halus) + spanduk di atas layar dengan sisa waktu;
---  * Urat Roh: label di titik aktif (jumlah penghuni, sisa waktu pindah).
+--  * Urat Roh: label di titik aktif (jumlah penghuni, sisa waktu pindah);
+--  * Paviliun Puncak (M15): label statis di atas paviliun.
 -- Hanya tampilan; undian mutasi dan bonus Qi diputuskan server.
 
 local Lighting = game:GetService("Lighting")
@@ -14,6 +15,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Phenomena = require(Shared:WaitForChild("Data"):WaitForChild("Phenomena"))
 local Mutations = require(Shared:WaitForChild("Data"):WaitForChild("Mutations"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
+local PeakData = require(Shared:WaitForChild("Data"):WaitForChild("Peak"))
+local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local SpiritVein = require(Shared:WaitForChild("Data"):WaitForChild("SpiritVein"))
 
 local UiScale = require(script.Parent.UiScale)
@@ -90,6 +93,34 @@ function WorldEvents.start()
 		end
 	end
 
+	-- Label Paviliun Puncak (M15): statis, dibuat sekali saat model World/Peak ada.
+	local function ensurePeak()
+		local world = workspace:FindFirstChild("World")
+		local peak = world and world:FindFirstChild("Peak")
+		local anchor = peak and peak:FindFirstChildWhichIsA("BasePart")
+		if peak == nil or anchor == nil or peak:FindFirstChild("PeakLabel") then
+			return
+		end
+		local board = Instance.new("BillboardGui")
+		board.Name = "PeakLabel"
+		board.Size = UDim2.fromOffset(260, 56)
+		board.StudsOffset = Vector3.new(0, 12, 0)
+		board.MaxDistance = 160
+		board.Adornee = anchor
+		board.Parent = peak
+		local text = Instance.new("TextLabel")
+		text.Size = UDim2.fromScale(1, 1)
+		text.BackgroundTransparency = 1
+		text.Font = Enum.Font.GothamBold
+		text.TextSize = 15
+		text.TextColor3 = Color3.fromRGB(255, 235, 170)
+		text.TextStrokeTransparency = 0.15
+		text.TextWrapped = true
+		text.Text =
+			`Mountain Peak - {Realms.getTier(PeakData.MinTier).name} cultivators meditate here for {PeakData.QiMultiplier}x Qi`
+		text.Parent = board
+	end
+
 	local accumulator = 0
 	RunService.Heartbeat:Connect(function(dt)
 		accumulator += dt
@@ -120,6 +151,7 @@ function WorldEvents.start()
 		end
 
 		ensureVein()
+		ensurePeak()
 		local vein, label = veinPart, veinLabel
 		if vein and label and vein.Parent then
 			local occupied = vein:GetAttribute("Occupied")

@@ -5096,6 +5096,7 @@ do
 		.. fs.readFile("src/server/Furnace.luau")
 		.. fs.readFile("src/server/Elder.luau")
 		.. fs.readFile("src/server/DebugCommands.luau")
+		.. fs.readFile("src/server/Peak.luau")
 	local unknown = {}
 	for name in string.gmatch(src, "grantQi%b()") do
 		for quoted in string.gmatch(name, '"([%w_]+)"') do
@@ -5849,6 +5850,108 @@ do
 			`override {beastId} berupa tabel untuk sarang yang ada`
 		)
 	end
+end
+
+------------------------------------------------------------------ M15 Resonansi meditasi + Paviliun Puncak
+print("")
+print("M15 Resonansi + Puncak")
+do
+	local CM = shared("CultivationMath")
+	local Cfg = shared("Config")
+	local PeakD = shared("Data/Peak")
+	local PM = shared("PeakMath")
+	local VeinD = shared("Data/SpiritVein")
+	local Realms15 = shared("Data/Realms")
+	local WL = shared("Data/WorldLayout")
+	local WM = shared("WorldMath")
+
+	-- Knob
+	check(
+		Cfg.ResonanceMultiplier > 1 and Cfg.ResonanceMultiplier <= 1.25,
+		`ResonanceMultiplier kecil (1 < {Cfg.ResonanceMultiplier} <= 1,25): pacing < 5%/hari`
+	)
+	check(
+		Cfg.ResonanceRadius > 0 and Cfg.ResonanceMinOthers >= 2,
+		"radius > 0, minimal 2 pemain lain"
+	)
+
+	-- neighboursWithin: batas inklusif, diri dikecualikan, indeks tak ada = 0.
+	local pts = {
+		{ x = 0, z = 0 },
+		{ x = 8, z = 0 }, -- tepat di batas 8: ikut
+		{ x = 0, z = 8.01 }, -- sedikit di luar
+		{ x = -3, z = 4 }, -- 5 stud
+	}
+	check(
+		CM.neighboursWithin(pts, 1, 8) == 2,
+		"tetangga: batas 8 inklusif, 8,01 tidak, diri tidak dihitung"
+	)
+	check(CM.neighboursWithin(pts, 2, 8) == 1, "tetangga dari titik 2: hanya titik 1")
+	check(CM.neighboursWithin(pts, 9, 8) == 0, "indeks tak ada = 0")
+	check(CM.neighboursWithin({ { x = 1, z = 1 } }, 1, 8) == 0, "sendirian = 0")
+
+	-- resonanceMultiplier
+	check(CM.resonanceMultiplier(1, 2, 1.15) == 1, "1 tetangga < ambang 2: tanpa bonus")
+	check(CM.resonanceMultiplier(2, 2, 1.15) == 1.15, "2 tetangga = ambang: bonus")
+	check(
+		CM.resonanceMultiplier(7, 2, 1.15) == 1.15,
+		"bonus tidak bertumpuk dengan lebih banyak tetangga"
+	)
+
+	-- meditationMultiplier: hasil kali; nil/NaN/<=0/inf = 1.
+	check(
+		approx(CM.meditationMultiplier(2.5, 1.5, 1.15, 0.25), 2.5 * 1.5 * 1.15 * 0.25, 1e-9),
+		"hasil kali 4 faktor"
+	)
+	check(CM.meditationMultiplier(nil, nil, nil, nil) == 1, "semua nil = 1")
+	check(CM.meditationMultiplier(0 / 0, 1.5, 1, 1) == 1.5, "NaN dianggap 1")
+	check(
+		CM.meditationMultiplier(-2, 1, 1, 1) == 1
+			and CM.meditationMultiplier(math.huge, 1, 1, 1) == 1,
+		"<= 0 dan inf dianggap 1"
+	)
+
+	-- Puncak: data dan geometri.
+	check(
+		PeakD.MinTier == Realms15.TierCount,
+		"Puncak hanya untuk tingkat tertinggi (MinTier = TierCount)"
+	)
+	check(
+		Realms15.getTier(PeakD.MinTier).unlocks == "Mountain peak",
+		"teks unlock tingkat 8 = Mountain peak"
+	)
+	check(
+		PeakD.QiMultiplier > 1 and PeakD.QiMultiplier <= VeinD.QiMultiplier,
+		`1 < Peak.QiMultiplier ({PeakD.QiMultiplier}) <= SpiritVein.QiMultiplier ({VeinD.QiMultiplier})`
+	)
+	check(
+		PeakD.Radius > 0 and PeakD.Radius <= WL.mountain.puncak.radius,
+		"radius Puncak di dalam platform puncak"
+	)
+	local c = PM.center()
+	local pc = WM.puncakCenter(WL)
+	check(c.x == pc.x and c.y == pc.y and c.z == pc.z, "pusat Puncak = WorldMath.puncakCenter")
+	check(PM.inside({ x = c.x, y = c.y + 3, z = c.z }), "berdiri di tengah puncak: di dalam")
+	check(
+		PM.inside({ x = c.x + PeakD.Radius, y = c.y, z = c.z }),
+		"tepat di tepi radius: di dalam (inklusif)"
+	)
+	check(
+		not PM.inside({ x = c.x + PeakD.Radius + 0.01, y = c.y, z = c.z }),
+		"sedikit di luar radius: di luar"
+	)
+	check(
+		not PM.inside({ x = c.x, y = c.y - PeakD.HeightTolerance - 0.01, z = c.z }),
+		"terlalu rendah: di luar"
+	)
+	check(
+		not PM.inside({ x = c.x, y = c.y + PeakD.HeightTolerance + 0.01, z = c.z }),
+		"terlalu tinggi (melayang): di luar"
+	)
+	check(not PM.inside({ x = 0, y = 0, z = 0 }), "hub: di luar")
+	check(PM.multiplier(PeakD.MinTier, true) == PeakD.QiMultiplier, "tingkat 8 di puncak: pengali")
+	check(PM.multiplier(PeakD.MinTier - 1, true) == 1, "tingkat 7 di puncak: tanpa pengali")
+	check(PM.multiplier(PeakD.MinTier, false) == 1, "tingkat 8 di luar puncak: tanpa pengali")
 end
 
 print("")
