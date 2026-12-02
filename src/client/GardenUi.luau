@@ -93,8 +93,12 @@ local REASONS: { [string]: string } = {
 	already_claimed = "Already claimed.",
 	not_allowed = "You can only eat raw herbs at the Mortal tier.",
 	bad_count = "Invalid amount.",
+	-- Meditasi (M15)
+	moving = "Stand still on the ground to meditate.",
+	busy = "Wait for the breakthrough to finish.",
 }
 
+local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
 local UiScale = require(script.Parent.UiScale)
 local PANEL_BG, PANEL_STROKE, TEXT, MUTED =
@@ -171,33 +175,8 @@ function GardenUi.start()
 		function() end
 	)
 
-	-- Notifikasi
-	local toast = create("TextLabel", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 90),
-		Size = UDim2.fromOffset(520, 26),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 17,
-		TextColor3 = Color3.fromRGB(255, 232, 170),
-		TextStrokeTransparency = 0.4,
-		Text = "",
-		ZIndex = 20,
-	}, gui)
-	local toastToken = 0
-	local function say(message: string, good: boolean?)
-		toastToken += 1
-		local token = toastToken
-		toast.TextColor3 = if good == false
-			then Color3.fromRGB(255, 140, 150)
-			else Color3.fromRGB(255, 232, 170)
-		toast.Text = message
-		task.delay(3.2, function()
-			if toastToken == token then
-				toast.Text = ""
-			end
-		end)
-	end
+	-- Notifikasi lewat antrean Toast terpadu (M15).
+	local say = Toast.say
 
 	local bagFrame, bagList, _, bagSub = panelFrame(gui, "Bag", Vector2.new(500, 440), "Bag")
 	local shopFrame, shopList, _, shopSub =
@@ -657,22 +636,8 @@ function GardenUi.start()
 		end
 	end
 
-	local function hideFurnacePanel()
-		for _, name in
-			{ "Furnace", "Hatchery", "Quests", "Store", "Ranking", "Realm", "Season", "Elder" }
-		do
-			local panel = gui:FindFirstChild(name)
-			if panel and panel:IsA("Frame") then
-				panel.Visible = false
-			end
-		end
-	end
-
-	local function togglePanel(frame: Frame, other: Frame, rebuild: () -> ())
-		other.Visible = false
-		hideFurnacePanel()
-		frame.Visible = not frame.Visible
-		if frame.Visible then
+	local function togglePanel(frame: Frame, rebuild: () -> ())
+		if UiKit.toggle(frame) then
 			rebuild()
 		end
 	end
@@ -682,7 +647,7 @@ function GardenUi.start()
 	end
 
 	bagButton.Activated:Connect(function()
-		togglePanel(bagFrame, shopFrame, rebuildBag)
+		togglePanel(bagFrame, rebuildBag)
 	end)
 	harvestButton.Activated:Connect(harvestAll)
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -690,22 +655,18 @@ function GardenUi.start()
 			return
 		end
 		if input.KeyCode == Enum.KeyCode.B then
-			togglePanel(bagFrame, shopFrame, rebuildBag)
+			togglePanel(bagFrame, rebuildBag)
 		elseif input.KeyCode == Enum.KeyCode.R then
 			harvestAll()
 		end
 	end)
 
 	PlotVisuals.handlers.Shop = function()
-		shopFrame.Visible = true
-		bagFrame.Visible = false
-		hideFurnacePanel()
+		UiKit.show(shopFrame)
 		rebuildShop()
 	end
 	PlotVisuals.handlers.Sell = function()
-		bagFrame.Visible = true
-		shopFrame.Visible = false
-		hideFurnacePanel()
+		UiKit.show(bagFrame)
 		rebuildBag()
 	end
 

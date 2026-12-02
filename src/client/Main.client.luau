@@ -23,7 +23,10 @@ local FurnaceVisuals = require(script.Parent.FurnaceVisuals)
 local GardenState = require(script.Parent.GardenState)
 local GardenUi = require(script.Parent.GardenUi)
 local PlotVisuals = require(script.Parent.PlotVisuals)
+local Toast = require(script.Parent.Toast)
+local UiKit = require(script.Parent.UiKit)
 
+Toast.start()
 AuraController.start()
 BreakthroughScene.start()
 CultivationHud.start()
@@ -44,5 +47,6 @@ ElderUi.start()
 KingUi.start()
 RealmUi.start()
 SeasonUi.start()
+UiKit.start() -- Escape / menu menutup semua panel
 
 print(`[{Config.GameName}] client started`)

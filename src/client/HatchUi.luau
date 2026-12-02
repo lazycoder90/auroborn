@@ -272,25 +272,7 @@ function HatchUi.start()
 	end)
 
 	local function open()
-		for _, sibling in gui:GetChildren() do
-			if
-				sibling:IsA("Frame")
-				and (
-					sibling.Name == "Bag"
-					or sibling.Name == "Shop"
-					or sibling.Name == "Furnace"
-					or sibling.Name == "Quests"
-					or sibling.Name == "Store"
-					or sibling.Name == "Ranking"
-					or sibling.Name == "Realm"
-					or sibling.Name == "Season"
-					or sibling.Name == "Elder"
-				)
-			then
-				sibling.Visible = false
-			end
-		end
-		frame.Visible = true
+		UiKit.show(frame)
 		lastSignature = ""
 		rebuild()
 	end

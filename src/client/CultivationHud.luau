@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Toast = require(script.Parent.Toast)
 local UiScale = require(script.Parent.UiScale)
 
 local CultivationHud = {}
@@ -141,18 +142,6 @@ function CultivationHud.start()
 	}, panel)
 	create("UICorner", { CornerRadius = UDim.new(0, 8) }, breakButton)
 
-	local toast = create("TextLabel", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -142),
-		Size = UDim2.fromOffset(380, 24),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 16,
-		TextColor3 = Color3.fromRGB(255, 220, 160),
-		TextStrokeTransparency = 0.5,
-		Text = "",
-	}, gui)
-
 	local reducedLabel = create("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -168),
@@ -170,17 +159,9 @@ function CultivationHud.start()
 	end)
 
 	local current: Snapshot? = nil
-	local toastToken = 0
 
 	local function say(message: string)
-		toastToken += 1
-		local token = toastToken
-		toast.Text = message
-		task.delay(3, function()
-			if toastToken == token then
-				toast.Text = ""
-			end
-		end)
+		Toast.show(message, "bad")
 	end
 
 	local function refresh()

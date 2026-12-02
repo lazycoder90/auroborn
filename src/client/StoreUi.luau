@@ -403,26 +403,7 @@ function StoreUi.start()
 	end)
 
 	local function toggle()
-		for _, name in
-			{
-				"Bag",
-				"Shop",
-				"Furnace",
-				"Hatchery",
-				"Quests",
-				"Ranking",
-				"Realm",
-				"Season",
-				"Elder",
-			}
-		do
-			local other = gui:FindFirstChild(name)
-			if other and other:IsA("Frame") then
-				other.Visible = false
-			end
-		end
-		frame.Visible = not frame.Visible
-		if frame.Visible then
+		if UiKit.toggle(frame) then
 			lastSignature = ""
 			rebuild()
 		end

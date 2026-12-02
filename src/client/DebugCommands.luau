@@ -39,6 +39,9 @@ local COMMANDS = {
 	"away",
 	"mission",
 	"tutorial",
+	"realm",
+	"season",
+	"realmtokens",
 }
 
 function DebugCommands.start()

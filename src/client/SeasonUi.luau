@@ -11,6 +11,7 @@ local Cosmetics = require(Shared:WaitForChild("Data"):WaitForChild("Cosmetics"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local SeasonData = require(Shared:WaitForChild("Data"):WaitForChild("Season"))
+local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
 
 local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
@@ -67,32 +68,7 @@ function SeasonUi.start()
 	)
 	seasonButton.ZIndex = 4
 
-	local toast = UiKit.create("TextLabel", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 148),
-		Size = UDim2.fromOffset(520, 26),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 17,
-		TextColor3 = Color3.fromRGB(255, 214, 160),
-		TextStrokeTransparency = 0.4,
-		Text = "",
-		ZIndex = 20,
-	}, gui)
-	local toastToken = 0
-	local function say(message: string, good: boolean?)
-		toastToken += 1
-		local token = toastToken
-		toast.TextColor3 = if good == false
-			then Color3.fromRGB(255, 140, 150)
-			else Color3.fromRGB(255, 214, 160)
-		toast.Text = message
-		task.delay(3.2, function()
-			if toastToken == token then
-				toast.Text = ""
-			end
-		end)
-	end
+	local say = Toast.say
 
 	local refresh: () -> ()
 	local lastSignature = ""
@@ -229,16 +205,7 @@ function SeasonUi.start()
 	end
 
 	local function toggle()
-		for _, name in
-			{ "Bag", "Shop", "Furnace", "Hatchery", "Quests", "Store", "Ranking", "Realm", "Elder" }
-		do
-			local other = gui:FindFirstChild(name)
-			if other and other:IsA("Frame") then
-				other.Visible = false
-			end
-		end
-		frame.Visible = not frame.Visible
-		if frame.Visible then
+		if UiKit.toggle(frame) then
 			lastSignature = ""
 			render()
 			refresh()

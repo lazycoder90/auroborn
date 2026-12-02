@@ -227,26 +227,7 @@ function RoutineUi.start()
 	end
 
 	local function toggle()
-		for _, sibling in gui:GetChildren() do
-			if
-				sibling:IsA("Frame")
-				and (
-					sibling.Name == "Bag"
-					or sibling.Name == "Shop"
-					or sibling.Name == "Furnace"
-					or sibling.Name == "Hatchery"
-					or sibling.Name == "Store"
-					or sibling.Name == "Ranking"
-					or sibling.Name == "Realm"
-					or sibling.Name == "Season"
-					or sibling.Name == "Elder"
-				)
-			then
-				sibling.Visible = false
-			end
-		end
-		frame.Visible = not frame.Visible
-		if frame.Visible then
+		if UiKit.toggle(frame) then
 			lastSignature = ""
 			rebuild()
 		end

@@ -53,6 +53,11 @@ local function snapshot(data: PlayerData.Data)
 	}
 end
 
+-- Hasil aksi (toast) ke pemilik; pola yang sama dengan Garden/Nest.
+local function notify(player: Player, payload: { [string]: any })
+	Remotes.event("ActionResult"):FireClient(player, payload)
+end
+
 -- Menyalin keadaan ke atribut Player (dilihat semua klien) dan mengirim ringkasan ke pemilik.
 local function publish(player: Player, data: PlayerData.Data)
 	player:SetAttribute("Tier", data.tier)
@@ -441,10 +446,15 @@ function Cultivation.start()
 			return -- laju dibatasi: SetMeditating bolak-balik mereplikasi atribut ke semua klien (audit M14)
 		end
 		local data = PlayerData.get(player)
-		if data == nil or breakingThrough[player] then
+		if data == nil then
+			return
+		end
+		if breakingThrough[player] then
+			notify(player, { action = "meditate", ok = false, reason = "busy" })
 			return
 		end
 		if value and not isStill(player) then
+			notify(player, { action = "meditate", ok = false, reason = "moving" })
 			return
 		end
 		if value == false and data.monetization.passes.AutoMeditate == true then

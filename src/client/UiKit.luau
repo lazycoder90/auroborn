@@ -2,7 +2,10 @@
 -- Komponen UI bersama untuk panel kebun/toko/tungku: pembuat instance, panel dengan daftar gulir, baris, label, tombol.
 -- UI sederhana untuk M3-M4; dirapikan di M9.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Data = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Data")
 local Herbs = require(Data:WaitForChild("Herbs"))
@@ -15,6 +18,9 @@ UiKit.PANEL_STROKE = Color3.fromRGB(120, 110, 180)
 UiKit.TEXT = Color3.fromRGB(240, 235, 255)
 UiKit.MUTED = Color3.fromRGB(180, 178, 205)
 
+-- Semua panel yang dibuat lewat panelFrame: hanya satu yang tampak pada satu waktu; Escape menutup semua (M15).
+local panels: { Frame } = {}
+
 function UiKit.create(className: string, props: { [string]: any }, parent: Instance?): any
 	local instance = Instance.new(className)
 	for key, value in props do
@@ -22,6 +28,55 @@ function UiKit.create(className: string, props: { [string]: any }, parent: Insta
 	end
 	instance.Parent = parent
 	return instance
+end
+
+function UiKit.hide(frame: Frame)
+	frame.Visible = false
+end
+
+function UiKit.closeAll()
+	for _, panel in panels do
+		panel.Visible = false
+	end
+end
+
+-- Menampilkan satu panel (menutup panel lain) dengan animasi muncul singkat.
+function UiKit.show(frame: Frame)
+	for _, panel in panels do
+		if panel ~= frame then
+			panel.Visible = false
+		end
+	end
+	local pop = frame:FindFirstChild("PopScale")
+	if pop and pop:IsA("UIScale") then
+		pop.Scale = 0.92
+		TweenService:Create(
+			pop,
+			TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		):Play()
+	end
+	frame.Visible = true
+end
+
+-- Membalik keadaan panel; mengembalikan true bila panel kini tampak (pemanggil membangun isinya).
+function UiKit.toggle(frame: Frame): boolean
+	if frame.Visible then
+		UiKit.hide(frame)
+		return false
+	end
+	UiKit.show(frame)
+	return true
+end
+
+-- Escape / tombol B gamepad / menu Roblox menutup semua panel. Panggil sekali setelah semua UI dibuat.
+function UiKit.start()
+	UserInputService.InputBegan:Connect(function(input, _processed)
+		if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
+			UiKit.closeAll()
+		end
+	end)
+	GuiService.MenuOpened:Connect(UiKit.closeAll)
 end
 
 function UiKit.panelFrame(
@@ -42,6 +97,8 @@ function UiKit.panelFrame(
 	}, gui)
 	UiKit.create("UICorner", { CornerRadius = UDim.new(0, 12) }, frame)
 	UiKit.create("UIStroke", { Color = UiKit.PANEL_STROKE, Thickness = 1.5 }, frame)
+	UiKit.create("UIScale", { Name = "PopScale", Scale = 1 }, frame)
+	table.insert(panels, frame)
 
 	local titleLabel = UiKit.create("TextLabel", {
 		Position = UDim2.fromOffset(16, 10),
@@ -78,7 +135,7 @@ function UiKit.panelFrame(
 	}, frame)
 	UiKit.create("UICorner", { CornerRadius = UDim.new(0, 8) }, close)
 	close.Activated:Connect(function()
-		frame.Visible = false
+		UiKit.hide(frame)
 	end)
 
 	local list = UiKit.create("ScrollingFrame", {

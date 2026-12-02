@@ -5294,6 +5294,44 @@ do
 	end
 end
 
+------------------------------------------------------------------ Perintah debug: klien dan server sinkron (M15)
+print("Perintah debug sinkron")
+do
+	local clientSrc = fs.readFile("src/client/DebugCommands.luau")
+	local serverSrc = fs.readFile("src/server/DebugCommands.luau")
+	local clientList = string.match(clientSrc, "local COMMANDS = {(.-)}") or ""
+	local clientSet, serverSet = {}, {}
+	for name in string.gmatch(clientList, '"(%w+)"') do
+		clientSet[name] = true
+	end
+	for name in string.gmatch(serverSrc, "\n\t(%w+) = function%(") do
+		serverSet[name] = true
+	end
+	local missingClient, missingServer = {}, {}
+	for name in serverSet do
+		if not clientSet[name] then
+			table.insert(missingClient, name)
+		end
+	end
+	for name in clientSet do
+		if not serverSet[name] then
+			table.insert(missingServer, name)
+		end
+	end
+	check(
+		next(serverSet) ~= nil and next(clientSet) ~= nil,
+		"daftar perintah klien dan server terbaca"
+	)
+	check(
+		#missingClient == 0,
+		`semua perintah server terdaftar di klien (kurang: {table.concat(missingClient, ", ")})`
+	)
+	check(
+		#missingServer == 0,
+		`semua perintah klien punya penangan server (kurang: {table.concat(missingServer, ", ")})`
+	)
+end
+
 ------------------------------------------------------------------ WorldLayout / WorldMath (M15 peta Lembah Sekte)
 print("WorldLayout / WorldMath")
 do
