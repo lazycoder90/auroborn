@@ -122,12 +122,9 @@ local function step(dt: number)
 		for _, target in entry.targets do
 			local joint = target.joint
 			if joint.Parent ~= nil then
-				-- Penulisan properti pada union ditolak type checker: cabangkan per kelas.
-				if joint:IsA("Motor6D") then
-					joint.Transform = joint.Transform:Lerp(target.cf, weight)
-				else
-					joint.Transform = joint.Transform:Lerp(target.cf, weight)
-				end
+				-- Penulisan properti pada union (Motor6D | Bone) ditolak type checker: tulis lewat `any`.
+				local anyJoint = joint :: any
+				anyJoint.Transform = anyJoint.Transform:Lerp(target.cf, weight)
 			end
 		end
 	end

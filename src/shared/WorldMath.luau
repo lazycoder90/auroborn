@@ -1,0 +1,669 @@
+--!strict
+-- Geometri murni peta "Lembah Sekte": posisi pulau, jembatan, hutan liar, jalur berkelok, gunung, lubang Realm,
+-- daftar operasi Terrain, dan penempatan dekorasi deterministik. Tanpa tipe Roblox (diuji di Lune);
+-- `server/World` mengubah hasilnya menjadi Vector3/CFrame/Terrain.
+
+local SeededRandom = require(script.Parent.Util.SeededRandom)
+local WorldLayout = require(script.Parent.Data.WorldLayout)
+
+local WorldMath = {}
+
+export type Vec2 = WorldLayout.Vec2
+export type Layout = typeof(WorldLayout)
+
+export type Segment = { from: Vec2, to: Vec2, center: Vec2, length: number, angleDeg: number }
+export type Hill = { x: number, z: number, radius: number, height: number }
+export type Ramp = { x: number, z: number, angleDeg: number }
+
+-- Satu operasi pengisian Terrain. y = pusat vertikal; kind "wedge" memakai rotDeg di sumbu Y.
+export type TerrainOp = {
+	kind: "block" | "cylinder" | "ball" | "wedge",
+	material: string,
+	x: number,
+	y: number,
+	z: number,
+	sx: number?,
+	sy: number?,
+	sz: number?,
+	rotDeg: number?,
+	height: number?,
+	radius: number?,
+}
+
+export type Deco = { kind: string, x: number, z: number, rotDeg: number, scale: number }
+
+local function dist(a: Vec2, b: Vec2): number
+	local dx, dz = a.x - b.x, a.z - b.z
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+-- Titik pada lingkaran berpusat (0,0): konvensi (sin a, cos a) x r.
+function WorldMath.ringPoint(radius: number, angleDeg: number): Vec2
+	local a = math.rad(angleDeg)
+	return { x = math.sin(a) * radius, z = math.cos(a) * radius }
+end
+
+function WorldMath.distance(a: Vec2, b: Vec2): number
+	return dist(a, b)
+end
+
+------------------------------------------------------------------ pulau dan jembatan
+
+function WorldMath.islandAngleDeg(L: Layout, index: number): number
+	return (index - 1) * L.islands.angleStepDeg
+end
+
+function WorldMath.islandCenter(L: Layout, index: number): Vec2
+	return WorldMath.ringPoint(L.islands.ringRadius, WorldMath.islandAngleDeg(L, index))
+end
+
+-- Koordinat lokal pulau: `out` sejajar arah radial (menjauhi hub, = +Z lokal Part Base), `side` tegak lurus.
+local function islandLocal(L: Layout, index: number, p: Vec2): (number, number)
+	local c = WorldMath.islandCenter(L, index)
+	local a = math.rad(WorldMath.islandAngleDeg(L, index))
+	local ox, oz = math.sin(a), math.cos(a)
+	local dx, dz = p.x - c.x, p.z - c.z
+	local out = dx * ox + dz * oz
+	local side = dx * oz - dz * ox
+	return side, out
+end
+
+function WorldMath.pointInIsland(L: Layout, index: number, p: Vec2, margin: number): boolean
+	local side, out = islandLocal(L, index, p)
+	local half = L.islands.size / 2 + margin
+	return math.abs(side) <= half and math.abs(out) <= half
+end
+
+function WorldMath.pointInAnyIsland(L: Layout, p: Vec2, margin: number): boolean
+	for index = 1, L.islands.count do
+		if WorldMath.pointInIsland(L, index, p, margin) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Keempat sudut bingkai pulau (ukuran size + 2 untuk Rim).
+function WorldMath.islandCorners(L: Layout, index: number): { Vec2 }
+	local c = WorldMath.islandCenter(L, index)
+	local a = math.rad(WorldMath.islandAngleDeg(L, index))
+	local ox, oz = math.sin(a), math.cos(a)
+	local half = L.islands.size / 2 + 1
+	local corners = {}
+	for _, s in { -1, 1 } do
+		for _, o in { -1, 1 } do
+			table.insert(corners, {
+				x = c.x + s * half * oz + o * half * ox,
+				z = c.z - s * half * ox + o * half * oz,
+			})
+		end
+	end
+	return corners
+end
+
+-- Jembatan: dari tepi hub ke tepi pulau (persis seperti World.luau lama).
+function WorldMath.bridgeSpan(
+	L: Layout,
+	index: number
+): { from: Vec2, to: Vec2, width: number, angleDeg: number }
+	local angle = WorldMath.islandAngleDeg(L, index)
+	local inner = L.hub.radius
+	local outer = L.islands.ringRadius - L.islands.size / 2
+	return {
+		from = WorldMath.ringPoint(inner, angle),
+		to = WorldMath.ringPoint(outer, angle),
+		width = L.islands.bridgeWidth,
+		angleDeg = angle,
+	}
+end
+
+-- Jarak titik ke ruas garis.
+local function distToSegment(p: Vec2, a: Vec2, b: Vec2): number
+	local abx, abz = b.x - a.x, b.z - a.z
+	local len2 = abx * abx + abz * abz
+	if len2 == 0 then
+		return dist(p, a)
+	end
+	local t = ((p.x - a.x) * abx + (p.z - a.z) * abz) / len2
+	t = math.clamp(t, 0, 1)
+	return dist(p, { x = a.x + abx * t, z = a.z + abz * t })
+end
+
+function WorldMath.distanceToSegment(p: Vec2, a: Vec2, b: Vec2): number
+	return distToSegment(p, a, b)
+end
+
+function WorldMath.pointOnBridge(L: Layout, p: Vec2, margin: number): boolean
+	for index = 1, L.islands.count do
+		local span = WorldMath.bridgeSpan(L, index)
+		if distToSegment(p, span.from, span.to) <= span.width / 2 + margin then
+			return true
+		end
+	end
+	return false
+end
+
+------------------------------------------------------------------ sungai cincin
+
+function WorldMath.pointInMoat(L: Layout, p: Vec2, margin: number): boolean
+	local r = dist(p, { x = 0, z = 0 })
+	return r >= L.moat.innerRadius - margin and r <= L.moat.outerRadius + margin
+end
+
+-- Ramp keluar air: satu per jembatan, di samping jembatan (offset sudut), naik ke arah hub.
+function WorldMath.moatRamps(L: Layout): { Ramp }
+	local ramps = {}
+	for index = 1, L.islands.count do
+		local angle = WorldMath.islandAngleDeg(L, index) + L.moat.rampAngleOffsetDeg
+		local p = WorldMath.ringPoint(L.moat.rampMidRadius, angle)
+		table.insert(ramps, { x = p.x, z = p.z, angleDeg = angle })
+	end
+	return ramps
+end
+
+------------------------------------------------------------------ hutan liar dan jalur
+
+function WorldMath.groveCenter(L: Layout, grove: WorldLayout.Grove): Vec2
+	return WorldMath.ringPoint(L.groves.radius, grove.angleDeg)
+end
+
+-- Rumah penjaga: di sisi gundukan yang menghadap hub (offset 8, seperti World.luau lama).
+function WorldMath.nestHome(L: Layout, grove: WorldLayout.Grove): Vec2
+	local c = WorldMath.groveCenter(L, grove)
+	local a = math.rad(grove.angleDeg)
+	return { x = c.x - math.sin(a) * 8, z = c.z - math.cos(a) * 8 }
+end
+
+function WorldMath.pointInGrove(
+	L: Layout,
+	grove: WorldLayout.Grove,
+	p: Vec2,
+	margin: number
+): boolean
+	local c = WorldMath.groveCenter(L, grove)
+	local half = L.groves.padSize / 2 + margin
+	return math.abs(p.x - c.x) <= half and math.abs(p.z - c.z) <= half
+end
+
+-- Titik awal jalur: tepi luar bingkai pulau asal, di sisi yang menghadap hutan liar.
+local function pathStart(L: Layout, grove: WorldLayout.Grove): Vec2
+	local c = WorldMath.islandCenter(L, grove.islandIndex)
+	local g = WorldMath.groveCenter(L, grove)
+	local a = math.rad(WorldMath.islandAngleDeg(L, grove.islandIndex))
+	local ox, oz = math.sin(a), math.cos(a)
+	local sx, sz = oz, -ox -- sumbu samping pulau
+	local half = L.islands.size / 2 + 1 + L.paths.startGap
+	-- Keluar dari sisi luar (radial) pulau, digeser ke samping ke arah hutan liar, dibatasi lebar pulau.
+	local sideToward = (g.x - c.x) * sx + (g.z - c.z) * sz
+	local side = math.clamp(sideToward, -(half - 6), half - 6)
+	return { x = c.x + ox * half + sx * side, z = c.z + oz * half + sz * side }
+end
+
+-- Titik akhir jalur: tepi alas hutan liar yang menghadap titik awal.
+local function pathEnd(L: Layout, grove: WorldLayout.Grove, start: Vec2): Vec2
+	local g = WorldMath.groveCenter(L, grove)
+	local d = dist(g, start)
+	local half = L.groves.padSize / 2
+	return { x = g.x + (start.x - g.x) / d * half, z = g.z + (start.z - g.z) / d * half }
+end
+
+-- Jalur berkelok: awal -> belokan 1 (+offset) -> belokan 2 (-offset) -> akhir.
+function WorldMath.nestPath(L: Layout, grove: WorldLayout.Grove): { Vec2 }
+	local s = pathStart(L, grove)
+	local e = pathEnd(L, grove, s)
+	local dx, dz = e.x - s.x, e.z - s.z
+	local len = math.sqrt(dx * dx + dz * dz)
+	local nx, nz = -dz / len, dx / len -- tegak lurus
+	local off = L.paths.bendOffset * grove.bendSign
+	local w1 = { x = s.x + dx / 3 + nx * off, z = s.z + dz / 3 + nz * off }
+	local w2 = { x = s.x + dx * 2 / 3 - nx * off, z = s.z + dz * 2 / 3 - nz * off }
+	return { s, w1, w2, e }
+end
+
+function WorldMath.polylineLength(points: { Vec2 }): number
+	local total = 0
+	for i = 2, #points do
+		total += dist(points[i - 1], points[i])
+	end
+	return total
+end
+
+function WorldMath.pathSegments(L: Layout, grove: WorldLayout.Grove): { Segment }
+	local points = WorldMath.nestPath(L, grove)
+	local segments = {}
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		local dx, dz = b.x - a.x, b.z - a.z
+		table.insert(segments, {
+			from = a,
+			to = b,
+			center = { x = (a.x + b.x) / 2, z = (a.z + b.z) / 2 },
+			length = math.sqrt(dx * dx + dz * dz),
+			angleDeg = math.deg(math.atan2(dx, dz)),
+		})
+	end
+	return segments
+end
+
+-- Bukit batu di sisi luar tiap belokan (dinding alami agar pengejaran mengikuti jalur).
+function WorldMath.hillsAlongPath(L: Layout, grove: WorldLayout.Grove): { Hill }
+	local points = WorldMath.nestPath(L, grove)
+	local s, e = points[1], points[#points]
+	local dx, dz = e.x - s.x, e.z - s.z
+	local len = math.sqrt(dx * dx + dz * dz)
+	local nx, nz = -dz / len, dx / len
+	local hills = {}
+	local push = L.paths.width / 2 + L.paths.hill.gap + L.paths.hill.radius
+	for i = 2, #points - 1 do
+		local w = points[i]
+		local sign = if (w.x - s.x - dx * (i - 1) / 3) * nx + (w.z - s.z - dz * (i - 1) / 3) * nz
+				>= 0
+			then 1
+			else -1
+		table.insert(hills, {
+			x = w.x + nx * sign * push,
+			z = w.z + nz * sign * push,
+			radius = L.paths.hill.radius,
+			height = L.paths.hill.height,
+		})
+	end
+	return hills
+end
+
+-- Titik lentera di tepi jalur (pecahan panjang 1/(n+1) .. n/(n+1)).
+function WorldMath.pathLanterns(L: Layout, grove: WorldLayout.Grove): { Vec2 }
+	local points = WorldMath.nestPath(L, grove)
+	local total = WorldMath.polylineLength(points)
+	local out = {}
+	for k = 1, L.paths.lanterns do
+		local target = total * k / (L.paths.lanterns + 1)
+		local walked = 0
+		for i = 2, #points do
+			local a, b = points[i - 1], points[i]
+			local segLen = dist(a, b)
+			if walked + segLen >= target then
+				local t = (target - walked) / segLen
+				local dx, dz = (b.x - a.x) / segLen, (b.z - a.z) / segLen
+				local side = L.paths.width / 2 + 1.5
+				table.insert(
+					out,
+					{ x = a.x + dx * segLen * t - dz * side, z = a.z + dz * segLen * t + dx * side }
+				)
+				break
+			end
+			walked += segLen
+		end
+	end
+	return out
+end
+
+function WorldMath.pointOnAnyPath(L: Layout, p: Vec2, margin: number): boolean
+	for _, grove in L.groves.list do
+		for _, seg in WorldMath.pathSegments(L, grove) do
+			if distToSegment(p, seg.from, seg.to) <= L.paths.width / 2 + margin then
+				return true
+			end
+		end
+		for _, hill in WorldMath.hillsAlongPath(L, grove) do
+			if dist(p, { x = hill.x, z = hill.z }) <= hill.radius + margin then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+------------------------------------------------------------------ gunung dan lubang
+
+-- Tinggi kerucut gunung di titik p (0 di luar alas).
+function WorldMath.mountainHeightAt(L: Layout, p: Vec2): number
+	local r = dist(p, L.mountain.center)
+	if r >= L.mountain.baseRadius then
+		return 0
+	end
+	return L.mountain.height * (1 - r / L.mountain.baseRadius)
+end
+
+function WorldMath.puncakCenter(L: Layout): { x: number, y: number, z: number }
+	return { x = L.mountain.center.x, y = L.surfaceY + L.mountain.height, z = L.mountain.center.z }
+end
+
+-- Batu jejak spiral di permukaan gunung (dekorasi Terrain, 0 instance).
+function WorldMath.mountainTrail(L: Layout): { { x: number, y: number, z: number } }
+	local out = {}
+	local m = L.mountain
+	for i = 0, m.trail.stones - 1 do
+		local t = i / (m.trail.stones - 1)
+		local r = lerp(m.baseRadius - 2, m.puncak.radius + 2, t)
+		local a = math.rad(180 + t * m.trail.turns * 360) -- mulai dari sisi selatan (menghadap hub)
+		local p = { x = m.center.x + math.sin(a) * r, z = m.center.z + math.cos(a) * r }
+		table.insert(
+			out,
+			{ x = p.x, y = L.terrainTopY + WorldMath.mountainHeightAt(L, p), z = p.z }
+		)
+	end
+	return out
+end
+
+function WorldMath.pointInHollow(L: Layout, p: Vec2, margin: number): boolean
+	return dist(p, L.hollow.center) <= L.hollow.wallOuterRadius + margin
+end
+
+function WorldMath.pointInMountain(L: Layout, p: Vec2, margin: number): boolean
+	return dist(p, L.mountain.center) <= L.mountain.baseRadius + margin
+end
+
+-- Segmen penghalang tak terlihat di tepi dalam lubang (poligon pendekatan lingkaran).
+function WorldMath.barrierSegments(
+	L: Layout
+): { { x: number, z: number, angleDeg: number, length: number } }
+	local n = L.hollow.barrierSegments
+	local r = L.hollow.innerRadius
+	local step = 360 / n
+	local length = 2 * r * math.sin(math.rad(step / 2)) + 0.5
+	local out = {}
+	for i = 0, n - 1 do
+		local a = i * step + step / 2
+		local p = WorldMath.ringPoint(r, a)
+		table.insert(out, {
+			x = L.hollow.center.x + p.x,
+			z = L.hollow.center.z + p.z,
+			angleDeg = a,
+			length = length,
+		})
+	end
+	return out
+end
+
+------------------------------------------------------------------ area terpakai
+
+function WorldMath.insideGround(L: Layout, p: Vec2, margin: number): boolean
+	local h = L.ground.halfSize - margin
+	return math.abs(p.x) <= h and math.abs(p.z) <= h
+end
+
+-- Apakah titik dekat sesuatu yang bukan tempat dekorasi (hub, sungai, pulau, jembatan, hutan, jalur, lubang, gunung)?
+function WorldMath.isReserved(L: Layout, p: Vec2, margin: number): boolean
+	if dist(p, { x = 0, z = 0 }) <= L.hub.radius + margin then
+		return true
+	end
+	if WorldMath.pointInMoat(L, p, margin) then
+		return true
+	end
+	if WorldMath.pointInAnyIsland(L, p, margin) or WorldMath.pointOnBridge(L, p, margin) then
+		return true
+	end
+	for _, grove in L.groves.list do
+		if WorldMath.pointInGrove(L, grove, p, margin) then
+			return true
+		end
+	end
+	if WorldMath.pointOnAnyPath(L, p, margin) then
+		return true
+	end
+	if WorldMath.pointInHollow(L, p, margin) or WorldMath.pointInMountain(L, p, margin) then
+		return true
+	end
+	return false
+end
+
+------------------------------------------------------------------ operasi Terrain
+
+function WorldMath.terrainOps(L: Layout): { TerrainOp }
+	local ops: { TerrainOp } = {}
+	local top = L.terrainTopY
+	local function push(op: TerrainOp)
+		table.insert(ops, op)
+	end
+
+	-- 1. Hamparan tanah.
+	local g = L.ground
+	push({
+		kind = "block",
+		material = g.material,
+		x = 0,
+		y = top - g.depth / 2,
+		z = 0,
+		sx = g.halfSize * 2,
+		sy = g.depth,
+		sz = g.halfSize * 2,
+	})
+
+	-- 2. Sungai cincin: gali udara, dasar pasir, air, isi kembali pilar hub, ramp.
+	local m = L.moat
+	local carveH = top - m.floorY
+	push({
+		kind = "cylinder",
+		material = "Air",
+		x = 0,
+		y = m.floorY + carveH / 2,
+		z = 0,
+		height = carveH,
+		radius = m.outerRadius,
+	})
+	push({
+		kind = "cylinder",
+		material = m.floorMaterial,
+		x = 0,
+		y = m.floorY + 0.5,
+		z = 0,
+		height = 1,
+		radius = m.outerRadius,
+	})
+	local waterH = m.waterTopY - (m.floorY + 1)
+	push({
+		kind = "cylinder",
+		material = "Water",
+		x = 0,
+		y = m.floorY + 1 + waterH / 2,
+		z = 0,
+		height = waterH,
+		radius = m.outerRadius,
+	})
+	push({
+		kind = "cylinder",
+		material = g.material,
+		x = 0,
+		y = m.floorY + carveH / 2,
+		z = 0,
+		height = carveH,
+		radius = m.innerRadius,
+	})
+	local rampRise = top - m.rampBottomY
+	for _, ramp in WorldMath.moatRamps(L) do
+		push({
+			kind = "wedge",
+			material = g.material,
+			x = ramp.x,
+			y = m.rampBottomY + rampRise / 2,
+			z = ramp.z,
+			sx = m.rampWidth,
+			sy = rampRise,
+			sz = m.rampRun,
+			rotDeg = ramp.angleDeg + 180, -- sisi tinggi (+Z lokal) menghadap hub
+		})
+	end
+
+	-- 3. Jalur hutan liar dan bukit.
+	for _, grove in L.groves.list do
+		for _, seg in WorldMath.pathSegments(L, grove) do
+			push({
+				kind = "block",
+				material = L.paths.material,
+				x = seg.center.x,
+				y = top - L.paths.thickness / 2 + 0.05,
+				z = seg.center.z,
+				sx = L.paths.width,
+				sy = L.paths.thickness,
+				sz = seg.length + L.paths.width,
+				rotDeg = seg.angleDeg,
+			})
+		end
+		for _, hill in WorldMath.hillsAlongPath(L, grove) do
+			push({
+				kind = "ball",
+				material = L.paths.hill.material,
+				x = hill.x,
+				y = top - (hill.radius - hill.height),
+				z = hill.z,
+				radius = hill.radius,
+			})
+		end
+	end
+
+	-- 4. Gunung: kerucut bertumpuk + platform Puncak + jejak batu.
+	local mt = L.mountain
+	local slabH = mt.height / mt.slabs
+	for i = 1, mt.slabs do
+		local yBottom = top + (i - 1) * slabH
+		local radius = lerp(mt.baseRadius, mt.puncak.radius, (i - 0.5) / mt.slabs)
+		push({
+			kind = "cylinder",
+			material = if yBottom + slabH / 2 >= top + mt.snowFrom
+				then mt.snowMaterial
+				else mt.material,
+			x = mt.center.x,
+			y = yBottom + slabH / 2,
+			z = mt.center.z,
+			height = slabH + 0.5,
+			radius = radius,
+		})
+	end
+	push({
+		kind = "cylinder",
+		material = mt.snowMaterial,
+		x = mt.center.x,
+		y = top + mt.height - mt.puncak.platformThickness / 2,
+		z = mt.center.z,
+		height = mt.puncak.platformThickness,
+		radius = mt.puncak.radius,
+	})
+	for _, stone in WorldMath.mountainTrail(L) do
+		push({
+			kind = "ball",
+			material = mt.trail.material,
+			x = stone.x,
+			y = stone.y,
+			z = stone.z,
+			radius = mt.trail.stoneRadius,
+		})
+	end
+
+	-- 5. Lubang Realm: cincin dinding batu, gali bagian dalam, lantai salju.
+	local h = L.hollow
+	push({
+		kind = "cylinder",
+		material = h.wallMaterial,
+		x = h.center.x,
+		y = top + h.wallHeight / 2,
+		z = h.center.z,
+		height = h.wallHeight,
+		radius = h.wallOuterRadius,
+	})
+	push({
+		kind = "cylinder",
+		material = "Air",
+		x = h.center.x,
+		y = top + h.wallHeight / 2 + 1,
+		z = h.center.z,
+		height = h.wallHeight + 2,
+		radius = h.innerRadius,
+	})
+	push({
+		kind = "cylinder",
+		material = h.floorMaterial,
+		x = h.center.x,
+		y = top - h.floorDepth / 2,
+		z = h.center.z,
+		height = h.floorDepth,
+		radius = h.innerRadius,
+	})
+
+	return ops
+end
+
+------------------------------------------------------------------ dekorasi
+
+-- Dekorasi tersebar (pohon, batu, bunga) dengan penempatan deterministik dari seed.
+function WorldMath.decorations(L: Layout): { Deco }
+	local rng = SeededRandom.new(L.decor.seed)
+	local out: { Deco } = {}
+	for _, zone in L.decor.zones do
+		local placed: { Vec2 } = {}
+		local attempts = 0
+		while #placed < zone.count and attempts < zone.count * 60 do
+			attempts += 1
+			local r = lerp(zone.rMin, zone.rMax, rng())
+			local a = rng() * 360
+			local p = WorldMath.ringPoint(r, a)
+			if
+				WorldMath.isReserved(L, p, L.decor.reserveMargin)
+				or not WorldMath.insideGround(L, p, 10)
+			then
+				continue
+			end
+			local ok = true
+			for _, q in placed do
+				if dist(p, q) < zone.minSpacing then
+					ok = false
+					break
+				end
+			end
+			if not ok then
+				continue
+			end
+			table.insert(placed, p)
+			table.insert(out, {
+				kind = zone.kind,
+				x = p.x,
+				z = p.z,
+				rotDeg = rng() * 360,
+				scale = 0.8 + rng() * 0.5,
+			})
+		end
+	end
+	return out
+end
+
+-- Dekorasi tetap: torii di kedua ujung tiap jembatan, spanduk di sepanjang jembatan, lentera jalur.
+function WorldMath.fixedDecorations(L: Layout): { Deco }
+	local out: { Deco } = {}
+	for index = 1, L.islands.count do
+		local span = WorldMath.bridgeSpan(L, index)
+		local a = span.angleDeg
+		for _, r in { L.hub.radius + 1.5, L.islands.ringRadius - L.islands.size / 2 - 1.5 } do
+			local p = WorldMath.ringPoint(r, a)
+			table.insert(out, { kind = "torii", x = p.x, z = p.z, rotDeg = a, scale = 1 })
+		end
+		for k = 1, L.decor.bannersPerBridge do
+			local t = k / (L.decor.bannersPerBridge + 1)
+			local r = lerp(L.hub.radius, L.islands.ringRadius - L.islands.size / 2, t)
+			local p = WorldMath.ringPoint(r, a)
+			table.insert(out, { kind = "banner", x = p.x, z = p.z, rotDeg = a, scale = 1 })
+		end
+	end
+	for _, grove in L.groves.list do
+		for _, p in WorldMath.pathLanterns(L, grove) do
+			table.insert(out, { kind = "lantern", x = p.x, z = p.z, rotDeg = 0, scale = 1 })
+		end
+	end
+	return out
+end
+
+-- Perkiraan jumlah Instance dekorasi (untuk menjaga anggaran).
+function WorldMath.instanceEstimate(L: Layout, decos: { Deco }, fixed: { Deco }): number
+	local total = 0
+	for _, list in { decos, fixed } do
+		for _, d in list do
+			total += L.decor.partsPerKind[d.kind] or 1
+		end
+	end
+	total += L.decor.pavilions * L.decor.partsPerKind.pavilion
+	return total
+end
+
+return WorldMath

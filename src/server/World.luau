@@ -1,12 +1,14 @@
 --!strict
--- Dunia permainan: suasana siang cerah, hub (kios toko + lapak jual), 8 pulau pemain di cincin, jembatan.
--- Dibangun dari kode (bisa diulang). Server hanya membuat struktur dan mengatur ATRIBUT petak;
--- gambar tanaman, label, dan prompt digambar klien (client/PlotVisuals) dari atribut itu.
+-- Dunia permainan "Lembah Sekte" (M15): Terrain (tanah, sungai cincin, bukit, gunung, lubang Realm) dibangun saat
+-- server mulai dari daftar operasi murni `WorldMath.terrainOps`; hub (kios + lapak + gazebo King), 8 pulau pemain di
+-- cincin dengan jembatan, 4 hutan liar (sarang) dengan jalur berkelok, dan dekorasi primitif deterministik.
+-- Semua angka tata letak ada di `Data/WorldLayout`; warna di `Data/WorldTheme`. Server hanya membuat struktur dan
+-- mengatur ATRIBUT petak; gambar tanaman, label, dan prompt digambar klien (client/PlotVisuals) dari atribut itu.
 --
 -- Atribut penting:
 --   Island_N.OwnerUserId (number, 0 = kosong), Island_N.OwnerName
 --   Plot_N: HerbId, PlantedAt, ReadyAt, SizeId, MutationId (kosong bila petak kosong), Locked (bool)
---   ShopKiosk / SellStand: Kind
+--   ShopKiosk / SellStand: Kind; NestMound_<beastId>: Kind=Nest; World/Peak: Kind=Peak
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -32,6 +34,8 @@ local Furnace = require(ReplicatedStorage.Shared.Data.Furnace)
 local EggActions = require(ReplicatedStorage.Shared.EggActions)
 local FurnaceActions = require(ReplicatedStorage.Shared.FurnaceActions)
 local NestData = require(ReplicatedStorage.Shared.Data.Nest)
+local WorldLayout = require(ReplicatedStorage.Shared.Data.WorldLayout)
+local WorldMath = require(ReplicatedStorage.Shared.WorldMath)
 local WorldTheme = require(ReplicatedStorage.Shared.Data.WorldTheme)
 
 local function rgb(c: WorldTheme.Rgb): Color3
@@ -39,9 +43,23 @@ local function rgb(c: WorldTheme.Rgb): Color3
 end
 
 local ISLAND_COUNT = Config.MaxPlayers
-local HUB_RADIUS = 35
-local RING_RADIUS = 105
-local ISLAND_SIZE = 46
+local ISLAND_SIZE = WorldLayout.islands.size
+local SURFACE_Y = WorldLayout.surfaceY
+local GROUND_Y = WorldLayout.terrainTopY
+
+-- Nama material Terrain dari data -> enum (dipetakan eksplisit agar --!strict dan agar typo terdeteksi saat mulai).
+local MATERIALS: { [string]: Enum.Material } = {
+	Grass = Enum.Material.Grass,
+	LeafyGrass = Enum.Material.LeafyGrass,
+	Rock = Enum.Material.Rock,
+	Slate = Enum.Material.Slate,
+	Sand = Enum.Material.Sand,
+	Snow = Enum.Material.Snow,
+	Cobblestone = Enum.Material.Cobblestone,
+	Ground = Enum.Material.Ground,
+	Water = Enum.Material.Water,
+	Air = Enum.Material.Air,
+}
 
 local islands: { Island } = {}
 local islandOf: { [Player]: Island } = {}
@@ -75,6 +93,30 @@ local function block(
 		TopSurface = Enum.SurfaceType.Smooth,
 		BottomSurface = Enum.SurfaceType.Smooth,
 	}, parent)
+end
+
+-- Part hias: tidak menghalangi, tidak kena raycast/prompt.
+local function ornament(
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	parent: Instance,
+	shape: Enum.PartType?
+): Part
+	local part = block(name, size, cframe, color, material, parent)
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	if shape then
+		part.Shape = shape
+	end
+	return part
+end
+
+local function v3(p: WorldMath.Vec2, y: number): Vector3
+	return Vector3.new(p.x, y, p.z)
 end
 
 -- Lentera tiang: ornamen tiang + bola kaca lentera (tanpa sorot lampu berlebih di siang hari).
@@ -159,6 +201,33 @@ local function setupLighting()
 	}, Lighting)
 end
 
+-- Terrain dibangun dari daftar operasi murni (urutan penting: tanah -> sungai -> jalur -> gunung -> lubang).
+local function buildTerrain()
+	local terrain = Workspace.Terrain
+	terrain:Clear()
+	local water = WorldTheme.Water
+	terrain.WaterColor = rgb(water.color)
+	terrain.WaterTransparency = water.transparency
+	terrain.WaterWaveSize = water.waveSize
+	terrain.WaterWaveSpeed = water.waveSpeed
+	terrain.WaterReflectance = water.reflectance
+
+	for _, op in WorldMath.terrainOps(WorldLayout) do
+		local material = MATERIALS[op.material]
+		assert(material, `[World] material Terrain '{op.material}' tidak dikenal`)
+		local cframe = CFrame.new(op.x, op.y, op.z) * CFrame.Angles(0, math.rad(op.rotDeg or 0), 0)
+		if op.kind == "block" then
+			terrain:FillBlock(cframe, Vector3.new(op.sx, op.sy, op.sz), material)
+		elseif op.kind == "cylinder" then
+			terrain:FillCylinder(cframe, op.height :: number, op.radius :: number, material)
+		elseif op.kind == "ball" then
+			terrain:FillBall(cframe.Position, op.radius :: number, material)
+		elseif op.kind == "wedge" then
+			terrain:FillWedge(cframe, Vector3.new(op.sx, op.sy, op.sz), material)
+		end
+	end
+end
+
 local function buildSign(island: Model, localCFrame: CFrame): TextLabel
 	local sign = block(
 		"Sign",
@@ -184,29 +253,39 @@ local function buildSign(island: Model, localCFrame: CFrame): TextLabel
 	}, gui)
 end
 
+local function setSignText(island: Island, text: string)
+	local label = island.model:FindFirstChild("Sign")
+	label = label and label:FindFirstChild("SurfaceGui")
+	label = label and label:FindFirstChild("SignText")
+	if label and label:IsA("TextLabel") then
+		label.Text = text
+	end
+end
+
 local function buildIsland(index: number, folder: Folder): Island
-	local angle = (index - 1) * (2 * math.pi / ISLAND_COUNT)
-	local position = Vector3.new(math.sin(angle) * RING_RADIUS, 0, math.cos(angle) * RING_RADIUS)
+	local position = v3(WorldMath.islandCenter(WorldLayout, index), SURFACE_Y)
 	-- Sumbu -Z lokal pulau menghadap hub.
-	local frame = CFrame.lookAt(position, Vector3.new(0, 0, 0))
+	local frame = CFrame.lookAt(position, Vector3.new(0, SURFACE_Y, 0))
 
 	local model = make("Model", { Name = `Island_{index}` }, folder)
 	model:SetAttribute("OwnerUserId", 0)
 	model:SetAttribute("OwnerName", "")
 	model:SetAttribute("IslandIndex", index)
 
+	local floorH = WorldTheme.Foundations.floorHeight
+	local rimH = WorldTheme.Foundations.rimHeight
 	block(
 		"Base",
-		Vector3.new(ISLAND_SIZE, 2, ISLAND_SIZE),
-		frame * CFrame.new(0, -1, 0),
+		Vector3.new(ISLAND_SIZE, floorH, ISLAND_SIZE),
+		frame * CFrame.new(0, -floorH / 2, 0),
 		rgb(WorldTheme.Palette.islandBase),
 		Enum.Material.Grass,
 		model
 	)
 	block(
 		"Rim",
-		Vector3.new(ISLAND_SIZE + 2, 0.6, ISLAND_SIZE + 2),
-		frame * CFrame.new(0, -0.4, 0),
+		Vector3.new(ISLAND_SIZE + 2, rimH, ISLAND_SIZE + 2),
+		frame * CFrame.new(0, WorldTheme.Foundations.rimCenterY, 0),
 		rgb(WorldTheme.Palette.islandRim),
 		Enum.Material.Cobblestone,
 		model
@@ -301,20 +380,33 @@ local function buildIsland(index: number, folder: Folder): Island
 	lamp(model, (frame * CFrame.new(-19, 0, -19)).Position)
 	lamp(model, (frame * CFrame.new(19, 0, -19)).Position)
 
-	-- Jembatan dari tepi hub ke tepi pulau.
-	local inner = HUB_RADIUS
-	local outer = RING_RADIUS - ISLAND_SIZE / 2
-	local middle = (inner + outer) / 2
-	local dir = Vector3.new(math.sin(angle), 0, math.cos(angle))
-	local bridgePos = Vector3.new(dir.X * middle, -0.5, dir.Z * middle)
+	-- Jembatan dari tepi hub ke tepi pulau, menyeberangi sungai cincin.
+	local span = WorldMath.bridgeSpan(WorldLayout, index)
+	local bridgeH = WorldTheme.Foundations.bridgeHeight
+	local length = WorldMath.distance(span.from, span.to)
+	local middle = { x = (span.from.x + span.to.x) / 2, z = (span.from.z + span.to.z) / 2 }
+	local bridgePos = v3(middle, -bridgeH / 2)
 	block(
 		`Bridge_{index}`,
-		Vector3.new(8, 1, outer - inner + 1),
-		CFrame.lookAt(bridgePos, Vector3.new(0, -0.5, 0)),
+		Vector3.new(span.width, bridgeH, length + 1),
+		CFrame.lookAt(bridgePos, Vector3.new(0, -bridgeH / 2, 0)),
 		rgb(WorldTheme.Palette.bridge),
 		Enum.Material.WoodPlanks,
 		folder
 	)
+	-- Pagar kayu rendah di kedua sisi jembatan.
+	for _, side in { -1, 1 } do
+		local rail = block(
+			`BridgeRail_{index}`,
+			Vector3.new(0.5, 1.6, length + 1),
+			CFrame.lookAt(bridgePos, Vector3.new(0, -bridgeH / 2, 0))
+				* CFrame.new(side * (span.width / 2 - 0.25), 0.8, 0),
+			rgb(WorldTheme.Palette.bridgeRail),
+			Enum.Material.Wood,
+			folder
+		)
+		rail.CanCollide = false
+	end
 
 	return {
 		index = index,
@@ -327,12 +419,83 @@ local function buildIsland(index: number, folder: Folder): Island
 	}
 end
 
+-- Paviliun primitif (4 tiang + 2 atap bertingkat + lantai + 2 hiasan puncak = 9 part).
+local function pavilion(
+	parent: Instance,
+	name: string,
+	center: Vector3,
+	radius: number,
+	postHeight: number
+)
+	local model = make("Model", { Name = name }, parent)
+	local postColor = rgb(WorldTheme.Palette.pavilionPost)
+	local roofColor = rgb(WorldTheme.Palette.pavilionRoof)
+	ornament(
+		"Floor",
+		Vector3.new(0.4, radius * 2.2, radius * 2.2),
+		CFrame.new(center + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		rgb(WorldTheme.Palette.pavilionFloor),
+		Enum.Material.Marble,
+		model,
+		Enum.PartType.Cylinder
+	)
+	for i = 0, 3 do
+		local a = math.rad(45 + i * 90)
+		block(
+			"Post",
+			Vector3.new(1, postHeight, 1),
+			CFrame.new(
+				center + Vector3.new(math.sin(a) * radius, postHeight / 2, math.cos(a) * radius)
+			),
+			postColor,
+			Enum.Material.Wood,
+			model
+		)
+	end
+	ornament(
+		"RoofLower",
+		Vector3.new(radius * 2.6, 0.7, radius * 2.6),
+		CFrame.new(center + Vector3.new(0, postHeight + 0.35, 0)),
+		roofColor,
+		Enum.Material.Fabric,
+		model
+	)
+	ornament(
+		"RoofUpper",
+		Vector3.new(radius * 1.7, 0.7, radius * 1.7),
+		CFrame.new(center + Vector3.new(0, postHeight + 2.2, 0)),
+		roofColor,
+		Enum.Material.Fabric,
+		model
+	)
+	ornament(
+		"RoofPost",
+		Vector3.new(0.6, 1.6, 0.6),
+		CFrame.new(center + Vector3.new(0, postHeight + 1.3, 0)),
+		postColor,
+		Enum.Material.Wood,
+		model
+	)
+	ornament(
+		"Finial",
+		Vector3.new(1.4, 1.4, 1.4),
+		CFrame.new(center + Vector3.new(0, postHeight + 3.2, 0)),
+		rgb(WorldTheme.Palette.finial),
+		Enum.Material.Neon,
+		model,
+		Enum.PartType.Ball
+	)
+	return model
+end
+
 local function buildHub(folder: Folder)
+	local floorH = WorldTheme.Foundations.floorHeight
+	local hubRadius = WorldLayout.hub.radius
 	local hub = make("Part", {
 		Name = "Hub",
 		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(2, HUB_RADIUS * 2, HUB_RADIUS * 2),
-		CFrame = CFrame.new(0, -1, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Size = Vector3.new(floorH, hubRadius * 2, hubRadius * 2),
+		CFrame = CFrame.new(0, -floorH / 2, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = rgb(WorldTheme.Palette.hub),
 		Material = Enum.Material.Slate,
 		Anchored = true,
@@ -416,6 +579,9 @@ local function buildHub(folder: Folder)
 		lamp(folder, Vector3.new(math.sin(a) * 28, 0, math.cos(a) * 28))
 	end
 
+	-- Gazebo di atas alas King (tiang di diagonal r9: bebas papan KingPlaza di (+-11, 6, 0) dan alas r3,6).
+	pavilion(folder, "KingGazebo", Vector3.new(0, SURFACE_Y, 0), 9, 12)
+
 	-- Hub juga menjadi titik muncul cadangan (mis. pemain tanpa pulau).
 	make("SpawnLocation", {
 		Name = "HubSpawn",
@@ -427,16 +593,175 @@ local function buildHub(folder: Folder)
 		Transparency = 1,
 		Duration = 0,
 	}, folder)
+end
 
-	-- Lantai biru cerah jauh di bawah sebagai penangkap jatuh; menjaga pemandangan bawah pulau tetap terang.
-	block(
-		"Ground",
-		Vector3.new(1400, 2, 1400),
-		CFrame.new(0, -14, 0),
-		rgb(WorldTheme.Palette.seaFloor),
-		Enum.Material.SmoothPlastic,
-		folder
+-- Paviliun Puncak di atas gunung (tingkat 8); logika pengali meditasi ada di server/Peak.
+local function buildPeak(folder: Folder)
+	local c = WorldMath.puncakCenter(WorldLayout)
+	local model = pavilion(folder, "Peak", Vector3.new(c.x, c.y, c.z), 7, 9)
+	model:SetAttribute("Kind", "Peak")
+end
+
+-- Penghalang tak terlihat di tepi dalam lubang Realm: masuk hanya lewat teleport gerbang.
+local function buildBarrier(folder: Folder)
+	local barriers = make("Folder", { Name = "Barriers" }, folder)
+	local h = WorldLayout.hollow
+	local center = Vector3.new(h.center.x, 0, h.center.z)
+	for _, seg in WorldMath.barrierSegments(WorldLayout) do
+		local pos = Vector3.new(seg.x, GROUND_Y + h.barrierHeight / 2, seg.z)
+		local part = block(
+			"HollowWall",
+			Vector3.new(seg.length, h.barrierHeight, 1),
+			CFrame.lookAt(pos, Vector3.new(center.X, pos.Y, center.Z)),
+			Color3.new(1, 1, 1),
+			Enum.Material.SmoothPlastic,
+			barriers
+		)
+		part.Transparency = 1
+		part.CanQuery = false
+		part.CanTouch = false
+	end
+end
+
+-- Pohon: batang silinder + 2 bola tajuk. Batu: bola/balok Slate. Bunga: bola kecil Neon tanpa kolisi.
+local function tree(parent: Instance, deco: WorldMath.Deco)
+	local s = deco.scale
+	local trunkH = 7 * s
+	local pos = Vector3.new(deco.x, GROUND_Y, deco.z)
+	local rot = CFrame.Angles(0, math.rad(deco.rotDeg), 0)
+	local trunk = block(
+		"Trunk",
+		Vector3.new(trunkH, 1.4 * s, 1.4 * s),
+		CFrame.new(pos + Vector3.new(0, trunkH / 2, 0)) * rot * CFrame.Angles(0, 0, math.rad(90)),
+		rgb(WorldTheme.Palette.treeTrunk),
+		Enum.Material.Wood,
+		parent
 	)
+	trunk.Shape = Enum.PartType.Cylinder
+	local canopy = rgb(WorldTheme.Palette.treeCanopy)
+	ornament(
+		"Canopy",
+		Vector3.new(7 * s, 6 * s, 7 * s),
+		CFrame.new(pos + Vector3.new(0, trunkH + 1.5 * s, 0)),
+		canopy,
+		Enum.Material.Grass,
+		parent,
+		Enum.PartType.Ball
+	)
+	ornament(
+		"CanopyTop",
+		Vector3.new(4.5 * s, 4 * s, 4.5 * s),
+		CFrame.new(pos + Vector3.new(0, trunkH + 5 * s, 0)) * rot * CFrame.new(1.2 * s, 0, 0),
+		canopy:Lerp(Color3.new(1, 1, 1), 0.12),
+		Enum.Material.Grass,
+		parent,
+		Enum.PartType.Ball
+	)
+end
+
+local function rock(parent: Instance, deco: WorldMath.Deco)
+	local s = deco.scale
+	local part = block(
+		"Rock",
+		Vector3.new(4 * s, 2.6 * s, 3.2 * s),
+		CFrame.new(deco.x, GROUND_Y + 1 * s, deco.z)
+			* CFrame.Angles(math.rad(10), math.rad(deco.rotDeg), 0),
+		rgb(WorldTheme.Palette.rock),
+		Enum.Material.Slate,
+		parent
+	)
+	part.Shape = if deco.rotDeg < 180 then Enum.PartType.Ball else Enum.PartType.Block
+end
+
+local function flower(parent: Instance, deco: WorldMath.Deco)
+	local colors = WorldTheme.Flowers
+	local pick = colors[1 + math.floor(deco.rotDeg / 360 * #colors) % #colors]
+	ornament(
+		"Flower",
+		Vector3.new(0.7, 0.7, 0.7),
+		CFrame.new(deco.x, GROUND_Y + 0.6, deco.z),
+		rgb(pick),
+		Enum.Material.Neon,
+		parent,
+		Enum.PartType.Ball
+	)
+end
+
+-- Torii: 2 tiang + 2 balok melintang, menghadap arah jembatan.
+local function torii(parent: Instance, deco: WorldMath.Deco)
+	local frame = CFrame.new(deco.x, GROUND_Y, deco.z) * CFrame.Angles(0, math.rad(deco.rotDeg), 0)
+	local color = rgb(WorldTheme.Palette.torii)
+	for _, side in { -1, 1 } do
+		block(
+			"ToriiPost",
+			Vector3.new(0.8, 7, 0.8),
+			frame * CFrame.new(side * 3.6, 3.5, 0),
+			color,
+			Enum.Material.Wood,
+			parent
+		)
+	end
+	ornament(
+		"ToriiBeam",
+		Vector3.new(9.6, 0.7, 0.9),
+		frame * CFrame.new(0, 7.2, 0),
+		color,
+		Enum.Material.Wood,
+		parent
+	)
+	ornament(
+		"ToriiTie",
+		Vector3.new(8, 0.5, 0.6),
+		frame * CFrame.new(0, 5.9, 0),
+		color,
+		Enum.Material.Wood,
+		parent
+	)
+end
+
+-- Spanduk sekte di sisi jembatan: tiang + kain.
+local function banner(parent: Instance, deco: WorldMath.Deco)
+	local frame = CFrame.new(deco.x, GROUND_Y, deco.z) * CFrame.Angles(0, math.rad(deco.rotDeg), 0)
+	local side = if (deco.rotDeg // 45) % 2 == 0 then 1 else -1
+	local post = frame * CFrame.new(side * (WorldLayout.islands.bridgeWidth / 2 + 1.2), 0, 0)
+	ornament(
+		"BannerPost",
+		Vector3.new(0.4, 8, 0.4),
+		post * CFrame.new(0, 4, 0),
+		rgb(WorldTheme.Palette.torii),
+		Enum.Material.Wood,
+		parent
+	)
+	ornament(
+		"BannerCloth",
+		Vector3.new(2.2, 4, 0.15),
+		post * CFrame.new(0, 5.6, 0),
+		rgb(WorldTheme.Palette.banner),
+		Enum.Material.Fabric,
+		parent
+	)
+end
+
+local function buildDecor(root: Folder)
+	local folder = make("Folder", { Name = "Decor" }, root)
+	for _, deco in WorldMath.decorations(WorldLayout) do
+		if deco.kind == "tree" then
+			tree(folder, deco)
+		elseif deco.kind == "rock" then
+			rock(folder, deco)
+		elseif deco.kind == "flower" then
+			flower(folder, deco)
+		end
+	end
+	for _, deco in WorldMath.fixedDecorations(WorldLayout) do
+		if deco.kind == "torii" then
+			torii(folder, deco)
+		elseif deco.kind == "banner" then
+			banner(folder, deco)
+		elseif deco.kind == "lantern" then
+			lamp(folder, Vector3.new(deco.x, GROUND_Y, deco.z))
+		end
+	end
 end
 
 local function assign(player: Player)
@@ -449,12 +774,7 @@ local function assign(player: Player)
 			islandOf[player] = island
 			island.model:SetAttribute("OwnerUserId", player.UserId)
 			island.model:SetAttribute("OwnerName", player.DisplayName)
-			local label = island.model:FindFirstChild("Sign")
-			label = label and label:FindFirstChild("SurfaceGui")
-			label = label and label:FindFirstChild("SignText")
-			if label and label:IsA("TextLabel") then
-				label.Text = `{player.DisplayName}'s island`
-			end
+			setSignText(island, `{player.DisplayName}'s island`)
 			player.RespawnLocation = island.spawn
 			local character = player.Character
 			if character then
@@ -475,10 +795,12 @@ local function release(player: Player)
 	island.owner = nil
 	island.model:SetAttribute("OwnerUserId", 0)
 	island.model:SetAttribute("OwnerName", "")
-	for _, plot in island.plots do
+	setSignText(island, "Empty island")
+	for index, plot in island.plots do
 		for _, name in { "HerbId", "PlantedAt", "ReadyAt", "SizeId", "MutationId" } do
 			plot:SetAttribute(name, nil)
 		end
+		plot:SetAttribute("Locked", index > Config.StartingPlots)
 	end
 	island.furnace:SetAttribute("Slots", 0)
 	for slot = 1, Furnace.MaxSlots do
@@ -495,7 +817,7 @@ local function release(player: Player)
 end
 
 -- Didefinisikan di bawah (butuh tabel nestParts); dideklarasikan di sini karena World.start memakainya.
-local buildNest: (folder: Folder, beastId: string, angle: number, color: Color3) -> ()
+local buildNest: (folder: Folder, grove: WorldLayout.Grove) -> ()
 
 function World.start()
 	-- Hapus Baseplate/SpawnLocation bawaan template; dunia dibangun dari kode.
@@ -506,6 +828,7 @@ function World.start()
 		end
 	end
 	setupLighting()
+	buildTerrain()
 
 	local root = make("Folder", { Name = "World" }, Workspace)
 	local islandFolder = make("Folder", { Name = "Islands" }, root)
@@ -513,13 +836,12 @@ function World.start()
 	for index = 1, ISLAND_COUNT do
 		table.insert(islands, buildIsland(index, islandFolder))
 	end
-	-- Sarang di sela pulau 1-2 (ayam) dan 5-6 (serigala).
-	local step = 2 * math.pi / ISLAND_COUNT
-	buildNest(root, "spirit_chicken", step * 0.5, Color3.fromRGB(110, 150, 80))
-	buildNest(root, "spirit_wolf", step * 4.5, Color3.fromRGB(110, 120, 150))
-	-- Bangau (tingkat 5) di sela pulau 3-4, naga muda (tingkat 7) di sela pulau 7-8.
-	buildNest(root, "spirit_crane", step * 2.5, Color3.fromRGB(110, 170, 160))
-	buildNest(root, "young_dragon", step * 6.5, Color3.fromRGB(170, 80, 80))
+	for _, grove in WorldLayout.groves.list do
+		buildNest(root, grove)
+	end
+	buildBarrier(root)
+	buildPeak(root)
+	buildDecor(root)
 
 	Players.PlayerAdded:Connect(assign)
 	Players.PlayerRemoving:Connect(release)
@@ -616,30 +938,20 @@ function World.nests(): { [string]: NestParts }
 	return nestParts
 end
 
--- Sarang di luar hub, di sela dua pulau, terhubung jembatan dari hub.
-function buildNest(folder: Folder, beastId: string, angle: number, color: Color3)
-	local radius = 66
-	local dir = Vector3.new(math.sin(angle), 0, math.cos(angle))
-	local center = dir * radius
+-- Sarang di hutan liar luar cincin pulau; dicapai lewat jalur berkelok dari pulau asal (Terrain).
+function buildNest(folder: Folder, grove: WorldLayout.Grove)
+	local beastId = grove.beastId
+	local color = rgb(grove.color)
+	local center = v3(WorldMath.groveCenter(WorldLayout, grove), SURFACE_Y)
 	local model = make("Model", { Name = `Nest_{beastId}` }, folder)
+	local floorH = WorldTheme.Foundations.floorHeight
+	local pad = WorldLayout.groves.padSize
 	block(
 		"NestBase",
-		Vector3.new(26, 2, 26),
-		CFrame.new(center.X, -1, center.Z),
+		Vector3.new(pad, floorH, pad),
+		CFrame.new(center.X, -floorH / 2, center.Z),
 		rgb(WorldTheme.Palette.nestBase),
 		Enum.Material.Grass,
-		model
-	)
-	local bridgeLength = (radius - 13) - HUB_RADIUS + 1
-	block(
-		"NestBridge",
-		Vector3.new(6, 1, bridgeLength),
-		CFrame.lookAt(
-			dir * (HUB_RADIUS + bridgeLength / 2 - 0.5) + Vector3.new(0, -0.5, 0),
-			Vector3.new(0, -0.5, 0)
-		),
-		rgb(WorldTheme.Palette.bridge),
-		Enum.Material.WoodPlanks,
 		model
 	)
 	local mound = block(
@@ -655,9 +967,18 @@ function buildNest(folder: Folder, beastId: string, angle: number, color: Color3
 	mound:SetAttribute("Eggs", 0)
 	mound:SetAttribute("RefillAt", 0)
 	lamp(model, center + Vector3.new(10, 0, 10))
-	lamp(model, center + Vector3.new(-10, 0, 10))
+	lamp(model, center + Vector3.new(-10, 0, -10))
+	-- Tiang totem penanda hutan liar.
+	block(
+		"Totem",
+		Vector3.new(1.6, 9, 1.6),
+		CFrame.new(center.X - 10, 4.5, center.Z + 10),
+		color:Lerp(Color3.fromRGB(60, 40, 30), 0.5),
+		Enum.Material.Wood,
+		model
+	)
 
-	local home = center + Vector3.new(0, 3.6, 8)
+	local home = v3(WorldMath.nestHome(WorldLayout, grove), 3.6)
 	local guardian = make("Part", {
 		Name = `Guardian_{beastId}`,
 		Size = Vector3.new(5, 5, 7),

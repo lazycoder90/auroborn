@@ -5244,7 +5244,28 @@ do
 	for key, rgb in WT.Palette do
 		check(validRgb(rgb), `palet dunia '{key}' RGB valid`)
 	end
-	check(meanRgb(WT.Palette.seaFloor) >= 140, "lantai bawah pulau terang (tidak hitam malam)")
+	check(
+		WT.Ground == nil,
+		"lantai Ground Part lama sudah dihapus (tanah kini Terrain dari WorldLayout)"
+	)
+	check(
+		validRgb(WT.Water.color)
+			and WT.Water.transparency >= 0
+			and WT.Water.transparency <= 1
+			and WT.Water.waveSize >= 0
+			and WT.Water.waveSpeed >= 0
+			and WT.Water.reflectance >= 0
+			and WT.Water.reflectance <= 1,
+		"pengaturan air Terrain valid"
+	)
+	for i, flower in WT.Flowers do
+		check(validRgb(flower), `warna bunga {i} RGB valid`)
+	end
+	for _, key in
+		{ "treeTrunk", "treeCanopy", "rock", "torii", "banner", "pavilionRoof", "bridgeRail" }
+	do
+		check(WT.Palette[key] ~= nil, `palet dekorasi '{key}' ada`)
+	end
 
 	for _, ph in PhenDay.List do
 		check(
@@ -5273,13 +5294,316 @@ do
 	end
 end
 
-print("")
-if failures > 0 then
-	print(`{failures} pengujian GAGAL`)
-	process.exit(1)
-else
-	print("semua pengujian lolos")
+------------------------------------------------------------------ WorldLayout / WorldMath (M15 peta Lembah Sekte)
+print("WorldLayout / WorldMath")
+do
+	local L = shared("Data/WorldLayout")
+	local WM = shared("WorldMath")
+	local NestD = shared("Data/Nest")
+	local Cfg = shared("Config")
+	local Realms15 = shared("Data/SecretRealms")
+
+	-- Angka lama yang dipakai onOwnIsland, jangkauan panen 48, dan pencarian klien: tidak boleh bergeser.
+	check(
+		L.hub.radius == 35 and L.islands.ringRadius == 105 and L.islands.size == 46,
+		"hub 35 / cincin 105 / pulau 46 dipertahankan"
+	)
+	check(
+		L.islands.count == Cfg.MaxPlayers and L.islands.angleStepDeg == 45,
+		"8 pulau, langkah 45 derajat"
+	)
+	local c1 = WM.islandCenter(L, 1)
+	check(
+		approx(c1.x, 0, 1e-6) and approx(c1.z, 105, 1e-6),
+		"pulau 1 di (0, 105) seperti sebelumnya"
+	)
+	check(WM.islandAngleDeg(L, 5) == 180, "pulau 5 di 180 derajat")
+
+	-- Tanah dan permukaan.
+	check(
+		L.terrainTopY < L.surfaceY and L.surfaceY - L.terrainTopY <= 1,
+		"permukaan Terrain sedikit di bawah puncak Part (tanpa celah, tanpa Z-fight)"
+	)
+	check(
+		L.moat.floorY > L.terrainTopY - L.ground.depth,
+		"dasar sungai di dalam blok tanah (tidak menembus void)"
+	)
+
+	-- Sungai cincin: antara hub dan pulau, hanya jembatan yang menyeberang.
+	check(L.moat.innerRadius >= L.hub.radius + 2, "tepi dalam sungai di luar hub")
+	check(
+		L.moat.outerRadius <= L.islands.ringRadius - L.islands.size / 2 - 4,
+		"tepi luar sungai sebelum pulau"
+	)
+	check(
+		L.surfaceY - L.moat.waterTopY >= 8,
+		"permukaan air cukup rendah: tidak bisa melompat keluar tanpa ramp"
+	)
+	check(L.moat.rampBottomY < L.moat.waterTopY, "ujung bawah ramp di bawah air")
+	check(#WM.moatRamps(L) == L.islands.count, "satu ramp per jembatan")
+	for _, ramp in WM.moatRamps(L) do
+		check(
+			not WM.pointOnBridge(L, { x = ramp.x, z = ramp.z }, 1)
+				and WM.pointInMoat(L, { x = ramp.x, z = ramp.z }, 0),
+			"ramp di dalam sungai dan tidak di bawah jembatan"
+		)
+	end
+	local minCornerR = math.huge
+	for i = 1, L.islands.count do
+		for _, corner in WM.islandCorners(L, i) do
+			minCornerR = math.min(minCornerR, WM.distance(corner, { x = 0, z = 0 }))
+		end
+	end
+	check(
+		minCornerR > L.moat.outerRadius + 2,
+		`sudut pulau di luar sungai ({string.format("%.1f", minCornerR)})`
+	)
+
+	-- Pulau tidak saling tumpang tindih.
+	local overlap = false
+	for i = 1, L.islands.count do
+		for j = 1, L.islands.count do
+			if i ~= j then
+				for _, corner in WM.islandCorners(L, i) do
+					if WM.pointInIsland(L, j, corner, 0) then
+						overlap = true
+					end
+				end
+			end
+		end
+	end
+	check(not overlap, "tidak ada pulau yang tumpang tindih")
+
+	-- Hutan liar dan jalur berkelok.
+	local longest = 0
+	local grovesSeen = {}
+	for _, grove in L.groves.list do
+		grovesSeen[grove.beastId] = true
+		local gc = WM.groveCenter(L, grove)
+		check(
+			WM.insideGround(L, gc, L.groves.padSize)
+				and not WM.pointInMoat(L, gc, L.groves.padSize / 2),
+			`hutan {grove.beastId} di dalam tanah, di luar sungai`
+		)
+		check(
+			not WM.pointInHollow(L, gc, L.groves.padSize)
+				and not WM.pointInMountain(L, gc, L.groves.padSize),
+			`hutan {grove.beastId} bebas lubang Realm dan gunung`
+		)
+		for i = 1, L.islands.count do
+			check(
+				not WM.pointInIsland(L, i, gc, L.groves.padSize / 2 + 4),
+				`hutan {grove.beastId} bebas pulau {i}`
+			)
+		end
+		local path = WM.nestPath(L, grove)
+		local len = WM.polylineLength(path)
+		longest = math.max(longest, len)
+		check(
+			len >= L.paths.minLength and len <= L.paths.maxLength,
+			`jalur {grove.beastId} panjang {string.format("%.1f", len)} dalam [{L.paths.minLength}, {L.paths.maxLength}]`
+		)
+		check(
+			WM.pointInIsland(L, grove.islandIndex, path[1], 3),
+			`awal jalur {grove.beastId} menempel pulau {grove.islandIndex}`
+		)
+		check(
+			WM.distance(path[#path], gc) <= L.groves.padSize / 2 + 0.01,
+			`akhir jalur {grove.beastId} di tepi alas hutan`
+		)
+		for k, p in path do
+			check(
+				not WM.pointInMoat(L, p, 0) and not WM.pointInHollow(L, p, 0),
+				`titik {k} jalur {grove.beastId} bebas sungai/lubang`
+			)
+			if k > 1 then
+				check(
+					not WM.pointInAnyIsland(L, p, 0),
+					`titik {k} jalur {grove.beastId} bebas pulau`
+				)
+			end
+		end
+		for _, hill in WM.hillsAlongPath(L, grove) do
+			local minD = math.huge
+			for _, seg in WM.pathSegments(L, grove) do
+				minD = math.min(
+					minD,
+					WM.distanceToSegment({ x = hill.x, z = hill.z }, seg.from, seg.to)
+				)
+			end
+			check(
+				minD >= hill.radius + L.paths.width / 2,
+				`bukit {grove.beastId} tidak menutup jalur`
+			)
+			check(
+				not WM.pointInAnyIsland(L, { x = hill.x, z = hill.z }, hill.radius),
+				`bukit {grove.beastId} bebas pulau`
+			)
+		end
+		check(
+			#WM.pathLanterns(L, grove) == L.paths.lanterns,
+			`lentera jalur {grove.beastId} = {L.paths.lanterns}`
+		)
+		local home = WM.nestHome(L, grove)
+		check(
+			WM.distance(path[#path], home) + 2 <= Cfg.NestInteractDistance,
+			`ujung jalur {grove.beastId} dalam jangkauan ambil telur`
+		)
+	end
+	for _, beastId in NestD.BeastIds do
+		check(grovesSeen[beastId], `setiap binatang sarang punya hutan liar ({beastId})`)
+	end
+	check(
+		NestD.Guardian.GiveUpDistance >= 0.8 * longest,
+		`penjaga menyerah >= 0,8 x jalur terpanjang ({string.format("%.1f", longest)})`
+	)
+
+	-- Lubang Realm mengelilingi zona realm; masuk hanya lewat teleport.
+	local realm = Realms15.ById.frozen_lotus_hollow
+	check(
+		L.hollow.center.x == realm.zoneCenter[1] and L.hollow.center.z == realm.zoneCenter[3],
+		"pusat lubang = zoneCenter realm"
+	)
+	check(
+		L.hollow.innerRadius >= realm.zoneRadius + 6,
+		"radius dalam lubang >= radius evakuasi realm (zoneRadius + 6)"
+	)
+	check(
+		L.hollow.wallOuterRadius > L.hollow.innerRadius and L.hollow.wallHeight >= 20,
+		"dinding lubang tebal dan tinggi"
+	)
+	local hollowEdge = { x = L.hollow.center.x, z = L.hollow.center.z - L.hollow.wallOuterRadius }
+	check(
+		L.hollow.wallHeight - WM.mountainHeightAt(L, hollowEdge) >= 12,
+		"gunung tidak menjadi tangga masuk lubang"
+	)
+	local barrierLen = 0
+	for _, seg in WM.barrierSegments(L) do
+		barrierLen += seg.length
+	end
+	check(barrierLen >= 2 * math.pi * L.hollow.innerRadius, "penghalang menutup keliling lubang")
+	for i = 1, L.islands.count do
+		for _, corner in WM.islandCorners(L, i) do
+			check(
+				not WM.pointInHollow(L, corner, 20) and not WM.pointInMountain(L, corner, 20),
+				`pulau {i} jauh dari lubang dan gunung`
+			)
+		end
+	end
+	check(
+		not WM.pointInHollow(L, L.mountain.center, L.mountain.baseRadius),
+		"alas gunung bebas lubang Realm"
+	)
+
+	-- Gunung dan Puncak.
+	local puncak = WM.puncakCenter(L)
+	check(
+		puncak.y == L.surfaceY + L.mountain.height
+			and WM.mountainHeightAt(L, L.mountain.center) == L.mountain.height,
+		"Puncak di atas gunung"
+	)
+	check(WM.mountainHeightAt(L, { x = 0, z = 0 }) == 0, "gunung tidak menyentuh hub")
+	check(WM.insideGround(L, L.mountain.center, L.mountain.baseRadius), "gunung di dalam tanah")
+	check(#WM.mountainTrail(L) == L.mountain.trail.stones, "jejak batu gunung lengkap")
+
+	-- Operasi Terrain.
+	local ops = WM.terrainOps(L)
+	local materials = {}
+	for _, m in L.materials do
+		materials[m] = true
+	end
+	check(#ops >= 20 and #ops <= 200, `jumlah operasi Terrain wajar ({#ops})`)
+	check(
+		ops[1].kind == "block"
+			and ops[1].sx == L.ground.halfSize * 2
+			and ops[1].material == L.ground.material,
+		"operasi pertama = hamparan tanah"
+	)
+	local allOk, waterOk = true, true
+	for _, op in ops do
+		if not materials[op.material] or not WM.insideGround(L, { x = op.x, z = op.z }, 0) then
+			allOk = false
+		end
+		if op.material == "Water" and (op.radius or math.huge) > L.moat.outerRadius then
+			waterOk = false
+		end
+	end
+	check(allOk, "semua operasi Terrain memakai material terdaftar dan berada di dalam tanah")
+	check(waterOk, "air hanya di sungai cincin")
+
+	-- Dekorasi deterministik, tidak di area terpakai, dalam anggaran.
+	local decos = WM.decorations(L)
+	local decos2 = WM.decorations(L)
+	local same = #decos == #decos2
+	for i, d in decos do
+		local e = decos2[i]
+		if not e or d.x ~= e.x or d.z ~= e.z or d.kind ~= e.kind then
+			same = false
+		end
+	end
+	check(same, "dekorasi deterministik (seed sama = identik)")
+	local counts = {}
+	local reservedHit, spacingHit = false, false
+	for _, zone in L.decor.zones do
+		counts[zone.kind] = 0
+	end
+	for i, d in decos do
+		counts[d.kind] += 1
+		if WM.isReserved(L, { x = d.x, z = d.z }, L.decor.reserveMargin - 0.01) then
+			reservedHit = true
+		end
+		for j = i + 1, #decos do
+			local e = decos[j]
+			if e.kind == d.kind then
+				local zoneMin = 0
+				for _, zone in L.decor.zones do
+					if zone.kind == d.kind then
+						zoneMin = zone.minSpacing
+					end
+				end
+				if WM.distance({ x = d.x, z = d.z }, { x = e.x, z = e.z }) < zoneMin then
+					spacingHit = true
+				end
+			end
+		end
+	end
+	for _, zone in L.decor.zones do
+		check(counts[zone.kind] == zone.count, `dekorasi {zone.kind} = {zone.count}`)
+	end
+	check(
+		not reservedHit,
+		"tidak ada dekorasi di hub/sungai/pulau/jembatan/hutan/jalur/lubang/gunung"
+	)
+	check(not spacingHit, "jarak antar-dekorasi sejenis terjaga")
+	local altSeed = table.clone(L.decor)
+	altSeed.seed = L.decor.seed + 1
+	local altLayout = setmetatable({ decor = altSeed }, { __index = L })
+	local decosAlt = WM.decorations(altLayout)
+	check(
+		decosAlt[1] and (decosAlt[1].x ~= decos[1].x or decosAlt[1].z ~= decos[1].z),
+		"seed berbeda -> penempatan berbeda"
+	)
+	local fixed = WM.fixedDecorations(L)
+	check(
+		#fixed
+			== L.islands.count * (2 + L.decor.bannersPerBridge)
+				+ #L.groves.list * L.paths.lanterns,
+		"dekorasi tetap: torii + spanduk + lentera jalur"
+	)
+	local estimate = WM.instanceEstimate(L, decos, fixed)
+	check(
+		estimate <= L.decor.budget,
+		`estimasi instance dekorasi {estimate} <= anggaran {L.decor.budget}`
+	)
+
+	-- Gerbang Realm tetap di hub, tidak menghalangi jembatan.
+	local gate = { x = L.realmGate.x, z = L.realmGate.z }
+	check(
+		WM.distance(gate, { x = 0, z = 0 }) < L.hub.radius and not WM.pointOnBridge(L, gate, 2),
+		"gerbang Realm di hub, > 6 dari jembatan"
+	)
 end
+
 ------------------------------------------------------------------ MeditationPose
 print("MeditationPose")
 do
@@ -5387,3 +5711,10 @@ do
 	check(PoseMath.seatedHipHeight(2, 5) == 2, "HipHeight duduk tidak melebihi berdiri")
 end
 
+print("")
+if failures > 0 then
+	print(`{failures} pengujian GAGAL`)
+	process.exit(1)
+else
+	print("semua pengujian lolos")
+end

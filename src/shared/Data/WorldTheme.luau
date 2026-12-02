@@ -1,5 +1,5 @@
 --!strict
--- Konfigurasi pencahayaan siang cerah dan palet warna permukaan dunia utama.
+-- Konfigurasi pencahayaan siang cerah, air, dan palet warna permukaan dunia utama.
 -- Disimpan sebagai angka/tabel murni (tanpa tipe Roblox) agar dapat diperiksa oleh pengujian Lune.
 
 export type Rgb = { number }
@@ -44,14 +44,28 @@ local WorldTheme = {
 		lightEnabled = false, -- siang hari: lentera menjadi ornamen tanpa cahaya berlebih
 		lightBrightness = 0,
 	},
+	-- Air sungai cincin (Terrain Water); geometri sungai ada di Data/WorldLayout.
+	Water = {
+		color = { 96, 178, 222 },
+		transparency = 0.35,
+		waveSize = 0.08,
+		waveSpeed = 8,
+		reflectance = 0.6,
+	},
+	Foundations = {
+		floorHeight = 2, -- tebal Base pulau, Hub, dan NestBase (puncak Y=0 -> dasar Y=-2)
+		bridgeHeight = 1, -- tebal jembatan (puncak Y=0 -> dasar Y=-1)
+		rimHeight = 0.6, -- tebal bingkai batu pulau
+		rimCenterY = -0.4, -- pusat Y Rim -> puncak -0,10, dasar -0,70
+	},
 	Palette = {
 		hub = { 218, 212, 198 },
 		islandBase = { 106, 170, 94 },
 		islandRim = { 196, 190, 174 },
 		plotSoil = { 116, 80, 54 },
 		bridge = { 162, 124, 86 },
+		bridgeRail = { 120, 86, 56 },
 		nestBase = { 126, 158, 98 },
-		seaFloor = { 125, 190, 235 },
 		kingPedestal = { 228, 222, 210 },
 		signWood = { 68, 48, 36 },
 		signText = { 255, 248, 232 },
@@ -59,6 +73,22 @@ local WorldTheme = {
 		furnaceStone = { 128, 122, 114 },
 		furnaceChimney = { 102, 96, 90 },
 		altarStone = { 156, 152, 144 },
+		treeTrunk = { 104, 72, 46 },
+		treeCanopy = { 70, 142, 72 },
+		rock = { 132, 128, 122 },
+		torii = { 164, 52, 40 },
+		banner = { 214, 178, 72 },
+		pavilionPost = { 120, 48, 36 },
+		pavilionRoof = { 58, 92, 74 },
+		pavilionFloor = { 230, 224, 212 },
+		finial = { 255, 214, 120 },
+	},
+	-- Warna bunga liar di sela pulau (dipilih bergilir per bunga).
+	Flowers = {
+		{ 255, 120, 150 },
+		{ 255, 220, 90 },
+		{ 170, 150, 255 },
+		{ 255, 255, 255 },
 	},
 }
 

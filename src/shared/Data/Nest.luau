@@ -43,7 +43,7 @@ Nest.Guardian = {
 	PatrolRadius = 14,
 	CatchRadius = 4.5,
 	StunSeconds = 3,
-	GiveUpDistance = 50, -- penjaga kembali ke sarang bila target lebih jauh dari ini dari sarang
+	GiveUpDistance = 80, -- penjaga kembali ke sarang bila target lebih jauh dari ini dari sarang (M15: >= 0,8 x jalur hutan liar)
 }
 
 Nest.HatchSlotsBase = 1
