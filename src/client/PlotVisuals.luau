@@ -189,7 +189,22 @@ local function buildPlant(
 	view.plant = model
 end
 
-local function refreshPrompt(view: View, plot: GardenMath.Plot?, locked: boolean, ready: boolean)
+local function setPromptText(prompt: ProximityPrompt, action: string, object: string)
+	if prompt.ActionText ~= action then
+		prompt.ActionText = action
+	end
+	if prompt.ObjectText ~= object then
+		prompt.ObjectText = object
+	end
+end
+
+local function refreshPrompt(
+	view: View,
+	plot: GardenMath.Plot?,
+	locked: boolean,
+	ready: boolean,
+	now: number
+)
 	local prompt = view.prompt
 	if prompt == nil then
 		return
@@ -201,14 +216,20 @@ local function refreshPrompt(view: View, plot: GardenMath.Plot?, locked: boolean
 	prompt.Enabled = true
 	if plot == nil then
 		local selected = GardenState.selectedSeed
-		prompt.ActionText = "Plant"
-		prompt.ObjectText = if selected then Herbs.get(selected).name else "No seed selected"
+		setPromptText(
+			prompt,
+			"Plant",
+			if selected then Herbs.get(selected).name else "No seed selected"
+		)
 	elseif ready then
-		prompt.ActionText = "Harvest"
-		prompt.ObjectText = Herbs.get(plot.herbId).name
+		setPromptText(prompt, "Harvest", Herbs.get(plot.herbId).name)
 	else
-		prompt.ActionText = "Growing..."
-		prompt.ObjectText = Herbs.get(plot.herbId).name
+		-- Sisa waktu sampai panen (tinjauan pemilik M16): "Growing 4m 20s", bukan "Growing...".
+		setPromptText(
+			prompt,
+			`Growing {NumberFormat.duration(GardenMath.remainingSeconds(plot, now))}`,
+			Herbs.get(plot.herbId).name
+		)
 	end
 end
 
@@ -240,7 +261,9 @@ local function refreshView(view: View)
 			view.label,
 			if ready
 				then `{title}\nREADY!`
-				else `{title}\n{NumberFormat.clock(GardenMath.remainingSeconds(plot, now))}`
+				else `{title}\nReady in {NumberFormat.duration(
+					GardenMath.remainingSeconds(plot, now)
+				)}`
 		)
 	end
 
@@ -259,7 +282,7 @@ local function refreshView(view: View)
 		end
 	end
 
-	refreshPrompt(view, plot, locked, ready)
+	refreshPrompt(view, plot, locked, ready, now)
 end
 
 local function makePrompt(

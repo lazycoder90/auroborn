@@ -1114,6 +1114,24 @@ check(
 	NF.clock(0.2) == "0:01" and NF.clock(-5) == "0:00",
 	"clock membulatkan ke atas, tidak negatif"
 )
+check(
+	NF.duration(0) == "0s"
+		and NF.duration(5) == "5s"
+		and NF.duration(59) == "59s"
+		and NF.duration(60) == "1m 0s"
+		and NF.duration(260) == "4m 20s"
+		and NF.duration(3599) == "59m 59s"
+		and NF.duration(3600) == "1h 0m"
+		and NF.duration(7500) == "2h 5m"
+		and NF.duration(86399) == "23h 59m"
+		and NF.duration(86400) == "1d 0h"
+		and NF.duration(90000) == "1d 1h",
+	"duration dua satuan terbesar (s, m s, h m, d h)"
+)
+check(
+	NF.duration(0.2) == "1s" and NF.duration(-5) == "0s" and NF.duration(0 / 0) == "0s",
+	"duration membulatkan ke atas, tidak negatif, NaN -> 0s"
+)
 
 ------------------------------------------------------------------ Seed non-linear, kunci kanonik, aksi kebun
 do
@@ -5247,8 +5265,8 @@ do
 		check(validRgb(rgb), `palet dunia '{key}' RGB valid`)
 	end
 	check(
-		WT.Ground == nil,
-		"lantai Ground Part lama sudah dihapus (tanah kini Terrain dari WorldLayout)"
+		WT.Terrain.decoration == false and validRgb(WT.Terrain.grassColor),
+		"Terrain: helai rumput dimatikan dan warna Grass valid (petak harus terlihat)"
 	)
 	check(
 		validRgb(WT.Water.color)

@@ -55,4 +55,23 @@ function NumberFormat.clock(seconds: number): string
 	return string.format("%d:%02d", m, s)
 end
 
+-- Durasi ringkas dua satuan terbesar: "5s", "4m 20s", "2h 5m", "1d 5h". Negatif/NaN -> "0s".
+function NumberFormat.duration(seconds: number): string
+	if seconds ~= seconds or seconds == -math.huge then
+		return "0s"
+	end
+	if seconds == math.huge then
+		return "∞"
+	end
+	local total = math.max(0, math.ceil(seconds))
+	if total >= 86400 then
+		return string.format("%dd %dh", total // 86400, (total % 86400) // 3600)
+	elseif total >= 3600 then
+		return string.format("%dh %dm", total // 3600, (total % 3600) // 60)
+	elseif total >= 60 then
+		return string.format("%dm %ds", total // 60, total % 60)
+	end
+	return `{total}s`
+end
+
 return NumberFormat

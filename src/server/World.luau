@@ -211,6 +211,9 @@ local function buildTerrain()
 	terrain.WaterWaveSize = water.waveSize
 	terrain.WaterWaveSpeed = water.waveSpeed
 	terrain.WaterReflectance = water.reflectance
+	-- Lantai hijau rata: tanpa helai rumput, warna Grass dari tema (tinjauan pemilik M16).
+	terrain.Decoration = WorldTheme.Terrain.decoration
+	terrain:SetMaterialColor(Enum.Material.Grass, rgb(WorldTheme.Terrain.grassColor))
 
 	for _, op in WorldMath.terrainOps(WorldLayout) do
 		local material = MATERIALS[op.material]

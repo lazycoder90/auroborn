@@ -44,6 +44,12 @@ local WorldTheme = {
 		lightEnabled = false, -- siang hari: lentera menjadi ornamen tanpa cahaya berlebih
 		lightBrightness = 0,
 	},
+	-- Terrain tanah: helai rumput dimatikan (tinjauan pemilik M16: petak tidak terlihat di balik rumput
+	-- lebat) dan warna material Grass dibuat hijau rata menyerupai lantai rumput.
+	Terrain = {
+		decoration = false,
+		grassColor = { 104, 168, 86 },
+	},
 	-- Air sungai cincin (Terrain Water); geometri sungai ada di Data/WorldLayout.
 	Water = {
 		color = { 96, 178, 222 },

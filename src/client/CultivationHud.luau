@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local PeakData = require(Shared:WaitForChild("Data"):WaitForChild("Peak"))
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -56,17 +57,7 @@ local function format(n: number): string
 	return string.format("%d", math.floor(n))
 end
 
-local function duration(seconds: number): string
-	seconds = math.max(0, math.ceil(seconds))
-	if seconds >= 86400 then
-		return string.format("%dd %dh", seconds // 86400, (seconds % 86400) // 3600)
-	elseif seconds >= 3600 then
-		return string.format("%dh %dm", seconds // 3600, (seconds % 3600) // 60)
-	elseif seconds >= 60 then
-		return string.format("%dm %ds", seconds // 60, seconds % 60)
-	end
-	return `{seconds}s`
-end
+local duration = NumberFormat.duration
 
 local function create(className: string, props: { [string]: any }, parent: Instance?): any
 	local instance = Instance.new(className)
