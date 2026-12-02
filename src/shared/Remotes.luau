@@ -35,6 +35,7 @@ local EVENTS = {
 	"SeasonClaim", -- klien -> server: (jalur "free"|"premium", tingkat) ambil hadiah Season Pass
 	"RealmAction", -- klien -> server: ("exchange", id hadiah realm) tukar Realm Token
 	"SetFlying", -- klien -> server: boolean; terbang pedang (tingkat >= Flight.MinTier), M15
+	"SetCompanion", -- klien -> server: (indeks binatang di tas, 0 = lepas) pendamping yang mengikuti, M15
 }
 local FUNCTIONS = {
 	"GetData", -- klien -> server: minta snapshot data

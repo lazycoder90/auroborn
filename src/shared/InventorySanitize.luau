@@ -253,6 +253,21 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 	end
 	data.beasts = beasts
 
+	-- Pendamping (M15): indeks bulat 0..#beasts; selain itu 0 (tanpa pendamping).
+	local companion = data.companion
+	if companion == nil then
+		data.companion = 0
+	elseif
+		type(companion) ~= "number"
+		or companion ~= companion
+		or companion ~= math.floor(companion)
+		or companion < 0
+		or companion > #beasts
+	then
+		data.companion = 0
+		table.insert(repairs, "companion: indeks tidak valid, dilepas")
+	end
+
 	local hatchery: { [string]: any } = {}
 	if type(data.hatchery) == "table" then
 		for key, inc in data.hatchery :: { [any]: any } do

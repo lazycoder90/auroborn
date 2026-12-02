@@ -57,6 +57,7 @@ export type Data = {
 	furnace: { [string]: Brew }, -- kunci "1".."2" (slot tungku); tidak ada kunci = slot kosong
 	beasts: { BeastItem },
 	hatchery: { [string]: Incubation }, -- kunci "1".."2" (slot altar tetas)
+	companion: number, -- indeks di beasts yang mengikuti pemain; 0 = tidak ada (M15)
 
 	-- Rutinitas & pemain baru (M7)
 	monetization: ProductMath.State, -- tanda terima, pass, boost, jimat (M8)
@@ -100,6 +101,7 @@ local Template: Data = {
 	furnace = {},
 	beasts = {},
 	hatchery = {},
+	companion = 0,
 
 	monetization = ProductMath.newState(),
 	king = { claimed = {}, formerKing = false },

@@ -6090,6 +6090,131 @@ do
 	)
 end
 
+------------------------------------------------------------------ M15 Pendamping binatang
+print("")
+print("M15 Pendamping")
+do
+	local EA = shared("EggActions")
+	local EM = shared("EggMath")
+	local BeastsD = shared("Data/Beasts")
+	local IS15 = shared("InventorySanitize")
+	local RemotesSrc = fs.readFile("src/shared/Remotes.luau")
+	check(
+		string.find(RemotesSrc, '"SetCompanion"', 1, true) ~= nil,
+		"remote SetCompanion terdaftar"
+	)
+
+	local function fresh()
+		return {
+			tier = 3,
+			eggs = {},
+			hatchery = {},
+			beasts = {
+				{ beastId = "spirit_chicken", rarity = 1, sizeId = 3, hatchedAt = 0 },
+				{ beastId = "spirit_wolf", rarity = 4, sizeId = 2, hatchedAt = 0 },
+			},
+			companion = 0,
+		}
+	end
+	local d = fresh()
+	check(EA.setCompanion(d, 2) == true and d.companion == 2, "pilih indeks 2: aktif")
+	check(EA.companionBeast(d).beastId == "spirit_wolf", "companionBeast = binatang indeks 2")
+	check(
+		EA.setCompanion(d, 2) == true and d.companion == 0,
+		"pilih indeks yang sama: dilepas (bolak-balik)"
+	)
+	check(EA.companionBeast(d) == nil, "tanpa pendamping: nil")
+	EA.setCompanion(d, 1)
+	check(EA.setCompanion(d, 0) == true and d.companion == 0, "0 melepas")
+	check(
+		select(2, EA.setCompanion(d, 3)) == "bad_index" and d.companion == 0,
+		"di luar daftar: bad_index"
+	)
+	check(select(2, EA.setCompanion(d, -1)) == "bad_index", "negatif: bad_index")
+	check(select(2, EA.setCompanion(d, 1.5)) == "bad_index", "pecahan: bad_index")
+	check(select(2, EA.setCompanion(d, 0 / 0)) == "bad_index", "NaN: bad_index")
+	check(select(2, EA.setCompanion(d, "1")) == "bad_index", "string: bad_index")
+	check(
+		EA.companionBeast({ beasts = d.beasts, companion = nil }) == nil,
+		"companion nil: tidak ada"
+	)
+
+	-- Kunci atribut bolak-balik.
+	local key = EM.companionKey(d.beasts[2])
+	check(key == "spirit_wolf:4:2", `kunci pendamping = beastId:rarity:sizeId ({key})`)
+	local parsed = EM.parseCompanionKey(key)
+	check(
+		parsed ~= nil
+			and parsed.beastId == "spirit_wolf"
+			and parsed.rarity == 4
+			and parsed.sizeId == 2,
+		"parse kunci kembali ke telur yang sama"
+	)
+	check(EM.parseCompanionKey("spirit_wolf:9:2") == nil, "kelangkaan tak ada: nil")
+	check(EM.parseCompanionKey("dragon:1:1") == nil, "binatang tak ada: nil")
+	check(EM.parseCompanionKey("spirit_wolf:1") == nil, "bentuk kurang: nil")
+	check(EM.parseCompanionKey("spirit_wolf:1:1:1") == nil, "bentuk lebih: nil")
+	check(
+		EM.parseCompanionKey(123) == nil and EM.parseCompanionKey(nil) == nil,
+		"bukan string: nil"
+	)
+
+	-- Sanitasi: indeks tak valid direset + catatan; field lain dipertahankan.
+	local bad = fresh()
+	bad.companion = 5
+	local reps = IS15.repair(bad)
+	local noted = false
+	for _, r in reps do
+		if string.find(r, "companion", 1, true) then
+			noted = true
+		end
+	end
+	check(bad.companion == 0 and noted, "sanitasi: indeks di luar daftar -> 0 + catatan")
+	check(#bad.beasts == 2 and bad.tier == 3, "sanitasi mempertahankan binatang dan tingkat")
+	local ok15 = fresh()
+	ok15.companion = 2
+	IS15.repair(ok15)
+	check(ok15.companion == 2, "sanitasi mempertahankan indeks valid")
+	local none = fresh()
+	none.companion = nil
+	IS15.repair(none)
+	check(none.companion == 0, "profil lama tanpa field: 0")
+	local frac = fresh()
+	frac.companion = 1.5
+	IS15.repair(frac)
+	check(frac.companion == 0, "pecahan -> 0")
+
+	-- Data visual lengkap.
+	for _, beast in BeastsD.List do
+		local v = beast.visual
+		local okParts = type(v) == "table" and type(v.parts) == "table" and #v.parts >= 2
+		local hasBody = false
+		if okParts then
+			for _, p in v.parts do
+				if p.name == "Body" then
+					hasBody = true
+				end
+				if
+					not (p.shape == "Block" or p.shape == "Ball" or p.shape == "Cylinder")
+					or #p.size ~= 3
+					or #p.offset ~= 3
+					or not (p.color == "body" or p.color == "accent")
+				then
+					okParts = false
+				end
+			end
+		end
+		check(
+			okParts and hasBody and #v.body == 3 and #v.accent == 3,
+			`visual {beast.id} lengkap (Body, bentuk, warna)`
+		)
+	end
+	check(
+		BeastsD.CompanionScale > 0 and BeastsD.CompanionScale < 1,
+		"pendamping lebih kecil dari induk"
+	)
+end
+
 print("")
 if failures > 0 then
 	print(`{failures} pengujian GAGAL`)

@@ -5,6 +5,7 @@
 -- Kontrak remote:
 --   EggPlace(eggIndex: number, slot: number)   taruh telur dari tas ke altar (dekat altar pulau sendiri)
 --   HatchCollect(slot: number)                 0 = ambil semua yang menetas (dekat altar)
+--   SetCompanion(index: number)                binatang di tas yang mengikuti pemain; 0 = lepas (M15, dari mana saja)
 -- Binatang memberi Qi tiap NestData.BeastTickSeconds lewat Cultivation.grantQi (hanya saat pemain online;
 -- Qi offline ditangani M7).
 
@@ -34,6 +35,15 @@ local function isInteger(value: unknown): boolean
 	return type(value) == "number" and value == value and value == math.floor(value)
 end
 
+-- Atribut Player "Companion" = kunci binatang pendamping (M15); nil bila tidak ada. Ditulis hanya saat berubah.
+local function syncCompanion(player: Player, data: PlayerData.Data)
+	local beast = EggActions.companionBeast(data)
+	local key: string? = if beast then EggMath.companionKey(beast) else nil
+	if player:GetAttribute("Companion") ~= key then
+		player:SetAttribute("Companion", key)
+	end
+end
+
 local function sync(player: Player, data: PlayerData.Data)
 	World.syncAltar(
 		player,
@@ -41,6 +51,31 @@ local function sync(player: Player, data: PlayerData.Data)
 		EggMath.hatchSlots(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
 	)
 	player:SetAttribute("BeastQiPerSecond", EggActions.totalQiPerSecond(data))
+	syncCompanion(player, data)
+end
+
+-- Kontrak remote: SetCompanion(index: number). Urutan: laju -> bentuk -> data -> aturan murni -> terapkan.
+local function onSetCompanion(player: Player, index: unknown)
+	if not Limiter.consume(player, 1) then
+		return
+	end
+	local function fail(reason: string)
+		notify(player, { action = "companion", ok = false, reason = reason })
+	end
+	if type(index) ~= "number" then
+		return fail("bad_request")
+	end
+	local data = PlayerData.get(player)
+	if data == nil then
+		return fail("no_data")
+	end
+	local ok, reason = EggActions.setCompanion(data, index)
+	if not ok then
+		return fail(reason or "denied")
+	end
+	syncCompanion(player, data)
+	PlayerData.replicate(player)
+	notify(player, { action = "companion", ok = true, active = data.companion ~= 0 })
 end
 
 local function onPlace(player: Player, eggIndex: unknown, slot: unknown)
@@ -160,6 +195,7 @@ end
 function Hatch.start()
 	Remotes.event("EggPlace").OnServerEvent:Connect(onPlace)
 	Remotes.event("HatchCollect").OnServerEvent:Connect(onCollect)
+	Remotes.event("SetCompanion").OnServerEvent:Connect(onSetCompanion)
 	PlayerData.Loaded:Connect(onLoaded)
 	for _, player in Players:GetPlayers() do
 		onLoaded(player)

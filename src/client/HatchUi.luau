@@ -64,6 +64,7 @@ function HatchUi.start()
 		for i, beast in data.beasts or {} do
 			table.insert(parts, `b{i}={beast.beastId}{beast.rarity}{beast.sizeId}`)
 		end
+		table.insert(parts, `c{data.companion or 0}`)
 		table.sort(parts)
 		local signature = table.concat(parts, ";")
 		if signature == lastSignature then
@@ -208,13 +209,14 @@ function HatchUi.start()
 
 		sectionHeader(list, `Beasts ({#(data.beasts or {})}/{NestData.MaxBeasts})`, order)
 		order += 1
-		for _, beast in data.beasts or {} do
+		local companion = data.companion or 0
+		for index, beast in data.beasts or {} do
 			local r = row(list, order, rarityColor(beast.rarity))
 			label(
 				r,
 				describe(beast),
 				UDim2.fromOffset(16, 4),
-				UDim2.new(1, -24, 0, 20),
+				UDim2.new(1, -130, 0, 20),
 				14,
 				TEXT,
 				true
@@ -223,10 +225,23 @@ function HatchUi.start()
 				r,
 				`{string.format("%.3f", EggMath.qiPerSecond(beast))} Qi/s`,
 				UDim2.fromOffset(16, 24),
-				UDim2.new(1, -24, 0, 18),
+				UDim2.new(1, -130, 0, 18),
 				12,
 				MUTED,
 				false
+			)
+			-- M15: pendamping yang mengikuti pemain (gaya saja, tanpa Qi tambahan).
+			local active = companion == index
+			button(
+				r,
+				if active then "Active" else "Companion",
+				UDim2.new(1, -112, 0.5, -14),
+				UDim2.fromOffset(100, 28),
+				if active then Color3.fromRGB(80, 150, 90) else Color3.fromRGB(90, 80, 140),
+				true,
+				function()
+					Remotes.event("SetCompanion"):FireServer(index)
+				end
 			)
 			order += 1
 		end

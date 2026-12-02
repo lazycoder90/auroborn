@@ -106,4 +106,22 @@ function EggMath.capQiPerSecond(total: number, tier: number): number
 	return math.min(total, cap)
 end
 
+-- Kunci atribut Player "Companion" (M15): "beastId:rarity:sizeId". Klien menggambar pendamping dari kunci ini.
+function EggMath.companionKey(egg: Egg): string
+	return `{egg.beastId}:{egg.rarity}:{egg.sizeId}`
+end
+
+-- Membaca kunci pendamping; nil bila bentuknya salah atau isinya bukan telur/binatang valid.
+function EggMath.parseCompanionKey(key: unknown): Egg?
+	if type(key) ~= "string" then
+		return nil
+	end
+	local beastId, rarity, sizeId = string.match(key, "^([%w_]+):(%d+):(%d+)$")
+	if beastId == nil then
+		return nil
+	end
+	local egg = { beastId = beastId, rarity = tonumber(rarity), sizeId = tonumber(sizeId) }
+	return if EggMath.isValidEgg(egg) then (egg :: any) :: Egg else nil
+end
+
 return EggMath

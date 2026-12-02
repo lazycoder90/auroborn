@@ -26,7 +26,30 @@ export type Data = {
 	eggs: { Egg },
 	beasts: { BeastItem },
 	hatchery: { [string]: Incubation },
+	companion: number?, -- indeks di beasts yang mengikuti pemain; 0/nil = tidak ada (M15)
 }
+
+-- Memilih pendamping: indeks 1..#beasts mengaktifkan (indeks yang sama = melepas), 0 = melepas.
+-- Alasan: bad_index (bukan bilangan bulat / di luar daftar).
+function EggActions.setCompanion(data: Data, index: unknown): (boolean, string?)
+	if type(index) ~= "number" or index ~= index or index ~= math.floor(index) then
+		return false, "bad_index"
+	end
+	if index < 0 or index > #data.beasts then
+		return false, "bad_index"
+	end
+	data.companion = if index == 0 or data.companion == index then 0 else index
+	return true, nil
+end
+
+-- Binatang pendamping aktif (nil bila tidak ada / indeks tidak valid).
+function EggActions.companionBeast(data: Data): BeastItem?
+	local index = data.companion
+	if type(index) ~= "number" then
+		return nil
+	end
+	return data.beasts[index]
+end
 
 -- Memasukkan telur ke tas. Mengembalikan (berhasil, alasan).
 function EggActions.addEgg(data: Data, egg: Egg): (boolean, string?)

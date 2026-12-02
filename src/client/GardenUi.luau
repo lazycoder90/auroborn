@@ -757,6 +757,8 @@ function GardenUi.start()
 				say(`Incubating ({NumberFormat.clock(result.seconds)})`)
 			elseif result.action == "hatch_collect" then
 				say(`{result.count} beast(s) hatched!`)
+			elseif result.action == "companion" then
+				say(if result.active then "Your companion follows you." else "Companion dismissed.")
 			elseif result.action == "brew" then
 				say(`Brewing started ({NumberFormat.clock(result.seconds)})`)
 			elseif result.action == "collect" then
