@@ -9,6 +9,7 @@
 | Daftar tugas rilis (yang butuh place, perangkat, Robux, aset Anda) | `docs/release-checklist.md` |
 | Aturan proyek, perintah verifikasi, kebijakan git | `CLAUDE.md` |
 | Rencana milestone M0-M12 dan keputusan pemilik (M13 dan dokumentasi dicatat di dokumen M13 dan `CLAUDE.md`) | `~/.claude/plans/pasted-content-id-69ad-berikan-saya-reactive-whisper.md` (di luar repo) |
+| Rencana M15 (peta + gameplay) yang disetujui | `~/.claude/plans/matangkan-untuk-perancangan-game-atomic-rivest.md` (di luar repo, lokal) |
 
 ## Dokumen desain (`docs/design/`)
 Struktur seragam: Status, Aturan, Kontrak (remote), Terbukti di Studio, Belum terbukti, Perbaikan setelah audit, Keputusan pemilik, Knob.
@@ -29,5 +30,6 @@ Struktur seragam: Status, Aturan, Kontrak (remote), Terbukti di Studio, Belum te
 | `season-pass.md` | Season Pass (M12) |
 | `m13-release-readiness.md` | UI responsif, petunjuk status, simulasi misi 20 seed (M13) |
 | `m14-resilience.md` | uji 2 pemain, audit anti-eksploit lintas sistem, perbaikan (M14) |
+| `m15-world-gameplay.md` | peta Lembah Sekte (Terrain, sungai, hutan liar, gunung, lubang Realm), siklus penjaga, resonansi, Puncak, terbang pedang, pendamping, visual tanaman, juice/suara/penanda tutorial (M15; belum dibuktikan di Studio) |
 
 Mengubah angka di `src/shared/Data`? Jalankan `./tools/build_playground.sh`, lalu buka `docs/playground/index.html` di browser.

@@ -26,6 +26,9 @@ Tidak ada remote baru. Fenomena dan urat murni digerakkan server; klien membaca 
 ## Terbukti di Studio (2026-11-29)
 Atribut fenomena dan warna suasana berubah; tanam saat Spirit Rain menghasilkan `dewy` pada satu petak, tiga lainnya tidak; 12 siklus Aurora memutasi tiga petak lain menjadi `prismatic` dan `dewy` tidak ditimpa; Urat Roh muncul di titik hub dengan atribut `Spot/Capacity/Occupied`; meditasi di titik memberi pengali di titik vs di luar (angka saat uji M6: 4x; kini 2,5x); `Occupied` = 1 saat di titik dan 0 di luar.
 
+## Perubahan M15
+Pengali meditasi kini hasil kali Urat Roh x Paviliun Puncak (tingkat 8, x1,5) x resonansi (3+ pemain dalam 8 stud, x1,15) x faktor harian (`CultivationMath.meditationMultiplier`); lihat `m15-world-gameplay.md` dan `balance-m11.md` B2. Belum dibuktikan di Studio.
+
 ## Belum terbukti
 2+ pemain berebut Urat Roh (rebutan hanya diuji sebagai fungsi murni `SpiritVeinMath.winners` dan 1 pemain di Studio; 4+ pemain belum), mobile, DataStore. Posisi dan status meditasi dibaca dari karakter (milik klien) dan atribut server; eksploiter yang memindahkan karakternya ke titik tetap harus bermeditasi diam, jadi manfaatnya terbatas pada 3 kursi per server. Fenomena dan titik urat bisa dihitung siapa pun (deterministik per slot, seperti stok toko), disengaja agar sama di semua server.
 

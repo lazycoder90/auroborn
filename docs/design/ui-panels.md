@@ -2,14 +2,16 @@
 
 Semua UI dibangun dengan kode (`src/client/*.luau`, helper bersama `UiKit.luau`), tanpa aset gambar. Server tetap berwenang: UI hanya mengirim niat lewat remote (`src/shared/Remotes.luau`) dan menampilkan hasil.
 Gambar adalah tangkapan layar asli Studio (2026-11-29, satu pemain, tingkat 4 level 3, data uji). Skala UI responsif: `UiScaleMath` (0,5-1; ponsel kecil diperkecil, layar besar tidak diperbesar) dipasang pada `GardenUi`, `CultivationHud`, `WorldEventsGui`.
-Hanya satu panel kiri-tengah terbuka pada satu waktu: membuka satu menutup yang lain (Bag, Shop, Furnace, Hatchery, Quests, Store, Ranking, Realm, Season, Elder).
+Hanya satu panel kiri-tengah terbuka pada satu waktu: membuka satu menutup yang lain (Bag, Shop, Furnace, Hatchery, Quests, Store, Ranking, Realm, Season, Elder). Sejak M15 semua panel lewat `UiKit.show/toggle` (tween muncul) dan **Escape / tombol B gamepad / menu Roblox menutup semua**; toast digabung dalam satu antrean (`Toast.luau`, maks 3, duplikat digabung "xN").
 
 ## HUD (selalu tampil)
 ![HUD di hub](../images/ui/hud_hub.jpg)
 - **Kiri atas** (`GardenUi`): Spirit Stone, bibit terpilih ("Planting: ..."), tombol **Bag (B)** dan **Harvest all (R)**. Di bawahnya baris tombol panel: Quests (Q), Store (P), Elder (K, hanya admin), Ranking (L), Realm (G), Season (H); lalu pelacak tujuan tutorial (5 langkah pertama).
 - **Atas tengah** (`WorldEvents`): spanduk fenomena langit aktif dengan peluang mutasi dan sisa waktu (hanya untuk fenomena yang bermutasi). Info **Urat Roh** (titik meditasi 2,5x Qi, kursi terisi, sisa waktu) bukan di HUD: papan melayang 7 stud di atas titik Urat di hub (terlihat sampai 140 stud).
-- **Bawah tengah** (`CultivationHud`): tingkat dan level, bar Qi, jumlah Pil Terobosan, tombol **Meditate (M)** dan **Breakthrough**. Di atasnya muncul toast dan, bila meditasi hari ini sudah melewati batas, tulisan "Meditation is tiring today".
+- **Bawah tengah** (`CultivationHud`): tingkat dan level, bar Qi (tween 0,3 dtk, M15), jumlah Pil Terobosan, tombol **Meditate (M)** dan **Breakthrough**. Di atasnya muncul toast dan, bila meditasi hari ini sudah melewati batas, tulisan "Meditation is tiring today"; M15 menambah baris bonus ("Resonance with N cultivators: x1.15 Qi", "Mountain Peak: x1.5 Qi") dari atribut `Resonating`/`OnPeak`, dan teks "+N Qi" melayang (`Juice`).
+- **Kanan bawah** (`FlightController`, M15): tombol **Fly (F)** hanya bila tingkat >= 6; saat terbang berubah "Land (F)" dan di layar sentuh muncul Up/Down.
 - Toast hasil aksi muncul di tengah atas (beli, tanam, panen, jual, klaim, dll.).
+- **Hatchery** (M15): tiap binatang punya tombol **Companion** / **Active** (`SetCompanion`).
 
 ## Bag (B)
 ![Bag](../images/ui/bag.jpg)
@@ -52,7 +54,7 @@ Tingkat dan poin, jalur gratis dan premium per tingkat dengan tombol Claim (Lock
 Pilih pemain sasaran, beri Qi/Stone/bibit/telur, kick, panggil fenomena, isi ulang sarang/toko, pengumuman (disaring TextService), konfirmasi/diskualifikasi pemenang King. Server memeriksa admin pada setiap aksi (`Admin.isAdmin`, `ServerConfig.AdminUserIds`). Remote: `ElderAction`.
 
 ## Kontrak ringkas (remote per panel)
-Bag: `SellItems`, `UsePill`, `EatHerb`; Shop: `ShopBuy`, `GetShopStock`/`ShopStock`; Furnace: `FurnaceBrew`, `FurnaceCollect`; Hatchery: `EggPlace`, `HatchCollect`; Quests: `ClaimMission`; Store: `PromptPurchase`, `EquipCosmetic`; Ranking: `GetKingBoard`; Realm: `RealmAction`, `GetRealm`; Season: `SeasonClaim`, `GetSeason`; Elder: `ElderAction`. Aturan tiap sistem ada di dokumen desainnya.
+Bag: `SellItems`, `UsePill`, `EatHerb`; Shop: `ShopBuy`, `GetShopStock`/`ShopStock`; Furnace: `FurnaceBrew`, `FurnaceCollect`; Hatchery: `EggPlace`, `HatchCollect`, `SetCompanion`; HUD: `SetMeditating`, `AttemptBreakthrough`, `SetFlying`; Quests: `ClaimMission`; Store: `PromptPurchase`, `EquipCosmetic`; Ranking: `GetKingBoard`; Realm: `RealmAction`, `GetRealm`; Season: `SeasonClaim`, `GetSeason`; Elder: `ElderAction`. Aturan tiap sistem ada di dokumen desainnya.
 
 ## Belum terbukti
 Tampilan di ponsel nyata dan skala UI pada layar kecil sungguhan (hanya disimulasikan 0,55 di Studio); panel Furnace dan Hatchery tidak ditangkap (prompt tidak bisa dipicu dari MCP).

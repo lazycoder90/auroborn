@@ -2,7 +2,7 @@
 
 Game kultivasi Roblox untuk server 8 pemain (7 pemain + 1 admin "Elder"). Pemain naik **8 tingkat x 10 level** lewat dua sumber Qi, kebun herbal dan telur binatang roh yang dicuri dari penjaga sarang, dan memamerkan **aura** yang berubah tiap tingkat. Tiap bulan satu pemain dinobatkan **Cultivation King**. Robux membeli waktu dan gaya, tidak pernah tingkat. Semua kode Luau (`--!strict`), disinkronkan ke Studio lewat Rojo; semua tampilan dibuat dengan kode dan data.
 
-Status: M0-M13 selesai sebagai kode dan alat; yang menunggu Anda (place yang dipublikasikan, produk Robux, perangkat nyata, aset buatan sendiri) ada di [`docs/release-checklist.md`](docs/release-checklist.md).
+Status: M0-M14 selesai sebagai kode dan alat; M15 (peta "Lembah Sekte" dengan Terrain, siklus penjaga, resonansi, Paviliun Puncak, terbang pedang, pendamping, visual tanaman, juice/suara/penanda tutorial) selesai sebagai kode dan **belum dibuktikan di Studio** ([`docs/design/m15-world-gameplay.md`](docs/design/m15-world-gameplay.md)); yang menunggu Anda (place yang dipublikasikan, produk Robux, perangkat nyata, aset buatan sendiri) ada di [`docs/release-checklist.md`](docs/release-checklist.md).
 
 ## Lihat dulu
 - **Playground interaktif** (data semua sistem, kalkulator, galeri aura): buka `docs/playground/index.html` di browser (lokal; memuat font dan diagram dari CDN bila ada internet).

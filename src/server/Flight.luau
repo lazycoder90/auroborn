@@ -160,17 +160,34 @@ local function onSetFlying(player: Player, value: unknown)
 	end
 end
 
+-- Titik kembali di hub (sama dengan HUB_RETURN di SecretRealm): penerbang yang melewati tepi lubang Realm
+-- dipindahkan ke sini, karena dinding lubang (40 stud) lebih rendah dari batas terbang (MaxY 120) dan
+-- gerbang harus tetap satu-satunya pintu masuk.
+local HUB_RETURN = Vector3.new(0, 4, 9)
+
+local function ejectFromHollow(player: Player)
+	local root = livingRoot(player)
+	if root then
+		(root.Parent :: Model):PivotTo(CFrame.new(HUB_RETURN))
+	end
+end
+
+local function hook(player: Player)
+	player.CharacterRemoving:Connect(function()
+		Flight.stop(player, "dead")
+	end)
+end
+
 function Flight.start()
 	Remotes.event("SetFlying").OnServerEvent:Connect(onSetFlying)
 
 	Players.PlayerRemoving:Connect(function(player)
 		flying[player] = nil
 	end)
-	Players.PlayerAdded:Connect(function(player)
-		player.CharacterRemoving:Connect(function()
-			Flight.stop(player, "dead")
-		end)
-	end)
+	Players.PlayerAdded:Connect(hook)
+	for _, player in Players:GetPlayers() do
+		hook(player)
+	end
 
 	task.spawn(function()
 		while true do
@@ -179,6 +196,9 @@ function Flight.start()
 				local stop, reason = FlightMath.shouldEndFlight(stateOf(player))
 				if stop then
 					Flight.stop(player, reason)
+					if reason == "realm" then
+						ejectFromHollow(player)
+					end
 				end
 			end
 		end

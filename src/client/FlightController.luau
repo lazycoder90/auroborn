@@ -35,7 +35,8 @@ local REASONS: { [string]: string } = {
 }
 local END_REASONS: { [string]: string } = {
 	carrying = "The egg weighs you down: you land.",
-	realm = "The Secret Realm pulls you down.",
+	tier = "Your cultivation no longer carries you.",
+	realm = "The Secret Realm pulls you down: back to the hub.",
 	too_high = "The sky is too thin: you descend.",
 	too_low = "You fell out of the sky.",
 }
@@ -257,14 +258,19 @@ function FlightController.start()
 			toggle()
 		elseif input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then
 			upHeld = true
-		elseif input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonB then
+		elseif
+			input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonL2
+		then
+			-- ButtonB sudah dipakai UiKit untuk menutup panel; turun memakai pelatuk kiri.
 			downHeld = true
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then
 			upHeld = false
-		elseif input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonB then
+		elseif
+			input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonL2
+		then
 			downHeld = false
 		end
 	end)

@@ -80,11 +80,15 @@ function FlightMath.clampVelocity(
 	return vx, vy, vz
 end
 
--- Server (watchdog tiap WatchdogSeconds): terbang berakhir bila mati, membawa telur, pingsan, terobosan,
--- bermeditasi, masuk lubang Realm, terlalu tinggi (MaxY + toleransi) atau jatuh di bawah MinY.
+-- Server (watchdog tiap WatchdogSeconds): terbang berakhir bila mati, tingkat turun di bawah MinTier
+-- (admin/debug), membawa telur, pingsan, terobosan, bermeditasi, masuk lubang Realm, terlalu tinggi
+-- (MaxY + toleransi) atau jatuh di bawah MinY.
 function FlightMath.shouldEndFlight(s: State): (boolean, string?)
 	if not s.alive then
 		return true, "dead"
+	end
+	if s.tier < Flight.MinTier then
+		return true, "tier"
 	end
 	if s.carrying then
 		return true, "carrying"

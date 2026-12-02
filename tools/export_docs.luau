@@ -95,6 +95,10 @@ local MODULES = {
 	"Auras",
 	"SecretRealms",
 	"Season",
+	"Peak",
+	"Flight",
+	"Sounds",
+	"WorldLayout",
 }
 
 -- Salin murni: buang fungsi, siklus, dan indeks ById (duplikat).

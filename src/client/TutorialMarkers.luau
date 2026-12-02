@@ -191,7 +191,14 @@ function TutorialMarkers.start()
 				local root = localPlayer.Character
 					and localPlayer.Character:FindFirstChild("HumanoidRootPart")
 				if root and root:IsA("BasePart") and m.a0.Parent ~= root then
-					m.a0.Parent = root
+					-- Karakter lama dihancurkan bersama Attachment-nya (Parent terkunci): buat yang baru,
+					-- jangan memindahkan yang lama.
+					local a0 = Instance.new("Attachment")
+					a0.Name = "TutorialBeamStart"
+					a0.Parent = root
+					m.beam.Attachment0 = a0
+					m.a0:Destroy()
+					m.a0 = a0
 				end
 			end
 		end

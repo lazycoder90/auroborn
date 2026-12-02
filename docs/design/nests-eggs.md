@@ -37,8 +37,11 @@ Sarang dan penjaga terbentuk; penolakan `locked`, `bad_request`, `already_carryi
 ## Perbaikan setelah audit
 Penyetelan angka penjaga dari uji Studio: awalnya (22 stud/dtk, menyerah 80) pelari lurus tertangkap di 2,8 dtk -> mustahil lolos; kini 20 dan 50. Temuan minor audit M5 diperbaiki. Keterbatasan yang dibiarkan: rute pulau-sarang panjang (jembatan sarang -> hub -> jembatan pulau, >130 stud) dan penjaga hanya mengejar sampai 50 stud dari sarang, jadi tegang hanya beberapa detik pertama (penyetelan tegangan lebih lama belum dikerjakan; tidak termasuk M11); simulasi lari memakai gerakan CFrame di server, bukan pemain sungguhan dengan lompatan/rintangan; jarak dibaca dari karakter milik klien (eksploiter bisa memindahkannya; tidak membuka celah ekonomi). Qi binatang: ikut Qi offline sejak M7 (dibatasi per-kembali), Set A x2 di M11, batas total 120% di M12 (lihat `balance-m11.md`).
 
+## Perubahan M15 (belum dibuktikan di Studio)
+Sarang pindah ke 4 Hutan Liar di luar cincin pulau, dicapai lewat jalur batu berkelok 60-90 stud dari pulau 1/3/5/7 (jembatan sarang dihapus); `GiveUpDistance` 50 -> 80 (tes: >= 0,8 x jalur terpanjang), jadi kejaran berlangsung sepanjang jalur. Penjaga punya siklus terjaga 45 dtk / terlelap 15 dtk (`GuardianMath`): saat terlelap diam di rumah, reaksi 2,5 dtk, kejar 18 stud/dtk; reaksi disimpan di carry saat telur diambil. Pencurian saat terbang ditolak (`flying`). Binatang tetasan bisa menjadi pendamping (`SetCompanion`, atribut `Companion`). Detail: `m15-world-gameplay.md`.
+
 ## Keputusan pemilik
 Tertangkap = **telur kembali ke sarang**; bawa **1 telur**, masuk **tas** dulu, tetas kapan saja di altar; cakupan awal = ayam + serigala (bangau dan naga ditambah di M9).
 
 ## Knob penyetelan
-`Data/Nest.luau` (RefillSeconds, EggsPerNest, RarityWeights, Guardian.*, slot altar, MaxEggs, MaxBeasts), `Data/Beasts.luau` (baseQiPerSecond, baseHatchSeconds), `Rarities.beastQiMult`, `Sizes.beastQiMult/timeMult`, `Config.NestInteractDistance/AltarInteractDistance/BeastQiCapFraction`.
+`Data/Nest.luau` (RefillSeconds, EggsPerNest, RarityWeights, Guardian.* termasuk AwakeSeconds/DozeSeconds/DozeReactionSeconds/DozeChaseSpeed, GuardianOverrides per sarang, slot altar, MaxEggs, MaxBeasts), `Data/Beasts.luau` (baseQiPerSecond, baseHatchSeconds, visual, CompanionScale), `Rarities.beastQiMult`, `Sizes.beastQiMult/timeMult`, `Config.NestInteractDistance/AltarInteractDistance/BeastQiCapFraction`, `Data/WorldLayout.groves/paths` (posisi sarang dan jalur).

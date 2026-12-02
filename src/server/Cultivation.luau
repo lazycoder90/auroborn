@@ -261,6 +261,7 @@ local function autoMeditateTick()
 			and not meditating[player]
 			and not breakingThrough[player]
 			and not autoSuppressed[player]
+			and not Flight.isFlying(player)
 			and isStill(player)
 		then
 			stillTicks[player] = (stillTicks[player] or 0) + 1

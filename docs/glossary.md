@@ -26,3 +26,11 @@
 | **Set A** | Paket penyetelan pacing M11 yang diterapkan (efisiensi offline, Qi meditasi, Qi binatang x2). |
 | **Jam-target** | Satuan pacing: 1 jam laju Qi/jam yang diharapkan di tingkat itu (`Realms.expectedQiPerHour`). |
 | **Gerbang verifikasi** | stylua, selene, typecheck, tes Lune, rojo build, release_check, lalu audit independen. |
+| **Lembah Sekte** | Peta M15: hub + sungai cincin + 8 pulau + 4 Hutan Liar (sarang) + gunung Puncak + lubang Realm, dibangun dari `Data/WorldLayout` (Terrain + primitif). |
+| **Hutan Liar / jalur sarang** | Tempat sarang di luar cincin pulau; dicapai lewat jalur batu berkelok 60-90 stud dari pulau 1/3/5/7. |
+| **Siklus penjaga (doze)** | Penjaga terjaga 45 dtk lalu terlelap 15 dtk ("Zzz"): reaksi lebih lama dan kejar lebih lambat. |
+| **Resonansi** | 3+ pemain bermeditasi dalam 8 stud: Qi meditasi x1,15. |
+| **Paviliun Puncak** | Titik meditasi di puncak gunung untuk tingkat 8: Qi meditasi x1,5 (tidak bertumpuk dengan Urat Roh). |
+| **Terbang pedang** | Dibuka tingkat 6 (F): kecepatan 40, batas tinggi 120; tidak bisa membawa telur, bermeditasi, atau masuk lubang Realm. |
+| **Pendamping** | Satu binatang tetasan yang mengikuti pemain (gaya saja, tanpa Qi tambahan). |
+| **Juice** | Umpan balik visual: teks "+Qi", kilat level, partikel, guncangan kamera, suara (slot kosong sampai aset dipilih). |

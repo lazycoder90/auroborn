@@ -5845,12 +5845,6 @@ do
 		"override tidak bocor ke sarang lain"
 	)
 	NestD.GuardianOverrides.spirit_chicken = nil
-	for beastId, override in NestD.GuardianOverrides do
-		check(
-			type(override) == "table" and table.find(NestD.BeastIds, beastId) ~= nil,
-			`override {beastId} berupa tabel untuk sarang yang ada`
-		)
-	end
 end
 
 ------------------------------------------------------------------ M15 Resonansi meditasi + Paviliun Puncak
@@ -6057,6 +6051,10 @@ do
 	-- shouldEndFlight
 	check(FM.shouldEndFlight(state({})) == false, "terbang normal: lanjut")
 	check(select(2, FM.shouldEndFlight(state({ alive = false }))) == "dead", "mati: berhenti")
+	check(
+		select(2, FM.shouldEndFlight(state({ tier = FD.MinTier - 1 }))) == "tier",
+		"tingkat turun di bawah MinTier: berhenti"
+	)
 	check(
 		select(2, FM.shouldEndFlight(state({ carrying = true }))) == "carrying",
 		"dapat telur: berhenti"

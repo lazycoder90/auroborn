@@ -18,7 +18,7 @@ local AuraController = require(script.Parent.AuraController)
 
 local CompanionController = {}
 
-type Rig = { key: string, model: Model, light: PointLight?, phase: number }
+type Rig = { key: string, model: Model, light: PointLight?, board: BillboardGui?, phase: number }
 local rigs: { [Player]: Rig } = {}
 
 local SHAPES: { [string]: Enum.PartType } = {
@@ -47,6 +47,7 @@ local function buildRig(player: Player, key: string, egg: EggMath.Egg): Rig
 	local model = Instance.new("Model")
 	model.Name = `Companion_{player.UserId}`
 	local light: PointLight? = nil
+	local board: BillboardGui? = nil
 	local primary: BasePart? = nil
 	for _, spec in visual.parts do
 		local part = Instance.new("Part")
@@ -80,12 +81,13 @@ local function buildRig(player: Player, key: string, egg: EggMath.Egg): Rig
 			light = l
 		end
 		-- Label kecil: nama kelangkaan + binatang.
-		local board = Instance.new("BillboardGui")
-		board.Size = UDim2.fromOffset(140, 20)
-		board.StudsOffset = Vector3.new(0, 1.6, 0)
-		board.MaxDistance = 40
-		board.Adornee = body
-		board.Parent = body
+		local b = Instance.new("BillboardGui")
+		b.Size = UDim2.fromOffset(140, 20)
+		b.StudsOffset = Vector3.new(0, 1.6, 0)
+		b.MaxDistance = 40
+		b.Adornee = body
+		b.Parent = body
+		board = b
 		local text = Instance.new("TextLabel")
 		text.Size = UDim2.fromScale(1, 1)
 		text.BackgroundTransparency = 1
@@ -94,10 +96,16 @@ local function buildRig(player: Player, key: string, egg: EggMath.Egg): Rig
 		text.TextColor3 = Color3.fromHex(Rarities.get(egg.rarity).color)
 		text.TextStrokeTransparency = 0.4
 		text.Text = `{Rarities.get(egg.rarity).name} {beast.name}`
-		text.Parent = board
+		text.Parent = b
 	end
 	model.Parent = workspace
-	return { key = key, model = model, light = light, phase = math.random() * math.pi * 2 }
+	return {
+		key = key,
+		model = model,
+		light = light,
+		board = board,
+		phase = math.random() * math.pi * 2,
+	}
 end
 
 local function refreshRig(player: Player)
@@ -133,6 +141,9 @@ local function step(dt: number, now: number)
 		end
 		if rig.light then
 			rig.light.Enabled = lod == "full"
+		end
+		if rig.board and rig.board.Enabled ~= visible then
+			rig.board.Enabled = visible -- label ikut sembunyi saat LOD "none"
 		end
 		if not visible then
 			continue

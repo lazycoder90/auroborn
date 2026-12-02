@@ -196,8 +196,9 @@ function Juice.start()
 	end
 	world.DescendantAdded:Connect(watchMound)
 
-	-- Guncangan kamera (trauma meluruh).
-	RunService.RenderStepped:Connect(function(dt)
+	-- Guncangan kamera (trauma meluruh), dijalankan SETELAH skrip kamera bawaan (prioritas Camera + 1)
+	-- supaya CFrame-nya tidak ditimpa pada frame yang sama.
+	RunService:BindToRenderStep("JuiceShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
 		if trauma <= 0 then
 			return
 		end

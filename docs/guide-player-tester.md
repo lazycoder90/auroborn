@@ -9,9 +9,11 @@ Untuk pemilik yang bermain/menguji di Studio. Angka diambil dari `src/shared/Dat
 | **B** | Bag (jual herbal, pakai pil) |
 | **R** | panen semua |
 | **M** | meditasi (diam; berhenti otomatis bila bergerak) |
+| **F** | terbang pedang (tingkat >= 6); **Space** naik, **Shift** turun (gamepad A / L2); W/A/S/D relatif kamera; masuk lubang Realm dari udara = dipindahkan ke hub (M15) |
+| **Esc** | menutup semua panel (M15) |
 | **Q / P / L / G / H** | Quests / Store / Ranking / Secret Realm / Season Pass |
 | **K** | panel Elder (admin) |
-Semua panel juga punya tombol di layar (cocok untuk sentuh). Detail tiap panel: `docs/design/ui-panels.md`.
+Semua panel juga punya tombol di layar (cocok untuk sentuh; terbang: tombol Fly + Up/Down). Detail tiap panel: `docs/design/ui-panels.md`.
 
 ## Alur 5 menit pertama
 1. Tanam bibit Moonleaf di petak pulau sendiri (E) -> tunggu ±10 detik -> panen (E atau R).
@@ -25,8 +27,8 @@ Pelacak tujuan di kiri atas memandu 5 langkah ini.
 - Target pemain gratis 2,5 jam/hari: Immortal ±73 hari rencana; simulasi pemain teladan 81 ± 6 hari (`docs/design/balance-m11.md`, `m13-release-readiness.md`).
 - Tingkat tidak dijual dengan Robux.
 
-## Hub dan dunia
-Hub di tengah: kios bibit (utara-selatan), Sell Stand, alas patung King dan papan peringkat, gerbang Secret Realm (utara), titik Urat Roh yang berpindah, sarang di sela pulau (ayam, serigala; bangau dan naga di tingkat lebih tinggi). 8 pulau pemain melingkar dihubungkan jembatan; pulau sendiri memuat petak, tungku, altar tetas.
+## Hub dan dunia ("Lembah Sekte", M15)
+Hub di tengah (gazebo di atas alas King, kios bibit, Sell Stand, papan peringkat, gerbang Secret Realm di utara, titik Urat Roh yang berpindah) dikelilingi **sungai cincin**; 8 jembatan bertorii menuju 8 pulau pemain (petak, tungku, altar tetas). Dari pulau 1/3/5/7 ada **jalur batu berkelok** ke Hutan Liar tempat sarang ayam/bangau/serigala/naga: penjaga mengejar sepanjang jalur (menyerah 80 stud) dan **terlelap 15 dtk tiap menit** ("Zzz": saat terbaik mencuri). Di utara: **lubang Realm** (hanya lewat gerbang) dan **gunung** dengan **Paviliun Puncak** (meditasi Immortal x1,5). Bermeditasi bersama 2+ pemain lain dalam 8 stud memberi **resonansi** x1,15. Tingkat 6 membuka **terbang pedang** (F); binatang tetasan bisa dijadikan **pendamping** yang mengikuti (tombol "Companion" di altar). Detail: `docs/design/m15-world-gameplay.md`.
 
 ## Perintah uji (chat; hanya admin, di Studio semua)
 | Skenario | Perintah |
@@ -53,6 +55,12 @@ Perintah `/king*`, `/realm*`, `/season`, `/buy`, `/pass` hanya di Studio. Di ser
 7. **Season**: `/season 1 660`, klaim gratis, premium ditolak tanpa pass, `/pass SeasonPremium on`, klaim premium.
 8. **Dua pemain** (Test > Local Server): aura pemain lain, adegan terobosan, perebutan telur/Urat Roh.
 9. **Layar kecil**: perkecil jendela Studio atau Device Simulator; panel dan tombol harus muat (skala UI 0,5-1).
+10. **Peta M15** (belum pernah dilihat di Studio): jalan dari hub ke tiap pulau, jatuh ke sungai dan naik lewat ramp, jalur ke tiap sarang, coba memanjat tepi lubang Realm (harus gagal), naik gunung ke Puncak. Cek Output untuk galat Terrain.
+11. **Penjaga M15**: curi saat "Zzz" vs saat terjaga; lari sepanjang jalur sampai pulau; penjaga tidak tersangkut bukit.
+12. **Terbang**: `/tier 6 1`, tekan F; naik/turun; coba ambil telur saat terbang (ditolak); terbang ke lubang Realm (dipaksa mendarat); terbang di atas 128 stud (dipaksa turun); pemain lain melihat pedang.
+13. **Pendamping**: `/egg spirit_wolf 4 3`, tetas (`/hatchdone`), tombol Companion; pendamping mengikuti dan bercahaya (kelangkaan >= 4).
+14. **Resonansi/Puncak** (2+ pemain): 3 pemain duduk bersama -> label "Resonance"; `/tier 8 1` lalu meditasi di Puncak -> label "Mountain Peak".
+15. **Tanaman dan juice**: lihat 3 tahap tumbuh, kilau mutasi, teks "+Qi", kilat naik level, guncangan saat terobosan, penanda tutorial (`/tutorial 1`).
 
 ## Yang belum terbukti
-DataStore dan King lintas server di place yang dipublikasikan, pembelian Robux sungguhan, perangkat nyata, 2+ pemain asli untuk Urat Roh/King, suara dan model buatan sendiri. Daftar lengkap tugas Anda: `docs/release-checklist.md`.
+DataStore dan King lintas server di place yang dipublikasikan, pembelian Robux sungguhan, perangkat nyata, 2+ pemain asli untuk Urat Roh/King, suara dan model buatan sendiri, dan **seluruh M15** (peta Terrain, sungai, penjaga di jalur, terbang, pendamping, resonansi/Puncak, visual tanaman, juice; lihat `docs/design/m15-world-gameplay.md`). Daftar lengkap tugas Anda: `docs/release-checklist.md`.
