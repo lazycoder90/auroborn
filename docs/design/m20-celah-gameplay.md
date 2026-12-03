@@ -35,6 +35,13 @@ album (sama seperti musim 1-2).
 Gerbang hijau (stylua, selene, typecheck, Lune, rojo build, release_check 0 penghalang). Mutasi merah: pedang terpakai tanpa
 mengubah aura, klasifikasi baru/lama rotasi Vein, epoch musim bukan Senin (release_check).
 
+## Uji Studio 2 pemain (2026-12-03)
+Harness `tools/studio/m20_*_harness.luau` (skrip sementara dihapus): 14/14 lolos. Pedang belum dimiliki tidak terpasang; setelah
+dimiliki terpasang + atribut `SwordShape`; p2 tidak ikut berubah; id/jenis salah tidak mengubah pilihan; rig Needle dibangun saat terbang
+(panjang 9), klien p2 melihatnya (warna e1ebf5), rig hilang saat berhenti; p2 tanpa pilihan memakai bentuk bawaan (panjang 7); Season 3
+tingkat 10 premium memberi `sword:emberedge` (p2 tanpa pass tidak); jendela Realm 3 membangun zona Rime Spire (`gale_lily_1`) lalu
+kembali ke Frozen Lotus.
+
 ## BELUM terbukti
-Uji Studio (pedang terlihat saat terbang dan jejaknya, baris toko berganti, jendela Realm 3 dan Season 3 lewat `debugShiftDays`, rotasi Vein
-dengan 2+ pemain) belum dijalankan; sentuh/ponsel, suara nyata (slot kosong), DataStore nyata.
+Rotasi Spirit Vein hanya diuji matematika dan pembacaan kode (belum dengan 2+ pemain di titik); tampilan baris toko pedang dan jejak
+pedang tidak dilihat lewat tangkapan layar; suara nyata (slot kosong); sentuh/ponsel; DataStore nyata.
