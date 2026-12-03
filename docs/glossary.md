@@ -18,6 +18,8 @@
 | **Elder** | Admin server (slot ke-8): panel K, tidak ikut peringkat. |
 | **Cultivation King** | Pemenang bulanan: Qi aktivitas terbanyak bulan UTC itu (meditasi, binatang, pil, herbal mentah). Hadiah: gelar, mahkota, patung, lencana Former King. |
 | **Secret Realm** | Zona sementara tiap 14 hari (gerbang di hub); kumpulkan **Realm Token**, tukar dengan kosmetik permanen. |
+| **Merit** | Poin jasa pemain tingkat 5+ yang memberkahi pemula (meditasi dekat pemula tingkat <= 3); membuka aura Mentor (500) dan gelar Senior Mentor (2.000); tidak bisa ditukar Qi. |
+| **Album** | Koleksi tiga halaman (herbal x mutasi, binatang x kelangkaan, kosmetik hadiah); tonggak memberi Stone sekali dan gelar Collector. Tanpa Qi. |
 | **Season Pass** | Musim 28 hari, 30 tingkat, jalur gratis dan premium (game pass `SeasonPremium`); poin dari misi, login, terobosan. |
 | **Aura** | Efek visual per tingkat; kecerahan naik per level; tint dari kosmetik. Lihat `docs/design/auras.md`. |
 | **LOD aura** | Pengurangan detail aura menurut jarak dan perangkat (full / lite / none). |

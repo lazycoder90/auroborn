@@ -219,7 +219,7 @@ function RealmUi.start()
 				say(REASONS[result.reason] or "You cannot enter.", false)
 			end
 		elseif action == "realm_caught" then
-			say("The Frost Warden caught you!", false)
+			say(`The {result.warden or "Warden"} caught you!`, false)
 		elseif action == "realm_exchange" then
 			if result.ok then
 				say("Reward unlocked! Equip it in the Store (P).")

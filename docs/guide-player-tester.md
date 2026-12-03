@@ -13,6 +13,7 @@ Untuk pemilik yang bermain/menguji di Studio. Angka diambil dari `src/shared/Dat
 | **F** | terbang pedang (tingkat >= 6); **Space** naik, **Shift** turun (gamepad A / L2); W/A/S/D relatif kamera; masuk lubang Realm dari udara = dipindahkan ke hub (M15) |
 | **Esc** | menutup semua panel (M15) |
 | **Q / P / L / G / H** | Quests / Store / Ranking / Secret Realm / Season Pass |
+| **T / J** | Training (lintasan latihan) / Album koleksi |
 | **K** | panel Elder (admin) |
 Semua panel juga punya tombol di layar (cocok untuk sentuh; terbang: tombol Fly + Up/Down). Detail tiap panel: `docs/design/ui-panels.md`.
 

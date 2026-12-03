@@ -81,7 +81,7 @@ end
 function handlers.realmHeart()
 	local zone = Workspace.World:WaitForChild("SecretRealm")
 	local heart = zone:WaitForChild("heart")
-	local warden = zone:WaitForChild("FrostWarden")
+	local warden = zone:WaitForChild("Warden")
 	local away = ((heart.Position - warden.Position) * Vector3.new(1, 0, 1)).Unit
 	pivot(heart.Position - away * 11 + Vector3.new(0, 3, 0))
 	task.wait(0.4)

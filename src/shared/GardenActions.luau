@@ -3,6 +3,7 @@
 -- sehingga seluruh logika perubahan data bisa diuji di Lune. Server hanya membungkusnya dengan validasi
 -- input, jarak, laju, dan pengiriman hasil. Pemanggil bertanggung jawab memvalidasi tipe argumen.
 
+local AlbumMath = require(script.Parent.AlbumMath)
 local Config = require(script.Parent.Config)
 local GardenMath = require(script.Parent.GardenMath)
 local ItemKey = require(script.Parent.ItemKey)
@@ -10,6 +11,7 @@ local ItemKey = require(script.Parent.ItemKey)
 local GardenActions = {}
 
 export type Data = {
+	album: AlbumMath.State?, -- album koleksi (M15); nil pada data uji lama
 	spiritStones: number,
 	seeds: { [string]: number },
 	herbs: { [string]: number },
@@ -50,6 +52,7 @@ function GardenActions.harvest(data: Data, index: number, now: number): string?
 	local itemKey = ItemKey.make(plot.herbId, plot.sizeId, plot.mutationId)
 	data.herbs[itemKey] = math.min(Config.MaxItemCount, (data.herbs[itemKey] or 0) + 1)
 	data.plots[key] = nil
+	AlbumMath.noteHerb(data, plot.herbId, plot.mutationId)
 	return itemKey
 end
 

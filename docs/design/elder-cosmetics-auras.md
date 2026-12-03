@@ -11,7 +11,7 @@
 - Qi dari Elder (`source = "elder"`): tidak digandakan pengali dan **tidak dihitung di statistik peringkat**. "Admin tidak ikut peringkat" dituntaskan di M10 (`Admin.isListed` disaring di pembaca peringkat).
 
 ### Kosmetik
-- `Data/Cosmetics`: **8 warna aura + 6 gelar**. 5 warna + 4 gelar dijual sebagai 9 produk Robux sekali beli (`Cosmetic*`, id 0 sampai dibuat); 5 lainnya hadiah tanpa `productKey`: `frost` dan `frost_wanderer` (Secret Realm), `ember`, `moonstone`, `season_vanguard` (Season Pass premium). Katalog warna dengan gambar: `auras.md`.
+- `Data/Cosmetics`: **11 warna aura + 8 gelar** (sejak M15). 5 warna + 4 gelar dijual sebagai 9 produk Robux sekali beli (`Cosmetic*`, id 0 sampai dibuat); sisanya hadiah tanpa `productKey`: `frost`/`frost_wanderer` (Secret Realm Frozen Lotus Hollow), `emberheart`/`caldera_walker` (Ember Caldera), `ember`/`moonstone`/`season_vanguard` (Season 1 premium), `sunforge`/`ashveil`/`season_ember_knight` (Season 2 premium). Katalog warna dengan gambar: `auras.md`.
 - Kepemilikan permanen di `data.monetization.cosmetics.owned`, terpilih di `.aura` / `.title`. Pembelian idempoten (kedua kali tetap sukses, tanda terima tidak macet); prompt menolak yang sudah dimiliki. Equip lewat `EquipCosmetic(kind, id?)` (server memeriksa kepemilikan).
 - Server menyalin ke atribut Player `AuraTint` (hex) dan `Title` (teks dari data, bukan dari klien); klien menggambar tint pada aura dan gelar di atas kepala (`TitleDisplay`). Murni gaya.
 

@@ -158,6 +158,29 @@ function CultivationHud.start()
 	}, gui)
 	create("UICorner", { CornerRadius = UDim.new(0, 10) }, harvestButton)
 
+	local blessedLabel = create("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -190),
+		Size = UDim2.fromOffset(380, 20),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamMedium,
+		TextSize = 13,
+		TextColor3 = Theme.warnText,
+		TextStrokeTransparency = 0.6,
+		Text = "",
+		Visible = false,
+	}, gui)
+	local function updateBlessing()
+		local blessed = localPlayer:GetAttribute("Blessed") == true
+		local blessing = localPlayer:GetAttribute("Blessing") == true
+		blessedLabel.Visible = blessed or blessing
+		blessedLabel.Text = if blessed
+			then "Blessed by a senior: +25% meditation Qi"
+			else "Blessing a nearby novice: earning Merit"
+	end
+	localPlayer:GetAttributeChangedSignal("Blessed"):Connect(updateBlessing)
+	localPlayer:GetAttributeChangedSignal("Blessing"):Connect(updateBlessing)
+
 	local current: Snapshot? = nil
 
 	local function refresh()

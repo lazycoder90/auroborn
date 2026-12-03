@@ -3,6 +3,10 @@
 -- yang diperbaiki. NaN, tak hingga, negatif, ID asing, dan kunci rusak dibuang atau dibatasi.
 -- Mencegah data lama/rusak/diedit memuat angka sampah, dan mencegah NaN tersimpan.
 
+local BlessingData = require(script.Parent.Data.Blessing)
+local BlessingMath = require(script.Parent.BlessingMath)
+local AlbumData = require(script.Parent.Data.Album)
+local AlbumMath = require(script.Parent.AlbumMath)
 local Config = require(script.Parent.Config)
 local EggMath = require(script.Parent.EggMath)
 local Missions = require(script.Parent.Data.Missions)
@@ -16,6 +20,8 @@ local RoutineMath = require(script.Parent.RoutineMath)
 local SecretRealmMath = require(script.Parent.SecretRealmMath)
 local SeasonData = require(script.Parent.Data.Season)
 local SeasonMath = require(script.Parent.SeasonMath)
+local TrainingData = require(script.Parent.Data.Training)
+local TrainingMath = require(script.Parent.TrainingMath)
 local SecretRealms = require(script.Parent.Data.SecretRealms)
 local Furnace = require(script.Parent.Data.Furnace)
 local FurnaceMath = require(script.Parent.FurnaceMath)
@@ -536,6 +542,92 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 			end
 		end
 		data.season = clean
+	end
+	-- Lintasan latihan (M15): waktu terbaik dan peringkat dijepit ke rentang sah; peringkat harus konsisten dengan waktu terbaik.
+	do
+		local rawTraining: any = data.training
+		local clean = TrainingMath.newState()
+		if type(rawTraining) == "table" then
+			local best = rawTraining.best
+			if
+				type(best) == "number"
+				and best == best
+				and best >= TrainingData.MinRunSeconds
+				and best <= TrainingData.MaxRunSeconds
+			then
+				clean.best = best
+			end
+			clean.runs = math.min(InventorySanitize.amount(rawTraining.runs, 1e9), 1e9)
+			local rank = InventorySanitize.amount(rawTraining.rank, TrainingData.MaxRank)
+			clean.rank = math.min(math.floor(rank), TrainingMath.rankFor(clean.best))
+		end
+		data.training = clean
+	end
+	-- Berkah senior (M15): Merit dijepit; hadiah hanya yang sah dan konsisten dengan Merit (kosmetik yang sudah dimiliki tidak dicabut).
+	do
+		local raw: any = data.blessing
+		local clean = BlessingMath.newState()
+		if type(raw) == "table" then
+			clean.merit = math.floor(InventorySanitize.amount(raw.merit, BlessingData.MaxMerit))
+			clean.day = math.min(
+				math.floor(InventorySanitize.amount(raw.day, 1e9)),
+				RoutineMath.dayOf(os.time())
+			)
+			clean.dayMerit =
+				math.floor(InventorySanitize.amount(raw.dayMerit, BlessingData.DailyMeritCap))
+			if type(raw.rewards) == "table" then
+				for _, reward in BlessingData.Rewards do
+					if raw.rewards[reward.id] == true and clean.merit >= reward.merit then
+						clean.rewards[reward.id] = true
+					end
+				end
+			end
+		end
+		data.blessing = clean
+	end
+	-- Album koleksi (M15): hanya entri dan tonggak yang ada di katalog; lalu diisi dari inventaris yang ada (profil lama).
+	do
+		local rawAlbum: any = data.album
+		local clean = AlbumMath.newState()
+		local holder: any = { album = clean } -- noteHerb/noteBeast menerima pembungkus data
+		if type(rawAlbum) == "table" then
+			if type(rawAlbum.herbs) == "table" then
+				for herbId, variants in rawAlbum.herbs do
+					if type(herbId) == "string" and type(variants) == "table" then
+						for variant, flag in variants do
+							if flag == true and type(variant) == "string" then
+								AlbumMath.noteHerb(
+									holder,
+									herbId,
+									if variant == "normal" then nil else variant
+								)
+							end
+						end
+					end
+				end
+			end
+			if type(rawAlbum.beasts) == "table" then
+				for beastId, rarities in rawAlbum.beasts do
+					if type(beastId) == "string" and type(rarities) == "table" then
+						for rarity, flag in rarities do
+							local n = if type(rarity) == "string" then tonumber(rarity) else nil
+							if flag == true and n ~= nil then
+								AlbumMath.noteBeast(holder, beastId, n)
+							end
+						end
+					end
+				end
+			end
+			if type(rawAlbum.claimed) == "table" then
+				for _, milestone in AlbumData.Milestones do
+					if rawAlbum.claimed[milestone.id] == true then
+						clean.claimed[milestone.id] = true
+					end
+				end
+			end
+		end
+		data.album = clean
+		AlbumMath.backfill(data :: any)
 	end
 	local rawTutorial: any = data.tutorial
 	local step = if type(rawTutorial) == "table" then rawTutorial.step else nil

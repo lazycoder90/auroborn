@@ -24,9 +24,38 @@ Season.Points = {
 	breakthrough = 50,
 } :: { [string]: number }
 
+export type SeasonDef = {
+	id: string,
+	name: string,
+	cosmetics: { [number]: { kind: string, id: string } }, -- kosmetik premium per tingkat (10/20/30); tiap musim punya sendiri
+}
+
+-- Musim bergilir menurut daftar (28 hari tiap musim). Musim baru = satu entri di sini + kosmetik di Data/Cosmetics.
 Season.List = {
-	{ id = "season_1", name = "Season of the Frost Lotus" },
-} :: { { id: string, name: string } }
+	{
+		id = "season_1",
+		name = "Season of the Frost Lotus",
+		cosmetics = {
+			[10] = { kind = "aura", id = "ember" },
+			[20] = { kind = "title", id = "season_vanguard" },
+			[30] = { kind = "aura", id = "moonstone" },
+		},
+	},
+	{
+		id = "season_2",
+		name = "Season of the Ember Court",
+		cosmetics = {
+			[10] = { kind = "aura", id = "sunforge" },
+			[20] = { kind = "title", id = "season_ember_knight" },
+			[30] = { kind = "aura", id = "ashveil" },
+		},
+	},
+} :: { SeasonDef }
+
+Season.ById = {} :: { [string]: SeasonDef }
+for _, def in Season.List do
+	Season.ById[def.id] = def
+end
 
 -- Hadiah tiap tingkat. Gratis: Stone tiap tingkat, bibit tiap kelipatan 5. Premium: lebih banyak Stone + 3 kosmetik musiman.
 Season.Free = {} :: { [number]: Reward }
@@ -39,8 +68,18 @@ for tier = 1, Season.TierCount do
 	Season.Free[tier] = free
 	Season.Premium[tier] = { stones = 120 + 18 * tier }
 end
-Season.Premium[10].cosmetic = { kind = "aura", id = "ember" }
-Season.Premium[20].cosmetic = { kind = "title", id = "season_vanguard" }
-Season.Premium[30].cosmetic = { kind = "aura", id = "moonstone" }
+
+-- Hadiah satu tingkat pada musim tertentu: jalur gratis sama tiap musim; premium sama + kosmetik musim itu di tingkat 10/20/30.
+function Season.rewardFor(season: SeasonDef?, track: string, tier: number): Reward
+	if track == "free" then
+		return Season.Free[tier]
+	end
+	local base = Season.Premium[tier]
+	local cosmetic = if season then season.cosmetics[tier] else nil
+	if cosmetic == nil then
+		return base
+	end
+	return { stones = base.stones, seeds = base.seeds, cosmetic = cosmetic }
+end
 
 return Season

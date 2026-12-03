@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Blessing = require(script.Parent.Blessing)
 local Config = require(Shared.Config)
 local CultivationMath = require(Shared.CultivationMath)
 local Realms = require(Shared.Data.Realms)
@@ -296,6 +297,8 @@ end
 local function meditationTick()
 	autoMeditateTick()
 	local points, indexOf = meditatorPoints()
+	-- Berkah senior (M15): daftar meditator sah detik ini, lalu pemula yang diberkahi mendapat bonus (di bawah).
+	local valid: { Player } = {}
 	for player in meditating do
 		local data = PlayerData.get(player)
 		local seated = seatedHeight[player]
@@ -304,7 +307,17 @@ local function meditationTick()
 			and (player.Character == nil or seated.humanoid.Parent ~= player.Character)
 		if data == nil or breakingThrough[player] or characterChanged or not isStill(player) then
 			setMeditating(player, false)
-		elseif not CultivationMath.isReady(data) then
+		else
+			table.insert(valid, player)
+		end
+	end
+	Blessing.update(valid)
+	for _, player in valid do
+		local data = PlayerData.get(player)
+		if data == nil then
+			continue
+		end
+		if not CultivationMath.isReady(data) then
 			-- Qi penuh (level 10): tidak ada yang bisa ditambah, jadi tidak ada Qi/misi/lalu lintas replikasi.
 			-- M12: setelah MeditateFullSecondsPerDay detik meditasi dalam sehari UTC, hasil turun (pulih tiap hari).
 			local factor =
@@ -328,6 +341,16 @@ local function meditationTick()
 				factor
 			)
 			Cultivation.grantQi(player, meditationQiPerSecond(data.tier) * multiplier, "meditation")
+			local bonus = Blessing.noviceBonus(player)
+			if bonus > 0 then
+				-- Bonus berkah: 25% Qi meditasi dasar, tetap ikut pengali pemula/penguat seperti meditasinya (tanpa pengali Urat); sumber
+				-- "blessing" tidak masuk skor King.
+				Cultivation.grantQi(
+					player,
+					meditationQiPerSecond(data.tier) * factor * bonus,
+					"blessing"
+				)
+			end
 			Routine.record(player, "meditate", 1)
 		end
 	end

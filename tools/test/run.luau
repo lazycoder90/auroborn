@@ -4842,9 +4842,9 @@ do
 	end
 	check(premiumMore, "tiap tingkat: Stone premium > gratis")
 	check(
-		SnD.Premium[10].cosmetic ~= nil
-			and SnD.Premium[20].cosmetic ~= nil
-			and SnD.Premium[30].cosmetic ~= nil,
+		SnD.rewardFor(SnD.List[1], "premium", 10).cosmetic ~= nil
+			and SnD.rewardFor(SnD.List[1], "premium", 20).cosmetic ~= nil
+			and SnD.rewardFor(SnD.List[1], "premium", 30).cosmetic ~= nil,
 		"kosmetik premium di tingkat 10/20/30"
 	)
 
@@ -5101,6 +5101,7 @@ do
 		beast = "in",
 		pill = "in",
 		raw_herb = "in",
+		blessing = "out",
 		mission = "out",
 		login = "out",
 		offline = "out",
@@ -6546,6 +6547,8 @@ do
 		"FlightController",
 		"Hotbar",
 		"CultivationHud",
+		"TrainingUi",
+		"AlbumUi",
 	}
 	local offenders = {}
 	for _, name in UI_MODULES do
@@ -6833,6 +6836,536 @@ do
 	end
 	local badGet = pcall(PropsD.get, "nope")
 	check(not badGet, "Props.get: properti tidak ada -> error")
+end
+
+-- M15: realm kedua dan musim kedua (cukup berkas data)
+do
+	print("")
+	print("M15 realm #2 / musim #2")
+	local SRd = shared("Data/SecretRealms")
+	local SMr = shared("SecretRealmMath")
+	local SnDa = shared("Data/Season")
+	local SnMa = shared("SeasonMath")
+	local PMa = shared("ProductMath")
+	check(#SRd.List == 2 and SRd.List[1].id ~= SRd.List[2].id, "dua realm dengan id berbeda")
+	check(
+		SMr.windowByNo(1).realm.id == "frozen_lotus_hollow"
+			and SMr.windowByNo(2).realm.id == "ember_caldera"
+			and SMr.windowByNo(3).realm.id == "frozen_lotus_hollow",
+		"jendela bergilir antar dua realm"
+	)
+	check(#SMr.validateRealm(SRd.List[2]) == 0, "realm 2: hadiah valid")
+	local g2 = SRd.List[2].heart.guardian
+	check(
+		g2.chaseSpeed ~= nil
+			and g2.chaseSpeed < 16
+			and g2.chaseSpeed > SRd.GuardianChaseSpeed
+			and g2.reactionSeconds > SRd.GuardianReactionSeconds,
+		"realm 2: penjaga lebih cepat dari realm 1 tetapi lebih lambat dari pemain, reaksi lebih lambat"
+	)
+	local allIds = {}
+	for _, r in SRd.List do
+		for _, rw in r.rewards do
+			check(allIds[rw.id] == nil, `id hadiah unik: {rw.id}`)
+			allIds[rw.id] = true
+		end
+	end
+	check(
+		#SnDa.List == 2 and #SnMa.validate() == 0,
+		`dua musim; data konsisten ({table.concat(SnMa.validate(), "; ")})`
+	)
+	check(
+		SnDa.rewardFor(SnDa.List[1], "premium", 10).cosmetic.id
+			~= SnDa.rewardFor(SnDa.List[2], "premium", 10).cosmetic.id,
+		"kosmetik premium berbeda tiap musim"
+	)
+	check(SnDa.rewardFor(SnDa.List[2], "free", 10).cosmetic == nil, "jalur gratis tanpa kosmetik")
+	-- Klaim di musim 2 memberi kosmetik musim 2
+	local d =
+		{ season = SnMa.newState(), spiritStones = 0, seeds = {}, monetization = PMa.newState() }
+	local w2 = SnMa.windowByNo(2)
+	SnMa.award(d.season, w2, "breakthrough")
+	d.season.points = 60 * 10
+	local ok = SnMa.claim(d, w2.startsAt + 5, 10, "premium", true)
+	check(
+		ok
+			and d.monetization.cosmetics.owned["aura:sunforge"] == true
+			and d.monetization.cosmetics.owned["aura:ember"] == nil,
+		"musim 2: tingkat 10 premium memberi Sunforge, bukan Ember"
+	)
+	-- Rollover dari musim 2 ke 3 (daftar bergilir: musim 1 lagi) memakai hadiah musim LAMA
+	local d2 =
+		{ season = SnMa.newState(), spiritStones = 0, seeds = {}, monetization = PMa.newState() }
+	d2.season.seasonNo, d2.season.points = 2, 60 * 10
+	SnMa.rollover(d2, SnMa.windowByNo(3), true)
+	check(
+		d2.monetization.cosmetics.owned["aura:sunforge"] == true
+			and d2.monetization.cosmetics.owned["aura:ember"] == nil,
+		"rollover memakai hadiah musim yang berakhir (Sunforge), bukan musim baru"
+	)
+end
+
+-- M15: lintasan latihan
+do
+	print("")
+	print("Lintasan latihan")
+	local TM = shared("TrainingMath")
+	local TD = shared("Data/Training")
+	local ISt = shared("InventorySanitize")
+	local PMt = shared("ProductMath")
+	-- Geometri
+	local x1, z1 = TM.position(1)
+	local x2, z2 = TM.position(2)
+	check(approx(math.sqrt(x1 * x1 + z1 * z1), TD.Radius, 1e-9), "checkpoint 1 di radius lintasan")
+	check(
+		approx(math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2), TM.legLength(), 1e-9),
+		"panjang ruas = jarak antar checkpoint berurutan"
+	)
+	check(
+		#TM.order() == TD.Checkpoints and TM.order()[#TM.order()] == 1 and TM.order()[1] == 2,
+		"urutan: 2..N lalu kembali ke 1"
+	)
+	check(
+		TD.Radius < 35 and TD.PassRadius * 2 < TM.legLength(),
+		"lintasan di dalam hub; jari-jari lewat tidak menutupi ruas"
+	)
+	-- Peringkat
+	check(
+		TM.rankFor(25) == 0
+			and TM.rankFor(20) == 1
+			and TM.rankFor(16) == 2
+			and TM.rankFor(10.5) == 5
+			and TM.rankFor(8) == 5,
+		"rankFor: batas inklusif, makin cepat makin tinggi"
+	)
+	check(TM.rankFor(0 / 0) == 0 and TM.rankFor(-3) == 0, "rankFor: NaN/negatif = 0")
+	check(
+		approx(TM.agilityMultiplier(5), 1.1, 1e-9)
+			and TM.agilityMultiplier(99) == 1.1
+			and TM.agilityMultiplier(-4) == 1
+			and TM.agilityMultiplier(0 / 0) == 1,
+		"agility: +2%/peringkat, maks +10%"
+	)
+	-- Kelayakan: peringkat 5 harus mungkin pada kecepatan maksimum tanpa bonus, dan waktu minimum anti-teleport di bawahnya
+	local pathMin = (TM.legLength() - 2 * TD.PassRadius) * TD.Checkpoints
+	check(
+		pathMin / 16 < TD.RankSeconds[5],
+		`peringkat 5 ({TD.RankSeconds[5]} dtk) layak dicapai pada 16 stud/dtk (min lurus {string.format(
+			"%.1f",
+			pathMin / 16
+		)} dtk)`
+	)
+	check(
+		TD.MinRunSeconds <= pathMin / (16 * 1.1 * 1.2),
+		"MinRunSeconds tidak menolak lari sah tercepat (Agility + ramuan)"
+	)
+	-- Selesai
+	local st = TM.newState()
+	local r1 = TM.complete(st, 4)
+	check(
+		not r1.accepted and st.runs == 0 and st.best == 0,
+		"terlalu cepat (< MinRunSeconds) ditolak tanpa mengubah state"
+	)
+	local r2 = TM.complete(st, 18)
+	check(
+		r2.accepted
+			and r2.rank == 1
+			and r2.newRank
+			and r2.stones == TD.RankStones[1]
+			and st.best == 18,
+		"lari 18 dtk: peringkat 1, Stone peringkat 1"
+	)
+	local r3 = TM.complete(st, 19)
+	check(
+		r3.accepted and not r3.newRank and r3.stones == 0 and st.best == 18 and st.runs == 2,
+		"lebih lambat: terbaik tetap, tanpa Stone"
+	)
+	local r4 = TM.complete(st, 10.6)
+	check(
+		r4.rank == 4 and r4.stones == TD.RankStones[2] + TD.RankStones[3] + TD.RankStones[4],
+		"melompat ke peringkat 4: Stone semua peringkat yang dilewati"
+	)
+	local r5 = TM.complete(st, 10.6)
+	check(
+		r5.stones == 0 and not r5.newRank,
+		"peringkat yang sama lagi: tanpa Stone (tidak bisa diulang untuk Stone)"
+	)
+	check(
+		not TM.complete(st, 0 / 0).accepted and not TM.complete(st, 999).accepted,
+		"NaN dan di atas MaxRunSeconds ditolak"
+	)
+	-- Sanitasi
+	local keep = { training = { best = 12, rank = 3, runs = 9 } }
+	ISt.repair(keep)
+	check(
+		keep.training.best == 12 and keep.training.rank == 3 and keep.training.runs == 9,
+		"repair: data latihan sah dipertahankan"
+	)
+	local lie = { training = { best = 25, rank = 5, runs = -1 } }
+	ISt.repair(lie)
+	check(
+		lie.training.rank == 0 and lie.training.runs == 0,
+		"repair: peringkat tidak boleh lebih tinggi dari yang dibuktikan waktu terbaik"
+	)
+	local junk = { training = { best = 1, rank = 99, runs = 0 / 0 } }
+	ISt.repair(junk)
+	check(
+		junk.training.best == 0 and junk.training.rank == 0,
+		"repair: waktu terbaik mustahil (di bawah minimum) dibuang"
+	)
+	local none = {}
+	ISt.repair(none)
+	check(
+		none.training ~= nil and none.training.best == 0,
+		"repair: profil lama tanpa latihan diberi default"
+	)
+end
+
+-- M15: album koleksi
+do
+	print("")
+	print("Album koleksi")
+	local AM = shared("AlbumMath")
+	local AD = shared("Data/Album")
+	local GA = shared("GardenActions")
+	local EA = shared("EggActions")
+	local ISa = shared("InventorySanitize")
+	local PMa = shared("ProductMath")
+	local CosA = shared("Data/Cosmetics")
+
+	local function newData(): any
+		return {
+			album = AM.newState(),
+			spiritStones = 0,
+			herbs = {},
+			beasts = {},
+			plots = {},
+			eggs = {},
+			hatchery = {},
+			tier = 1,
+			monetization = PMa.newState(),
+		}
+	end
+
+	-- Katalog: 12 herbal x 6 varian, 15 kombinasi binatang, kosmetik yang tidak dijual (tanpa Collector)
+	check(#AM.entries("herbs") == 72, "halaman Herb: 12 herbal x (normal + 5 mutasi)")
+	check(
+		#AM.entries("beasts") == 15,
+		"halaman Beast: kelangkaan yang bisa muncul dari sarang (3+4+4+4)"
+	)
+	local free = 0
+	for _, a in CosA.AuraColors do
+		if a.productKey == nil then
+			free += 1
+		end
+	end
+	for _, t in CosA.Titles do
+		if t.productKey == nil then
+			free += 1
+		end
+	end
+	check(
+		#AM.entries("cosmetics") == free - 1,
+		"halaman Cosmetics: semua hadiah gratis kecuali Collector"
+	)
+	for _, m in AD.Milestones do
+		check(
+			m.stones > 0 and m.percent >= 1 and m.percent <= 100,
+			`tonggak {m.id}: Stone positif, persen 1-100`
+		)
+		check(
+			m.titleId == nil or CosA.TitleById[m.titleId] ~= nil,
+			`tonggak {m.id}: gelar ada di katalog`
+		)
+	end
+
+	-- Pencatatan lewat aksi nyata
+	local d = newData()
+	d.plots["1"] =
+		{ herbId = "moonleaf", plantedAt = 0, readyAt = 10, sizeId = 2, mutationId = "dewy" }
+	d.plots["2"] = { herbId = "moonleaf", plantedAt = 0, readyAt = 10, sizeId = 2 }
+	GA.harvest(d, 1, 100)
+	GA.harvest(d, 2, 100)
+	check(
+		AM.found(d, "herbs", "moonleaf|dewy") and AM.found(d, "herbs", "moonleaf|normal"),
+		"panen mencatat herbal normal dan bermutasi"
+	)
+	check(
+		not AM.found(d, "herbs", "moonleaf|umbral"),
+		"mutasi yang belum pernah dipanen tidak tercatat"
+	)
+	d.plots["3"] =
+		{ herbId = "moonleaf", plantedAt = 0, readyAt = 1000, sizeId = 2, mutationId = "umbral" }
+	GA.harvest(d, 3, 100)
+	check(not AM.found(d, "herbs", "moonleaf|umbral"), "panen yang belum siap tidak mencatat")
+	AM.noteHerb(d, "moonleaf", "bukan_mutasi")
+	AM.noteHerb(d, "herbal_palsu", nil)
+	check(
+		not AM.found(d, "herbs", "moonleaf|bukan_mutasi"),
+		"id mutasi/herbal tidak dikenal diabaikan"
+	)
+	d.hatchery["1"] =
+		{ egg = { beastId = "spirit_wolf", rarity = 3, sizeId = 1 }, startedAt = 0, readyAt = 5 }
+	EA.collect(d, 1, 10)
+	check(AM.found(d, "beasts", "spirit_wolf|3"), "tetas mencatat binatang dan kelangkaannya")
+	AM.noteBeast(d, "spirit_wolf", 6)
+	check(
+		not AM.found(d, "beasts", "spirit_wolf|6"),
+		"kelangkaan yang tidak ada di sarangnya diabaikan"
+	)
+	check(
+		GA.harvest({ plots = {}, herbs = {}, seeds = {}, spiritStones = 0 } :: any, 1, 1) == nil,
+		"data uji lama tanpa album tetap jalan"
+	)
+
+	-- Persentase dan klaim
+	local ok1, r1 = AM.claim(d, "herbs_25")
+	check(not ok1 and r1 == "not_reached", "klaim sebelum tercapai ditolak")
+	for i, e in AM.entries("herbs") do
+		if i <= 18 then
+			local id, variant = string.match(e, "^(.-)|(.*)$")
+			AM.noteHerb(d, id, if variant == "normal" then nil else variant)
+		end
+	end
+	check(AM.percent(d, "herbs") >= 25, "18 dari 72 herbal = 25%")
+	local ok2, _, stones2 = AM.claim(d, "herbs_25")
+	check(ok2 and stones2 == 200 and d.spiritStones == 200, "klaim tercapai: Stone masuk sekali")
+	local ok3, r3 = AM.claim(d, "herbs_25")
+	check(
+		not ok3 and r3 == "already" and d.spiritStones == 200,
+		"klaim ganda ditolak, Stone tidak bertambah"
+	)
+	check(select(2, AM.claim(d, 123)) == "bad_request", "id bukan string ditolak")
+	check(select(2, AM.claim(d, "tidak_ada")) == "unknown", "id tonggak tidak dikenal ditolak")
+	check(
+		select(2, AM.claim({ spiritStones = 0 } :: any, "herbs_25")) == "no_data",
+		"tanpa album: no_data"
+	)
+
+	-- Collector: semua halaman >= 50%
+	local c = newData()
+	for _, page in { "herbs", "beasts" } do
+		local list = AM.entries(page)
+		for i = 1, math.ceil(#list / 2) do
+			local id, variant = string.match(list[i], "^(.-)|(.*)$")
+			if page == "herbs" then
+				AM.noteHerb(c, id, if variant == "normal" then nil else variant)
+			else
+				AM.noteBeast(c, id, tonumber(variant) :: number)
+			end
+		end
+	end
+	check(
+		select(2, AM.claim(c, "collector")) == "not_reached",
+		"Collector belum bisa tanpa halaman Cosmetics"
+	)
+	local cos = AM.entries("cosmetics")
+	for i = 1, math.ceil(#cos / 2) do
+		c.monetization.cosmetics.owned[cos[i]] = true
+	end
+	local okc, _, stonesc, titlec = AM.claim(c, "collector")
+	check(
+		okc
+			and stonesc == 1000
+			and titlec == "collector"
+			and c.monetization.cosmetics.owned["title:collector"] == true,
+		"Collector: Stone + gelar kosmetik"
+	)
+	check(
+		AM.progress(c, "cosmetics") == math.ceil(#cos / 2),
+		"gelar Collector tidak dihitung di halaman Cosmetics"
+	)
+	local capd = newData()
+	capd.spiritStones = shared("Config").MaxStones
+	for _, e in AM.entries("herbs") do
+		local id, variant = string.match(e, "^(.-)|(.*)$")
+		AM.noteHerb(capd, id, if variant == "normal" then nil else variant)
+	end
+	AM.claim(capd, "herbs_100")
+	check(capd.spiritStones == shared("Config").MaxStones, "Stone dijepit ke batas aman")
+
+	-- Sanitasi: buang entri palsu, pertahankan sah, isi dari inventaris lama
+	local dirty: any = {
+		album = {
+			herbs = { moonleaf = { normal = true, hantu = true }, palsu = { normal = true } },
+			beasts = { spirit_wolf = { ["3"] = true, ["9"] = true } },
+			claimed = { herbs_25 = true, palsu = true },
+		},
+		herbs = { ["dewgrass|1|crimson"] = 2 },
+		beasts = { { beastId = "spirit_chicken", rarity = 1, sizeId = 1, hatchedAt = 0 } },
+	}
+	ISa.repair(dirty)
+	check(
+		AM.found(dirty, "herbs", "moonleaf|normal")
+			and not AM.found(dirty, "herbs", "moonleaf|hantu"),
+		"repair: entri sah dipertahankan, palsu dibuang"
+	)
+	check(
+		dirty.album.herbs.palsu == nil and not AM.found(dirty, "beasts", "spirit_wolf|9"),
+		"repair: herbal/kelangkaan palsu dibuang"
+	)
+	check(
+		dirty.album.claimed.herbs_25 == true and dirty.album.claimed.palsu == nil,
+		"repair: hanya tonggak sah yang terklaim"
+	)
+	check(
+		AM.found(dirty, "herbs", "dewgrass|crimson")
+			and AM.found(dirty, "beasts", "spirit_chicken|1"),
+		"repair: profil lama diisi dari inventaris"
+	)
+	local old: any = {}
+	ISa.repair(old)
+	check(
+		old.album ~= nil and old.album.claimed ~= nil,
+		"repair: profil tanpa album diberi default"
+	)
+end
+
+-- M15: berkah senior
+do
+	print("")
+	print("Berkah senior")
+	local BM = shared("BlessingMath")
+	local BD = shared("Data/Blessing")
+	local CosB = shared("Data/Cosmetics")
+	local ISb = shared("InventorySanitize")
+	local PMb = shared("ProductMath")
+
+	check(
+		BD.SeniorMinTier > BD.NoviceMaxTier,
+		"peran tidak tumpang tindih: pemberi di atas penerima"
+	)
+	check(
+		BM.isSenior(5)
+			and not BM.isSenior(4)
+			and BM.isNovice(3)
+			and not BM.isNovice(4)
+			and not BM.isNovice(0),
+		"peran menurut tingkat (5+ senior, 1-3 pemula, 4 tidak keduanya)"
+	)
+	check(
+		BM.inRange(0, 0, BD.Radius, 0) and not BM.inRange(0, 0, BD.Radius + 0.01, 0),
+		"jarak: tepat di radius masuk, sedikit di luar tidak"
+	)
+	check(
+		BM.inRange(0, 0, 21, 21) and not BM.inRange(0, 0, 22, 22),
+		"jarak datar memakai diagonal (x dan z)"
+	)
+	check(
+		not BM.inRange(0, 0, 0 / 0, 0) and not BM.inRange(0, 0, math.huge, 0),
+		"jarak NaN/tak hingga: di luar"
+	)
+	-- Hadiah: tetap, kosmetik ada di katalog, tidak dijual
+	for _, r in BD.Rewards do
+		local ok = if r.kind == "aura"
+			then CosB.AuraById[r.cosmeticId] ~= nil
+			else CosB.TitleById[r.cosmeticId] ~= nil
+		check(ok, `hadiah {r.id}: kosmetik ada di katalog`)
+	end
+	check(
+		CosB.AuraById.mentor.productKey == nil and CosB.TitleById.mentor.productKey == nil,
+		"kosmetik Mentor tidak dijual"
+	)
+	check(
+		BD.Rewards[1].merit == 500 and BD.Rewards[2].merit == 2000,
+		"hadiah di 500 dan 2000 Merit"
+	)
+	check(
+		BD.Rewards[2].merit > BD.DailyMeritCap,
+		"hadiah 2000 butuh lebih dari satu hari (batas harian)"
+	)
+
+	-- Merit: batas harian, pergantian hari, nilai buruk
+	local st = BM.newState()
+	check(BM.award(st, 100, 1) == 1 and st.merit == 1 and st.dayMerit == 1, "1 detik = 1 Merit")
+	check(
+		BM.award(st, 100, 0 / 0) == 0 and BM.award(st, 100, -5) == 0 and BM.award(st, 100, 0) == 0,
+		"detik NaN/negatif/nol: 0"
+	)
+	local capSt = BM.newState()
+	local total = 0
+	for _ = 1, BD.DailyMeritCap + 500 do
+		total += BM.award(capSt, 100, 1)
+	end
+	check(
+		total == BD.DailyMeritCap and capSt.merit == BD.DailyMeritCap,
+		"Merit berhenti di batas harian"
+	)
+	check(BM.award(capSt, 101, 1) == 1 and capSt.dayMerit == 1, "hari UTC baru: batas harian pulih")
+	check(
+		BM.award(capSt, 100, 1) == 1,
+		"hari mundur dianggap hari lain (reset), tidak ada celah merugikan"
+	)
+	local huge = BM.newState()
+	huge.merit = BD.MaxMerit
+	check(BM.award(huge, 1, 100) == 0 and huge.merit == BD.MaxMerit, "total Merit dijepit MaxMerit")
+
+	-- Hadiah diberikan sekali per ambang
+	local mon = PMb.newState()
+	local rs = BM.newState()
+	rs.merit = 499
+	check(
+		#BM.grantRewards(rs, mon) == 0 and next(mon.cosmetics.owned) == nil,
+		"499 Merit: belum ada hadiah"
+	)
+	rs.merit = 500
+	local g1 = BM.grantRewards(rs, mon)
+	check(
+		#g1 == 1 and g1[1] == "mentor_500" and mon.cosmetics.owned["aura:mentor"] == true,
+		"500 Merit: aura Mentor"
+	)
+	check(#BM.grantRewards(rs, mon) == 0, "hadiah tidak diberikan dua kali")
+	rs.merit = 2500
+	local g2 = BM.grantRewards(rs, mon)
+	check(
+		#g2 == 1 and mon.cosmetics.owned["title:mentor"] == true,
+		"2000 Merit: gelar Senior Mentor"
+	)
+	local both = BM.newState()
+	both.merit = 5000
+	check(
+		#BM.grantRewards(both, PMb.newState()) == 2,
+		"melompati ambang: semua hadiah yang terlewat diberikan"
+	)
+
+	-- Sanitasi
+	local ok1: any =
+		{ blessing = { merit = 600, day = 5, dayMerit = 10, rewards = { mentor_500 = true } } }
+	ISb.repair(ok1)
+	check(
+		ok1.blessing.merit == 600 and ok1.blessing.rewards.mentor_500 == true,
+		"repair: data sah dipertahankan"
+	)
+	local lie: any = { blessing = { merit = 100, rewards = { mentor_2000 = true, palsu = true } } }
+	ISb.repair(lie)
+	check(
+		next(lie.blessing.rewards) == nil,
+		"repair: hadiah yang tidak didukung Merit atau tidak dikenal dibuang"
+	)
+	local junk: any =
+		{ blessing = { merit = 0 / 0, day = math.huge, dayMerit = -9, rewards = "x" } }
+	ISb.repair(junk)
+	check(
+		junk.blessing.merit == 0 and junk.blessing.dayMerit == 0 and junk.blessing.day <= 1e9,
+		"repair: angka rusak dijepit"
+	)
+	local clamp: any = { blessing = { merit = 1e12, dayMerit = 1e9 } }
+	ISb.repair(clamp)
+	check(
+		clamp.blessing.merit == BD.MaxMerit and clamp.blessing.dayMerit == BD.DailyMeritCap,
+		"repair: Merit dan Merit harian dijepit"
+	)
+	local none: any = {}
+	ISb.repair(none)
+	check(none.blessing ~= nil and none.blessing.merit == 0, "repair: profil lama diberi default")
+
+	-- Server: bonus berkah lewat sumber "blessing" (di luar skor King), ikut pengali pemula/penguat seperti meditasinya
+	local cult = fs.readFile("src/server/Cultivation.luau")
+	check(
+		string.find(cult, '"blessing"', 1, true) ~= nil
+			and string.find(cult, "blessing = true", 1, true) == nil,
+		"Cultivation: sumber blessing ada dan ikut pengali meditasi (tidak di daftar tanpa pengali)"
+	)
 end
 
 print("")

@@ -4,6 +4,8 @@
 -- naikkan `dataVersion` dan tulis migrasinya di PlayerData/init.luau.
 
 local Shared = game:GetService("ReplicatedStorage").Shared
+local AlbumMath = require(Shared.AlbumMath)
+local BlessingMath = require(Shared.BlessingMath)
 local Config = require(Shared.Config)
 local EggActions = require(Shared.EggActions)
 local FurnaceActions = require(Shared.FurnaceActions)
@@ -12,6 +14,7 @@ local ProductMath = require(Shared.ProductMath)
 local RoutineActions = require(Shared.RoutineActions)
 local SecretRealmMath = require(Shared.SecretRealmMath)
 local SeasonMath = require(Shared.SeasonMath)
+local TrainingMath = require(Shared.TrainingMath)
 
 export type Plot = GardenMath.Plot
 export type Brew = FurnaceActions.Brew
@@ -65,6 +68,9 @@ export type Data = {
 	routine: Routine, -- login beruntun, misi harian/mingguan
 	realm: SecretRealmMath.State, -- token dan hadiah Secret Realm (M12)
 	season: SeasonMath.State, -- poin dan hadiah Season Pass (M12)
+	blessing: BlessingMath.State, -- Merit berkah senior dan hadiah yang sudah diberikan (M15)
+	album: AlbumMath.State, -- album koleksi: penemuan dan tonggak yang diklaim (M15)
+	training: TrainingMath.State, -- waktu terbaik dan peringkat Agility (M15)
 	tutorial: { step: number }, -- alur 5 menit pertama (6 = selesai)
 
 	-- Waktu
@@ -108,6 +114,9 @@ local Template: Data = {
 	routine = RoutineActions.newRoutine(),
 	realm = SecretRealmMath.newState(),
 	season = SeasonMath.newState(),
+	blessing = BlessingMath.newState(),
+	album = AlbumMath.newState(),
+	training = TrainingMath.newState(),
 	tutorial = { step = 1 },
 
 	createdAt = 0,

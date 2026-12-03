@@ -104,4 +104,4 @@ Saran thumbnail: tangkapan layar aura tingkat 8 + patung King di hub (alur untuk
 - Pertimbangan sebelum publik: nama final, ikon/thumbnail, uji beli, uji persistensi, penyeimbangan (keputusan di `docs/design/balance-m11.md`).
 
 ## 8. Yang sengaja tertunda
-Album koleksi (termasuk realm yang sudah pensiun), berkah senior, lintasan latihan, suara dan model buatan sendiri, konsol.
+Suara dan model buatan sendiri, konsol.
