@@ -41,7 +41,20 @@ local function setup(posS, posN, medS, medN)
 	novice:SetAttribute("HPos", posN)
 	senior:SetAttribute("HMed", medS)
 	novice:SetAttribute("HMed", medN)
-	task.wait(3) -- beri waktu klien pindah dan mulai/berhenti meditasi
+	-- Tunggu sampai klien benar-benar pindah dan meditasinya sesuai (klien dingin bisa lambat; maks 25 dtk), lalu 1 dtk agar tick stabil.
+	local function placed(p, pos, med)
+		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		return root ~= nil
+			and (root.Position - pos).Magnitude < 3
+			and (p:GetAttribute("Meditating") == true) == med
+	end
+	local t0 = os.clock()
+	while
+		not (placed(senior, posS, medS) and placed(novice, posN, medN)) and os.clock() - t0 < 25
+	do
+		task.wait(0.25)
+	end
+	task.wait(1)
 end
 local function window(seconds)
 	local q0, m0 = dn.stats.qiGainedTotal, ds.blessing.merit

@@ -117,13 +117,18 @@ local mound = Workspace.World:FindFirstChild("NestMound_spirit_chicken", true)
 local eggs0 = mound and mound:GetAttribute("Eggs")
 check("sarang ayam awal 4 telur", eggs0 == 4, eggs0)
 phase("egg")
-task.wait(3)
-local eggsAfterTake = mound and mound:GetAttribute("Eggs")
-local carrying = 0
-for _, p in ps do
-	if p:GetAttribute("CarryingEgg") then
-		carrying += 1
+-- Sejak M15 penjaga bisa menangkap dalam hitungan detik: ambil cuplikan secepatnya (polling 0,1 dtk, maks 8 dtk) sampai kedua pemain membawa telur.
+local carrying, eggsAfterTake = 0, nil
+local tEgg = os.clock()
+while carrying < 2 and os.clock() - tEgg < 8 do
+	task.wait(0.1)
+	carrying = 0
+	for _, p in ps do
+		if p:GetAttribute("CarryingEgg") then
+			carrying += 1
+		end
 	end
+	eggsAfterTake = mound and mound:GetAttribute("Eggs")
 end
 check("telur: dua pemain masing-masing membawa 1", carrying == 2, carrying)
 check("telur: sarang tersisa 2", eggsAfterTake == 2, eggsAfterTake)
