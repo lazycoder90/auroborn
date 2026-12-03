@@ -26,6 +26,16 @@ penuh setelah masuk ulang (dicatat di UI).
 Gerbang hijau (stylua, selene, typecheck, Lune, rojo build); mutasi membuktikan merah untuk: kode dipakai dua kali,
 batas bawah `menuFit`, pembulatan langkah pengaturan, daftar kode di shared.
 
+## Uji Studio (2026-12-03)
+Satu pemain (Rojo tersambung, kode M19 tersinkron): layar muat hilang (`AuroReady` true, `LoadingScreen` tidak tersisa); panel Settings
+terbuka dengan tombol O (tangkapan layar: 6 setelan + bagian Redeem code, kolom menu 10 tombol muat, `FitScale` 1);
+`SetSetting` dari klien tersimpan di server, nilai besar dijepit ke 1, tipe salah/kunci asing/NaN diabaikan; `RedeemCode` kode
+salah -> `unknown`, ke-5 salah -> `slow_down`.
+Dua pemain (`ExecuteMultiplayerTestAsync(2)`, harness `m19`, skrip sementara dihapus): 11/11 lolos: kode sekali per akun, akun lain
+boleh memakai kode yang sama, `already` pada percobaan kedua, `slow_down` tidak menahan pemain lain, setelan p1 tidak mengubah p2,
+tipe salah dan kunci asing diabaikan.
+
 ## BELUM terbukti
-Uji Studio satu pemain (panel, tangkapan layar, loading hilang) dan 2 pemain (harness `tools/studio/m19_*_harness.luau`:
-kode sekali per akun, setelan independen) belum dijalankan; sentuh/ponsel nyata, gamepad fisik, buta warna nyata, DataStore nyata.
+Mutasi pada harness tidak dijalankan; daftar kode server kosong (harness menyisipkan kode uji sementara, jalur "kode sah" lewat UI
+tidak diklik); tombol +/- dan fokus gamepad tidak diklik di Studio; sentuh/ponsel nyata, gamepad fisik, buta warna nyata,
+DataStore nyata; layar sempit hanya diuji lewat matematika (`menuFit`), bukan viewport kecil.
