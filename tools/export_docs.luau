@@ -143,5 +143,11 @@ local result = { Config = clean(shared("Config"), 0) }
 for _, name in MODULES do
 	result[name] = clean(shared(`Data/{name}`), 0)
 end
+result.Map = clean(
+	require("./map_export")(shared, function(path: string)
+		return fs.readFile(path)
+	end),
+	0
+)
 fs.writeFile(process.args[1] or "docs/playground/data.json", serde.encode("json", result))
 print("ok")

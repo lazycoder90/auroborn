@@ -4,6 +4,7 @@
 |---|---|
 | **Mulai di sini**: apa game ini, cara menjalankan, perintah verifikasi | `../README.md` |
 | **Playground interaktif** (data semua sistem, kalkulator, galeri aura 2D + foto asli) | `docs/playground/index.html` (lokal), dibangun dengan `./tools/build_playground.sh` dari `src/shared/Data` |
+| **Playground Peta** (tampak atas Lembah Sekte: klik item = nama, nama instance Workspace, deskripsi, sumber data; seret/ubah angka lalu "Salin perubahan" untuk ditempel ke Claude) | `docs/playground/map.html` (lokal), dibangun oleh `./tools/build_playground.sh` dari `WorldMath` asli lewat `tools/map_export.luau` |
 | Cara bermain dan menguji (kontrol, perintah uji, skenario) | `docs/guide-player-tester.md` |
 | Glosarium istilah | `docs/glossary.md` |
 | Daftar tugas rilis (yang butuh place, perangkat, Robux, aset Anda) | `docs/release-checklist.md` |
@@ -42,3 +43,5 @@ Struktur seragam: Status, Aturan, Kontrak (remote), Terbukti di Studio, Belum te
 | `m16-review-followup.md` | tindak lanjut tinjauan pemilik: sisa waktu petak, lantai polos, hotbar 1-0, terobosan lewat pil + melayang, UI modern (UiKit.Theme), rig binatang bersendi, properti primitif (M16) |
 
 Mengubah angka di `src/shared/Data`? Jalankan `./tools/build_playground.sh`, lalu buka `docs/playground/index.html` di browser.
+
+Menata ulang peta: buka `docs/playground/map.html`, seret item bertanda "bisa diseret" (hutan sarang lewat sudut, gunung, lubang Realm, gerbang Realm, titik Urat Roh, lintasan latihan) atau ubah angka di panel kanan, tekan "Salin perubahan", tempel ke Claude. Claude menerapkan ke `WorldLayout.luau` (dan berkas data terkait), menjalankan gerbang proyek + tes Lune (tes yang memutuskan layak atau tidak), lalu membangun ulang playground. Item yang posisinya masih di-hardcode di server (kios, lapak, isi pulau, plaza King, hub) tampil terkunci dengan sumbernya; memindahkannya ke data adalah keputusan desain terpisah. Halaman tidak memeriksa aturan peta dan tampilan geser hanya pratinjau: bentuk turunan (jalur, bukit, dekor) ditandai usang sampai dibangun ulang.

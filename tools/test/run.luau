@@ -5741,6 +5741,37 @@ do
 		WM.distance(gate, { x = 0, z = 0 }) < L.hub.radius and not WM.pointOnBridge(L, gate, 2),
 		"gerbang Realm di hub, > 6 dari jembatan"
 	)
+	check(
+		string.find(fs.readFile("src/server/SecretRealm.luau"), "WorldLayout.realmGate.x", 1, true)
+			~= nil,
+		"server gerbang Realm membaca WorldLayout.realmGate (bukan angka kembar)"
+	)
+
+	-- Ekspor peta playground: berjalan, tiap item lengkap, dan salinan posisi hardcode server belum usang
+	-- (tools/map_export.luau `expect` gagal bila literal di World.luau/KingPlaza.luau berubah).
+	local map = require("../map_export")(shared, function(path: string)
+		return fs.readFile(path)
+	end)
+	local complete = true
+	for _, item in map.items do
+		if
+			not (
+				item.id
+				and item.name
+				and item.desc
+				and item.instance
+				and item.source
+				and item.shape
+				and item.layer
+			)
+		then
+			complete = false
+		end
+	end
+	check(
+		#map.items > 150 and complete,
+		`playground peta: {#map.items} item, semua bernama + deskripsi + instance + sumber`
+	)
 end
 
 ------------------------------------------------------------------ MeditationPose

@@ -17,6 +17,7 @@ local Config = require(Shared.Config)
 local Cosmetics = require(Shared.Data.Cosmetics)
 local ItemKey = require(Shared.ItemKey)
 local Remotes = require(Shared.Remotes)
+local WorldLayout = require(Shared.Data.WorldLayout)
 local SecretRealmMath = require(Shared.SecretRealmMath)
 local SecretRealms = require(Shared.Data.SecretRealms)
 local Limiter = require(script.Parent.Limiter)
@@ -29,7 +30,7 @@ SecretRealm.isBusy = function(_player: Player): boolean
 	return false
 end
 
-local GATE_POSITION = Vector3.new(10.7, 0, -25.9) -- di sela dua jembatan, tepi hub utara
+local GATE_POSITION = Vector3.new(WorldLayout.realmGate.x, 0, WorldLayout.realmGate.z) -- di sela dua jembatan, tepi hub utara (data: WorldLayout.realmGate)
 local HUB_RETURN = Vector3.new(0, 4, 9)
 local WINDOW_POLL_SECONDS = 30
 

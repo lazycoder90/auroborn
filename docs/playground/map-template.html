@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auroborn: Playground Peta Lembah Sekte</title>
+<style>
+/* Tampak atas 2D dari data peta (WorldMath asli). Tanpa jaringan, tanpa pustaka. Dibangun oleh tools/build_playground.sh. */
+:root {
+  --bg: #f5f6f4; --panel: #fff; --panel2: #eceeea; --line: #d6dad3; --fg: #1b2420; --muted: #5d6b63;
+  --jade: #1f7a5c; --jade-soft: #d8efe5; --gold: #8a6a12; --gold-soft: #f3e7bd; --red: #b23a2e; --red-soft: #f6dcd8;
+  --map: #e9efe4; --water: #bcd8ea; --grass: #cfe0c3;
+  --font: system-ui, "Segoe UI", sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1513; --panel: #151f1c; --panel2: #1b2723; --line: #28372f; --fg: #e4ece7; --muted: #92a69b;
+    --jade: #4fd1a0; --jade-soft: #173a2e; --gold: #e6c35a; --gold-soft: #3a3115; --red: #ef7c6d; --red-soft: #43211d;
+    --map: #17211d; --water: #1f3f55; --grass: #223226; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.5 var(--font); display: grid; grid-template-rows: auto 1fr; }
+header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 16px; margin: 0; }
+header .hint { color: var(--muted); font-size: 12px; flex: 1; min-width: 200px; }
+header a { color: var(--jade); font-size: 13px; }
+button { font: inherit; padding: 5px 11px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); border-radius: 6px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--jade); }
+button.primary { background: var(--jade); color: #fff; border-color: var(--jade); }
+button:disabled { opacity: .45; cursor: default; }
+.app { display: grid; grid-template-columns: 250px minmax(0, 1fr) 340px; min-height: 0; }
+aside { overflow: auto; background: var(--panel); min-height: 0; }
+aside.left { border-right: 1px solid var(--line); }
+aside.right { border-left: 1px solid var(--line); }
+.pad { padding: 10px 12px; }
+input[type=search], input[type=number] { font: inherit; width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.layers label { display: flex; gap: 6px; align-items: center; padding: 1px 0; cursor: pointer; }
+.sw { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex: none; }
+.list h4 { margin: 12px 0 3px; font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.list button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 2px 6px; border-radius: 4px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list button:hover { background: var(--panel2); }
+.list button.on { background: var(--jade-soft); color: var(--jade); font-weight: 600; }
+.list button.chg::after { content: " ●"; color: var(--gold); }
+#stage { position: relative; min-height: 0; background: var(--map); overflow: hidden; touch-action: none; }
+#svg { width: 100%; height: 100%; display: block; cursor: grab; }
+#svg.panning { cursor: grabbing; }
+#svg .it { cursor: pointer; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+#svg .it * { vector-effect: non-scaling-stroke; }
+#svg .it.drag { cursor: move; }
+#svg .it:hover { filter: brightness(1.12); stroke-width: 2px; }
+#svg .it.sel { stroke: var(--gold) !important; stroke-width: 3px !important; }
+#svg .it.stale { stroke-dasharray: 5 4; opacity: .35; }
+#svg .it.changed { stroke: var(--gold); stroke-width: 2px; }
+#svg .ghost { fill: none; stroke: var(--muted); stroke-dasharray: 3 3; stroke-width: 1px; vector-effect: non-scaling-stroke; pointer-events: none; opacity: .7; }
+#svg .grid line { stroke: var(--line); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+#svg .grid text { fill: var(--muted); font: 10px var(--mono); }
+#coords { position: absolute; left: 8px; bottom: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font: 12px var(--mono); pointer-events: none; }
+#compass { position: absolute; right: 10px; top: 8px; font: 600 12px var(--mono); color: var(--muted); pointer-events: none; text-align: center; }
+.zoombar { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
+h2 { font-size: 17px; margin: 0 0 2px; }
+.badge { display: inline-block; font: 600 11px var(--mono); padding: 1px 7px; border-radius: 10px; margin: 0 4px 4px 0; }
+.b-ok { background: var(--jade-soft); color: var(--jade); }
+.b-lock { background: var(--red-soft); color: var(--red); }
+.b-warn { background: var(--gold-soft); color: var(--gold); }
+dl { margin: 8px 0; display: grid; grid-template-columns: 78px 1fr; gap: 4px 8px; }
+dt { color: var(--muted); font-size: 12px; }
+dd { margin: 0; word-break: break-word; }
+code { font: 12px var(--mono); background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
+.param { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; margin: 7px 0; }
+.param .row { display: flex; gap: 6px; align-items: center; }
+.param .row input { width: 90px; }
+.param small { color: var(--muted); display: block; }
+.param.changed { border-color: var(--gold); background: var(--gold-soft); }
+.note { background: var(--panel2); border-radius: 8px; padding: 7px 10px; margin: 8px 0; font-size: 13px; }
+.changes { border-top: 1px solid var(--line); }
+.changes pre { font: 11px/1.45 var(--mono); background: var(--panel2); padding: 8px; border-radius: 6px; white-space: pre-wrap; max-height: 190px; overflow: auto; margin: 6px 0; }
+.bar { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 980px) { .app { grid-template-columns: 1fr; grid-template-rows: 50vh auto auto; } aside.left { order: 3; } aside.right { order: 2; border-left: 0; } #stage { order: 1; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Playground Peta "Lembah Sekte"</h1>
+  <span class="hint">Klik item untuk detail. Seret item bertanda "bisa diseret" atau ubah angkanya, lalu "Salin perubahan" dan tempel ke Claude. Tampak atas: utara (-Z) di atas.</span>
+  <a href="index.html">Codex data</a>
+</header>
+<div class="app">
+  <aside class="left"><div class="pad">
+    <input type="search" id="q" placeholder="Cari nama atau nama instance...">
+    <div class="layers" id="layers" style="margin-top:10px"></div>
+    <div class="list" id="list"></div>
+  </div></aside>
+  <div id="stage">
+    <svg id="svg" role="img" aria-label="Peta tampak atas Lembah Sekte"></svg>
+    <div id="compass">U &uarr;<br>(-Z)</div>
+    <div id="coords">x 0, z 0</div>
+    <div class="zoombar"><button id="zin" title="Perbesar">+</button><button id="zout" title="Perkecil">&minus;</button><button id="zfit" title="Lihat seluruh peta">Pas</button></div>
+  </div>
+  <aside class="right">
+    <div class="pad" id="detail"></div>
+    <div class="pad changes" id="changes"></div>
+  </aside>
+</div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const M = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const LAYER_COLOR = { dasar: "#8fb7d4", hub: "#c9a24a", sistem: "#4fa88a", pulau: "#7aa86a", hutan: "#4f8f4a", gunung: "#a08a78", realm: "#7a8fd0", dekor: "#5d8a4d" };
+const P = Object.fromEntries(M.params.map((p) => [p.id, p]));
+const byId = Object.fromEntries(M.items.map((i) => [i.id, i]));
+const changes = {}; // id parameter -> nilai baru
+const layerOn = Object.fromEntries(M.layers.map((l) => [l.id, true]));
+let sel = null, view = { cx: 0, cz: -150, s: 0.6 }, drag = null;
+
+const cur = (id) => (id in changes ? changes[id] : P[id].value);
+const base = (id) => P[id].value;
+// Nilai terikat: angka tetap, atau {p, add, mul} dari parameter.
+const val = (spec, get) => (typeof spec === "number" ? spec : ((get(spec.p) * (spec.mul ?? 1)) + (spec.add ?? 0)));
+function anchorOf(a, get) {
+  if (a.xy) return [val(a.xy.x, get), val(a.xy.z, get)];
+  const r = val(a.polar.r, get), ang = val(a.polar.a, get) * Math.PI / 180;
+  return [Math.sin(ang) * r, Math.cos(ang) * r];
+}
+// Bentuk terkini: geser sesuai jangkar, ukuran sesuai rb/wb. Mengembalikan {shape, moved, stale}.
+function current(it) {
+  const s = it.shape;
+  let dx = 0, dz = 0;
+  if (it.anchor) { const a0 = anchorOf(it.anchor, base), a1 = anchorOf(it.anchor, cur); dx = a1[0] - a0[0]; dz = a1[1] - a0[1]; }
+  const out = Object.assign({}, s);
+  if (s.pts) out.pts = s.pts.map((p) => [p[0] + dx, p[1] + dz]);
+  if (s.t === "circle" || s.t === "ring") { out.x = s.x + dx; out.z = s.z + dz; }
+  if (it.rb) for (const k in it.rb) out[k] = val(it.rb[k], cur);
+  if (it.wb) out.w = val(it.wb, cur);
+  const keys = Object.keys(changes);
+  const bound = new Set();
+  const grab = (sp) => { if (sp && typeof sp === "object") { if (sp.p) bound.add(sp.p); } };
+  if (it.anchor) for (const g of [it.anchor.xy && it.anchor.xy.x, it.anchor.xy && it.anchor.xy.z, it.anchor.polar && it.anchor.polar.r, it.anchor.polar && it.anchor.polar.a]) grab(g);
+  if (it.rb) for (const k in it.rb) grab(it.rb[k]);
+  if (it.wb) grab(it.wb);
+  const stale = keys.some((k) => (it.deps || []).some((d) => k.startsWith(d)));
+  const changed = keys.some((k) => bound.has(k));
+  return { shape: out, stale, changed, dx, dz };
+}
+
+// ---------- SVG ----------
+const svg = $("svg"), gGrid = document.createElementNS(NS, "g"), gMap = document.createElementNS(NS, "g"), gGhost = document.createElementNS(NS, "g");
+gGrid.setAttribute("class", "grid");
+const root = document.createElementNS(NS, "g");
+root.append(gGrid, gMap, gGhost); svg.append(root);
+const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.append(e); return e; };
+function ringPath(x, z, r0, r1) {
+  const c = (r) => `M${x - r},${z}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`;
+  return c(r1) + c(r0);
+}
+function draw(parent, it, cs, ghost) {
+  const s = cs.shape, color = LAYER_COLOR[it.layer] || "#999";
+  const common = ghost ? { class: "ghost" } : { class: "it" + (it.drag ? " drag" : "") + (cs.stale ? " stale" : "") + (cs.changed ? " changed" : "") + (sel === it.id ? " sel" : ""), "data-id": it.id, fill: color, "fill-opacity": it.layer === "dekor" ? 0.85 : 0.55, stroke: color };
+  const g = mk("g", ghost ? { class: "ghost" } : common, parent);
+  const sub = ghost ? { class: "ghost" } : {};
+  if (s.t === "circle") mk("circle", Object.assign({ cx: s.x, cy: s.z, r: s.r }, sub), g);
+  else if (s.t === "ring") mk("path", Object.assign({ d: ringPath(s.x, s.z, s.r0, s.r1), "fill-rule": "evenodd" }, sub), g);
+  else if (s.t === "poly") mk("polygon", Object.assign({ points: s.pts.map((p) => p.join(",")).join(" ") }, sub), g);
+  else if (s.t === "line") mk("polyline", Object.assign({ points: s.pts.map((p) => p.join(",")).join(" "), fill: "none", "stroke-width": s.w, "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-opacity": ghost ? 0.7 : 0.8, style: "vector-effect:none" }, ghost ? { class: "ghost" } : {}), g);
+  else if (s.t === "dots") for (const p of s.pts) mk("circle", Object.assign({ cx: p[0], cy: p[1], r: s.r }, sub), g);
+  return g;
+}
+const order = ["dasar", "hutan", "gunung", "pulau", "hub", "realm", "sistem", "dekor"];
+function render() {
+  gMap.replaceChildren(); gGhost.replaceChildren();
+  const rank = (i) => (i.id === "ground" ? -1 : order.indexOf(i.layer));
+  const items = M.items.slice().sort((a, b) => rank(a) - rank(b));
+  for (const it of items) {
+    if (!layerOn[it.layer]) continue;
+    const cs = current(it);
+    draw(gMap, it, cs, false);
+  }
+  // Bayangan posisi awal bagi item yang sudah digeser.
+  for (const it of M.items) {
+    if (!layerOn[it.layer]) continue;
+    const cs = current(it);
+    if (cs.changed && (cs.dx || cs.dz)) draw(gGhost, it, { shape: it.shape }, true);
+  }
+  applyView(); renderList(); renderDetail(); renderChanges();
+}
+function applyView() {
+  const w = svg.clientWidth, h = svg.clientHeight;
+  root.setAttribute("transform", `translate(${w / 2} ${h / 2}) scale(${view.s}) translate(${-view.cx} ${-view.cz})`);
+  gGrid.replaceChildren();
+  const step = view.s > 1.4 ? 20 : view.s > 0.5 ? 100 : 200;
+  const x0 = view.cx - w / 2 / view.s, x1 = view.cx + w / 2 / view.s, z0 = view.cz - h / 2 / view.s, z1 = view.cz + h / 2 / view.s;
+  for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) { mk("line", { x1: x, y1: z0, x2: x, y2: z1, opacity: x === 0 ? 1 : 0.4 }, gGrid); if (view.s > 0.3) { const t = mk("text", { x: x + 2 / view.s, y: z0 + 11 / view.s, "font-size": 10 / view.s }, gGrid); t.textContent = x; } }
+  for (let z = Math.ceil(z0 / step) * step; z <= z1; z += step) { mk("line", { x1: x0, y1: z, x2: x1, y2: z, opacity: z === 0 ? 1 : 0.4 }, gGrid); const t = mk("text", { x: x0 + 2 / view.s, y: z - 2 / view.s, "font-size": 10 / view.s }, gGrid); t.textContent = z; }
+}
+function toWorld(ev) {
+  const r = svg.getBoundingClientRect();
+  return [view.cx + (ev.clientX - r.left - r.width / 2) / view.s, view.cz + (ev.clientY - r.top - r.height / 2) / view.s];
+}
+function fit() { const w = svg.clientWidth || 800, h = svg.clientHeight || 600; view.cx = 0; view.cz = -170; view.s = Math.min(w / 860, h / 1000); applyView(); }
+function zoomAt(f, ev) {
+  const before = ev ? toWorld(ev) : [view.cx, view.cz];
+  view.s = Math.min(8, Math.max(0.15, view.s * f));
+  if (ev) { const after = toWorld(ev); view.cx += before[0] - after[0]; view.cz += before[1] - after[1]; }
+  applyView();
+}
+svg.addEventListener("wheel", (e) => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e); }, { passive: false });
+$("zin").onclick = () => zoomAt(1.3); $("zout").onclick = () => zoomAt(1 / 1.3); $("zfit").onclick = fit;
+
+// ---------- interaksi: pilih, geser peta, seret item ----------
+function setChange(id, v) {
+  const p = P[id];
+  const step = p.step || 1; v = Math.round(v / step) * step; v = +v.toFixed(3);
+  if (p.min != null && v < p.min) v = p.min;
+  if (v === p.value) delete changes[id]; else changes[id] = v;
+}
+svg.addEventListener("pointerdown", (e) => {
+  const hit = e.target.closest(".it");
+  svg.setPointerCapture(e.pointerId);
+  if (hit) {
+    const it = byId[hit.getAttribute("data-id")];
+    if (sel !== it.id) { sel = it.id; render(); }
+    if (it.drag) { const w0 = toWorld(e), a0 = it.anchor ? anchorOf(it.anchor, cur) : w0; drag = { it, moved: false, gx: w0[0] - a0[0], gz: w0[1] - a0[1] }; }
+    else drag = { pan: true, x: e.clientX, y: e.clientY, cx: view.cx, cz: view.cz, click: false };
+  } else drag = { pan: true, x: e.clientX, y: e.clientY, cx: view.cx, cz: view.cz, click: true };
+  if (drag.pan) svg.classList.add("panning");
+});
+svg.addEventListener("pointermove", (e) => {
+  const w = toWorld(e); $("coords").textContent = `x ${w[0].toFixed(1)}, z ${w[1].toFixed(1)}`;
+  if (!drag) return;
+  if (drag.pan) {
+    const mv = Math.hypot(e.clientX - drag.x, e.clientY - drag.y); if (mv > 3) drag.click = false;
+    view.cx = drag.cx - (e.clientX - drag.x) / view.s; view.cz = drag.cz - (e.clientY - drag.y) / view.s; applyView(); return;
+  }
+  drag.moved = true;
+  const d = drag.it.drag;
+  if (d.xy) { setChange(d.xy.x, w[0] - drag.gx); setChange(d.xy.z, w[1] - drag.gz); }
+  else {
+    if (d.polar.r) setChange(d.polar.r, Math.hypot(w[0], w[1]));
+    if (d.polar.a) { let a = Math.atan2(w[0], w[1]) * 180 / Math.PI - (d.polar.addDeg || 0); a = ((a % 360) + 360) % 360; setChange(d.polar.a, a); }
+  }
+  render();
+});
+function endDrag() { if (drag && drag.pan && drag.click && sel) { /* klik latar kosong: lepas pilihan */ sel = null; render(); } drag = null; svg.classList.remove("panning"); }
+svg.addEventListener("pointerup", endDrag); svg.addEventListener("pointercancel", endDrag);
+addEventListener("keydown", (e) => { if (e.key === "Escape") { sel = null; render(); } });
+addEventListener("resize", applyView);
+
+// ---------- panel kiri ----------
+function renderLayers() {
+  $("layers").innerHTML = "";
+  for (const l of M.layers) {
+    const lab = document.createElement("label");
+    lab.innerHTML = `<input type="checkbox" ${layerOn[l.id] ? "checked" : ""}><span class="sw" style="background:${LAYER_COLOR[l.id]}"></span>${l.name}`;
+    lab.querySelector("input").onchange = (e) => { layerOn[l.id] = e.target.checked; render(); };
+    $("layers").append(lab);
+  }
+}
+function renderList() {
+  const q = $("q").value.trim().toLowerCase(), box = $("list");
+  box.innerHTML = "";
+  for (const l of M.layers) {
+    const rows = M.items.filter((i) => i.layer === l.id && (!q || (i.name + " " + i.instance + " " + i.id).toLowerCase().includes(q)));
+    if (!rows.length) continue;
+    const h = document.createElement("h4"); h.textContent = `${l.name} (${rows.length})`; box.append(h);
+    for (const it of rows) {
+      const b = document.createElement("button");
+      b.textContent = it.name; b.title = it.instance;
+      if (sel === it.id) b.classList.add("on");
+      if (current(it).changed) b.classList.add("chg");
+      b.onclick = () => { sel = it.id; focusOn(it); render(); };
+      box.append(b);
+    }
+  }
+}
+$("q").addEventListener("input", renderList);
+function centerOf(shape) {
+  if (shape.t === "circle" || shape.t === "ring") return [shape.x, shape.z];
+  const xs = shape.pts.map((p) => p[0]), zs = shape.pts.map((p) => p[1]);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
+}
+function focusOn(it) {
+  const sh = current(it).shape, c = centerOf(sh);
+  view.cx = c[0]; view.cz = c[1];
+  const ext = sh.pts ? Math.max(...sh.pts.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1]))) : (sh.r1 || sh.r || 0);
+  if (ext < 60) view.s = Math.max(view.s, 1.4); // item kecil: dekatkan
+}
+
+// ---------- panel kanan ----------
+const fmt = (v) => (Math.round(v * 100) / 100).toString();
+function sizeText(s) {
+  if (s.t === "circle") return `lingkaran radius ${fmt(s.r)}`;
+  if (s.t === "ring") return `cincin radius ${fmt(s.r0)} sampai ${fmt(s.r1)}`;
+  if (s.t === "dots") return `${s.pts.length} titik, radius tiap titik ${fmt(s.r)}`;
+  const xs = s.pts.map((p) => p[0]), zs = s.pts.map((p) => p[1]);
+  const w = Math.max(...xs) - Math.min(...xs), d = Math.max(...zs) - Math.min(...zs);
+  return s.t === "line" ? `${s.pts.length} titik, lebar ${fmt(s.w)} stud` : `kotak/poligon, rentang ${fmt(w)} x ${fmt(d)} stud`;
+}
+function renderDetail() {
+  const el = $("detail");
+  if (!sel) {
+    el.innerHTML = `<h2>Pilih sebuah item</h2><p style="color:var(--muted)">Klik bentuk di peta atau nama di daftar kiri. Panel ini menampilkan nama, nama instance di Workspace Studio, deskripsi, sumber data, dan angka yang bisa diubah.</p>
+    <div class="note">${M.items.length} item. Perkiraan Instance dekor ${M.decorEstimate} dari anggaran ${M.decorBudget}.<br><span class="badge b-ok">bisa diseret</span> mengubah parameter data &nbsp; <span class="badge b-lock">terkunci</span> tes atau di-hardcode server &nbsp; <span class="badge b-warn">usang</span> bentuk turunan, hitung ulang setelah diterapkan.</div>`;
+    return;
+  }
+  const it = byId[sel], cs = current(it), c = centerOf(cs.shape);
+  const badges = [];
+  if (it.drag) badges.push('<span class="badge b-ok">bisa diseret</span>');
+  if (it.params && it.params.some((id) => !P[id].lock)) badges.push('<span class="badge b-ok">punya angka yang bisa diubah</span>');
+  if (it.lock) badges.push('<span class="badge b-lock">terkunci / turunan</span>');
+  if (cs.stale) badges.push('<span class="badge b-warn">usang: bentuk ini dihitung ulang oleh WorldMath</span>');
+  const layer = M.layers.find((l) => l.id === it.layer);
+  let h = `<h2>${esc(it.name)}</h2><div>${badges.join("")}</div>
+  <dl><dt>Jenis</dt><dd>${esc(layer ? layer.name : it.layer)}</dd>
+  <dt>Instance</dt><dd><code>${esc(it.instance)}</code></dd>
+  <dt>Sumber data</dt><dd><code>${esc(it.source)}</code></dd>
+  <dt>Posisi</dt><dd>x ${fmt(c[0])}, z ${fmt(c[1])}</dd>
+  <dt>Bentuk</dt><dd>${esc(sizeText(cs.shape))}</dd></dl>
+  <p>${esc(it.desc)}</p>`;
+  if (it.lock) h += `<div class="note">${esc(it.lock)}</div>`;
+  if (cs.stale) h += `<div class="note">Nilai di peta tidak lagi cocok dengan bentuk asli. Setelah perubahan diterapkan ke kode, jalankan <code>./tools/build_playground.sh</code> untuk melihat hasil hitungan sebenarnya.</div>`;
+  if (it.params) for (const id of it.params) h += paramHtml(P[id]);
+  el.innerHTML = h;
+  el.querySelectorAll("input[data-p]").forEach((inp) => {
+    inp.onchange = () => { const v = parseFloat(inp.value); if (Number.isFinite(v)) setChange(inp.dataset.p, v); render(); };
+  });
+  el.querySelectorAll("button[data-reset]").forEach((b) => { b.onclick = () => { delete changes[b.dataset.reset]; render(); }; });
+}
+function paramHtml(p) {
+  const changed = p.id in changes;
+  return `<div class="param${changed ? " changed" : ""}"><b>${esc(p.label)}</b><small><code>${esc(p.key)}</code> di ${esc(p.file.split("/").pop())}</small>
+  <div class="row"><input type="number" data-p="${esc(p.id)}" value="${cur(p.id)}" step="${p.step || 1}" ${p.lock ? "disabled" : ""}> <span>${esc(p.unit)}</span>
+  ${changed ? `<span style="color:var(--gold)">awal ${fmt(p.value)}</span> <button data-reset="${esc(p.id)}">Batal</button>` : ""}</div>
+  ${p.lock ? `<small style="color:var(--red)">${esc(p.lock)}</small>` : ""}</div>`;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// ---------- perubahan ----------
+function changeText() {
+  const ids = Object.keys(changes);
+  if (!ids.length) return "";
+  const lines = ["Ubah peta Lembah Sekte (dari docs/playground/map.html):"];
+  for (const id of ids) { const p = P[id]; lines.push(`- ${p.file}: ${p.key}: ${fmt(p.value)} -> ${fmt(changes[id])}`); }
+  if ("WorldLayout.hollow.center.x" in changes || "WorldLayout.hollow.center.z" in changes) {
+    const x = cur("WorldLayout.hollow.center.x"), z = cur("WorldLayout.hollow.center.z");
+    lines.push("Selaraskan (zoneCenter semua realm harus sama dengan hollow.center):");
+    for (const r of M.realmFiles) lines.push(`- ${r.file}: zoneCenter = { ${fmt(x)}, 0, ${fmt(z)} }  (sekarang { ${r.zoneCenter.join(", ")} })`);
+  }
+  lines.push("Lalu: stylua, selene, typecheck, tes Lune (tes yang memutuskan layak atau tidak), ./tools/build_playground.sh.");
+  return lines.join("\n");
+}
+function renderChanges() {
+  const n = Object.keys(changes).length, el = $("changes"), txt = changeText();
+  el.innerHTML = `<h2>Perubahan (${n})</h2>` + (n ? `<pre id="chtxt">${esc(txt)}</pre>` : `<p style="color:var(--muted)">Belum ada. Seret item atau ubah angka.</p>`) +
+    `<div class="bar"><button class="primary" id="copy" ${n ? "" : "disabled"}>Salin perubahan</button><button id="undo" ${n ? "" : "disabled"}>Batalkan semua</button></div>
+    <p style="color:var(--muted);font-size:12px">Halaman ini tidak memeriksa aturan peta. Tempel teks ke Claude; ia menerapkan dan menjalankan tes.</p>`;
+  $("undo").onclick = () => { for (const k of Object.keys(changes)) delete changes[k]; render(); };
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(txt); $("copy").textContent = "Tersalin"; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($("chtxt")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $("copy").textContent = "Teks dipilih: tekan Ctrl+C"; }
+  };
+}
+
+renderLayers(); fit(); render();
+</script>
+</body>
+</html>
