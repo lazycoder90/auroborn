@@ -30,3 +30,13 @@ bergilir 2 isi (perilaku baru, bukan regresi). Bagian penjaga diganti nama "Fros
 Bonus "blessing" ikut `stats.qiGainedTotal` (peringkat umum), tidak ikut skor King; ubah bila pemilik ingin dikeluarkan.
 Belum terbukti: lintasan Training (radius 31 dalam hub radius 35, cek Y 0,35/<10) tidak bertabrakan dengan kios/prop hub `main`;
 `blessedLabel` (y -190) dan toast Training tidak menimpa elemen HUD lain; 9 tombol menu di layar pendek.
+
+## Uji Studio satu pemain (2026-12-03, Rojo dari cabang ini, DataStore hanya memori)
+Terbukti: semua modul baru termuat; dunia, 9 tombol menu kanan (604 px di layar 735 px), tidak ada error skrip di konsol;
+panel Training (T) dan Album (J) tampil bertema `UiKit`, saling menutup; Realm (G) tetap jalan (Frozen Lotus Hollow aktif);
+`GetAlbum`/`ClaimAlbum`/`GetTraining` benar (klaim belum tercapai -> `not_reached`, tipe salah -> `bad_request`, id asing -> `unknown`);
+lari Training sah via ProximityPrompt + berjalan 6 ruas selesai (20,07 dtk, peringkat 0 karena batas peringkat 1 < 20 dtk);
+teleport ke checkpoint saat lari membatalkan lari.
+Tidak teruji: Realm kedua dan Season 2 hidup (butuh jendela berikutnya, hanya diuji lewat Lune), Blessing (butuh senior tier 5+ + pemula),
+klaim Album yang berhasil, rank Training berhasil (hadiah Stone), 2 pemain, layar pendek/telepon, tumpang tindih lintasan dengan prop hub
+(tidak dilihat secara visual), `blessedLabel` HUD.
