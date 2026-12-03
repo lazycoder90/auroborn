@@ -14,3 +14,13 @@ sourcemap.json
 .vscode/
 .idea/
 .cache/
+
+# Rahasia (kunci API di ~/.config/<proyek>/keys.env, bukan di repo)
+.env
+.env.*
+keys.env
+*.key
+
+# Blender (sumber = skrip Python di assets/blender/models; keluaran dibangun ulang)
+*.blend1
+assets/blender/out/

@@ -6,9 +6,17 @@
         "repo": "JuliusBrussee/caveman",
         "ref": "v4.2.0"
       }
+    },
+    "roblox-skills": {
+      "source": {
+        "source": "github",
+        "repo": "lazycoder90/roblox-skills",
+        "ref": "v0.1.1"
+      }
     }
   },
   "enabledPlugins": {
-    "caveman@caveman": true
+    "caveman@caveman": true,
+    "roblox-skills@roblox-skills": true
   }
 }

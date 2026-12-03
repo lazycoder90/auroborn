@@ -8,6 +8,10 @@
 | Glosarium istilah | `docs/glossary.md` |
 | Daftar tugas rilis (yang butuh place, perangkat, Robux, aset Anda) | `docs/release-checklist.md` |
 | Aturan proyek, perintah verifikasi, kebijakan git | `CLAUDE.md` |
+| Game prompt (12 bagian, tag mine/confirmed/proposal; sumber kebenaran desain, disetujui 2026-12-03) | `docs/game-prompt.md` |
+| Gaya visual dan palet model stud (dibaca studkit), peta sendi binatang | `docs/art/style.md` |
+| Budget segitiga/part/stud per kelas aset | `docs/budgets.md` |
+| Skrip model Blender (sumber kebenaran model; keluaran di `assets/blender/out/`, tidak di-commit) | `assets/blender/models/*.py` |
 | Rencana milestone M0-M12 dan keputusan pemilik (M13 dan dokumentasi dicatat di dokumen M13 dan `CLAUDE.md`) | `~/.claude/plans/pasted-content-id-69ad-berikan-saya-reactive-whisper.md` (di luar repo) |
 | Rencana M15 (peta + gameplay) dan M16 (tindak lanjut tinjauan) yang disetujui | `~/.claude/plans/matangkan-untuk-perancangan-game-atomic-rivest.md` (di luar repo, lokal) |
 

@@ -1,0 +1,24 @@
+# Budget aset Auroborn (disetujui pemilik 2026-12-03; perubahan angka berikutnya ditandai `[proposal]`)
+
+Dibaca `tools/count.py --budgets` (studkit) dan skill `asset-budgets`. Dasar: uji 8 pemain tingkat 8 di Studio
+(`docs/release-checklist.md` bagian kinerja: 2.646 instance, Heartbeat p50 16,7 ms; M16 satu pemain 1.540 instance),
+LOD aura ponsel maksimal 3 penuh + 4 ringan. Server 8 pemain, peta satu zona ("Lembah Sekte", tanah 1.400 x 1.400 stud).
+
+## Per model (tabel dibaca mesin; header harus `kelas`)
+| kelas | tris_maks | part_maks | stud_maks | contoh |
+|---|---|---|---|---|
+| prop_small | 300 | 3 | 12 | telur, pil, lentera, pedang |
+| prop_medium | 1500 | 6 | 40 | kios, lapak, tungku, altar, patung King |
+| creature | 1500 | 10 | 0 | binatang roh dewasa (pendamping 0,45x, penjaga 1,6x: geometri sama) |
+| guardian | 3000 | 16 | 0 | varian penjaga dengan aksen Neon (hanya bila berbeda dari creature) |
+| building | 5000 | 12 | 60 | Paviliun Puncak, gerbang Realm, torii |
+| plant | 150 | 3 | 0 | tanaman 3 tahap per petak (8 pulau x `Config.PlotsPerIsland` 6 = 48 petak x 3 tahap) |
+
+## Per zona dan perangkat
+- Instance dunia total <= 3.000 (dasar M11 2.646 sudah termasuk aura 8 pemain); dekorasi seeded 120 pohon + 60 batu +
+  80 bunga tetap primitif sampai model pohon <= 150 tri.
+- Satu MeshPart per warna per model (studkit); `CollisionFidelity = Box`; outline tanpa collide/bayangan.
+- Tekstur: nol (warna lewat `Color` + `Material`); ikon UI dari Krita <= 256x256.
+- Ponsel: kualitas grafis rendah = LOD aura 2 penuh + 3 ringan (`AuraLod`), model lebih jauh dari 150 stud (`AuraLod.MaxDistance`) tanpa outline.
+- Cara ukur: `python3 -I <plugin>/tools/count.py assets/blender/models/<nama>.py --style docs/art/style.md --budgets docs/budgets.md`
+  sebelum Blender; jumlah instance dan Heartbeat lewat Studio MCP (`execute_luau`, lihat `docs/design/balance-m11.md`).
