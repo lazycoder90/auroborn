@@ -7,7 +7,7 @@
 2. Rumput Terrain terlalu lebat: **lantai hijau polos** menyerupai rumput.
 3. Area bawah tengah menjadi **hotbar slot 1-9, 0** berisi **item tas** (bibit dipilih, pil dipakai, herbal mentah dimakan; Bag tetap ada). Meditate menjadi tombol biasa.
 4. Terobosan terjadi **saat pemain mengonsumsi Pil Terobosan** (syarat lain tetap diperiksa server). Adegan terobosan lebih dramatis, pemain **melayang** dengan efek.
-5. Karakter/aset: **model primitif lebih detail dari data** (tanpa Blockbench, tanpa aset katalog Roblox). Karakter pemain tetap avatar Roblox (keputusan: tanpa aset).
+5. Karakter/aset: **model primitif lebih detail dari data** (tanpa aset katalog Roblox; model dibuat dengan Blender). Karakter pemain tetap avatar Roblox (keputusan: tanpa aset).
 6. UI dimodernkan mengikuti gaya umum game Roblox sekarang.
 
 ## M16.1 Lantai polos + sisa waktu petak

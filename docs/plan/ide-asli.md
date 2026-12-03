@@ -1,6 +1,6 @@
 # Ide Asli: Game Kultivasi Roblox (Auroborn)
 
-> **Diperbarui 2026-12-03:** model 3D kini dari Blender (skrip Python, studkit dari plugin `roblox-skills`), bukan Blockbench; lihat `CLAUDE.md` bagian Assets. Teks di bawah adalah sejarah.
+> **Diperbarui 2026-12-03:** model 3D kini dari Blender (skrip Python, studkit dari plugin `roblox-skills`); lihat `CLAUDE.md` bagian Assets. Teks di bawah adalah sejarah.
 
 Ringkasan ide yang disetujui di awal proyek. Rincian lengkap, tahap, dan keputusan: [`rencana-induk.md`](rencana-induk.md).
 
@@ -15,7 +15,7 @@ Game Roblox untuk server **8 pemain** (7 pemain + 1 admin "Elder"). Tema **kulti
 3. Event baru tiap 2 minggu.
 4. Naik tingkat butuh main rutin.
 5. Pemain baru langsung ketagihan.
-6. Semua aset dibuat sendiri (kode + Blockbench).
+6. Semua aset dibuat sendiri (kode + Blender).
 
 ## Loop inti
 ```
@@ -38,7 +38,7 @@ Qi terbanyak **dalam bulan itu** (lintas server, reset tiap tanggal 1 UTC). Patu
 Secret Realm tiap 2 minggu, tingkat baru tiap 2–3 bulan, lalu bertahap: tukar-menukar, sekte, turnamen, kesengsaraan langit bersama.
 
 ## Gaya & aset
-Low-poly kotak, palet terbatas, efek cahaya sebagai daya tarik. Model di Blockbench, tekstur di Krita, efek dari kode/data, suara sintetis/rekaman sendiri.
+Low-poly kotak, palet terbatas, efek cahaya sebagai daya tarik. Model di Blender, tekstur di Krita, efek dari kode/data, suara sintetis/rekaman sendiri.
 
 ## Nama
 Belum final. Kandidat: "King Cultivate" (usulan pemilik), "Cultivation King", "King of Cultivation". Disimpan di satu tempat (`shared/Config.GameName`).

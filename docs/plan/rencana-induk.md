@@ -9,14 +9,14 @@
 > - Cabang `m15-lokal` memuat garis M15 alternatif (Secret Realm kedua + Season 2, lintasan latihan, album koleksi, berkah senior). Belum digabung ke `main`; penomoran M15-nya berbeda dari `main`.
 > - Masih menunggu pemilik: place dipublikasikan + DataStore nyata, produk Robux (`robloxId = 0`), uji perangkat nyata, aset buatan sendiri, keputusan nama game. Rinciannya: [`../release-checklist.md`](../release-checklist.md).
 
-> **Diperbarui 2026-12-03:** model 3D kini dari Blender (skrip Python, studkit dari plugin `roblox-skills`), bukan Blockbench; lihat `CLAUDE.md` bagian Assets. Teks di bawah adalah sejarah.
+> **Diperbarui 2026-12-03:** model 3D kini dari Blender (skrip Python, studkit dari plugin `roblox-skills`); lihat `CLAUDE.md` bagian Assets. Teks di bawah adalah sejarah.
 
 ## Context
 Game Roblox baru untuk server 8 pemain (7 pemain + 1 admin). Konsep yang disetujui: **kultivasi**. Dua pola dari game acuan dipakai polanya saja, bukan disalin, dan dijadikan dua sumber Qi untuk naik tingkat:
 - pola tanam: bibit berkelangkaan, ukuran acak, mutasi dari kondisi yang berganti;
 - pola curi: rebut dari penjaga, reset 5 menit, latihan lari, tetas, pendapatan pasif.
 
-Kriteria yang mengikat: simpel; banyak titik percepat dengan Robux; event baru tiap 2 minggu; naik tingkat butuh main rutin; pemain baru langsung ketagihan; semua aset dibuat sendiri (kode + Blockbench).
+Kriteria yang mengikat: simpel; banyak titik percepat dengan Robux; event baru tiap 2 minggu; naik tingkat butuh main rutin; pemain baru langsung ketagihan; semua aset dibuat sendiri (kode + Blender).
 
 **Nama**: belum diputuskan, pemilik akan mengecek dulu. Kandidat: "King Cultivate" (usulan pemilik), "Cultivation King" (saran, tata bahasa lebih wajar), "King of Cultivation". Selama pengerjaan dipakai nama kerja, dan nama game disimpan di satu tempat (`shared/Config.GameName`) supaya penggantiannya satu baris.
 
@@ -37,7 +37,7 @@ Kriteria yang mengikat: simpel; banyak titik percepat dengan Robux; event baru t
 | M6 Fenomena, mutasi, urat roh | ✅ selesai, diuji di Studio (solo) dan diaudit (commit lokal, belum di-push) | Lihat `docs/design/phenomena-vein.md`. **Keputusan terbuka**: urat 4x bisa melewati target ekonomi (ukur di M11), belum ada mitigasi akun ganda |
 | M7 Rutin & pemain baru | ✅ inti selesai, diuji di Studio (solo) dan diaudit (commit lokal) | Lihat `docs/design/routine-newplayer.md`. Ditunda: album koleksi, berkah senior. Batas Qi offline 25% total Qi tingkat (ditemukan tes) |
 | M8 Monetisasi | ✅ selesai, diuji di Studio lewat SIMULASI dan diaudit (commit lokal) | Lihat `docs/design/monetization.md`. **Pembelian Robux sungguhan belum terbukti** (semua `robloxId` = 0; perlu produk di Creator Dashboard + place dipublikasikan). Season Pass ditunda ke M12 |
-| M9 Panel Elder, aura 5–8, kosmetik, sarang bangau/naga | ✅ selesai, diuji di Studio (solo) dan diaudit (commit lokal) | Lihat `docs/design/elder-cosmetics-auras.md`. **Belum dikerjakan: suara dan model Blockbench (butuh aset buatan Anda).** Gerbang admin hanya terbukti di Studio. M10 wajib memfilter admin dari peringkat |
+| M9 Panel Elder, aura 5–8, kosmetik, sarang bangau/naga | ✅ selesai, diuji di Studio (solo) dan diaudit (commit lokal) | Lihat `docs/design/elder-cosmetics-auras.md`. **Belum dikerjakan: suara dan model Blender (butuh aset buatan Anda).** Gerbang admin hanya terbukti di Studio. M10 wajib memfilter admin dari peringkat |
 | M10 Gelar King bulanan | ✅ selesai, diuji di Studio (periode 40 dtk, memori) dan diaudit (commit lokal) | Lihat `docs/design/king.md`. **Penyimpanan lintas-server nyata belum terbukti** (butuh place dipublikasikan); Studio memakai DataStore terpisah |
 | M11 Uji & rilis (bagian yang bisa dikerjakan tanpa place/perangkat/aset) | ✅ selesai (commit lokal) | Simulasi pacing (`tools/simulate.luau`), **penyetelan Set A diterapkan** atas keputusan pemilik, uji 8 pemain tingkat 8 (server p50 16,7 ms, p99 17,7 ms, maks 27,9 ms), LOD aura, telemetri, `tools/release_check.luau`, `docs/release-checklist.md`, `docs/design/balance-m11.md`. **Belum**: uji perangkat nyata/ponsel, place dipublikasikan + persistensi, pembelian Robux nyata, ikon/thumbnail/suara/model (aset pemilik), rilis terbatas |
 | M12 | belum dimulai | M12 (live-ops) berikutnya; keputusan terbawa: perkuat penguat bermain aktif |
@@ -165,7 +165,7 @@ Dua repo pihak ketiga dibaca (clone ke folder sementara, tidak dijalankan):
 |---|---|---|
 | Kode | Berkas Luau ditulis Claude, disinkronkan ke Studio | Rojo, Rokit, Wally, Luau LSP, StyLua, Selene, Git |
 | Peta | Skrip pembangun (Part/Terrain), bisa diulang | Luau |
-| Model 3D | `.bbmodel` (JSON) dibangkitkan lewat skrip di `tools/`, dirapikan dan dicat di Blockbench, ekspor FBX/OBJ | Blockbench → Studio 3D Importer |
+| Model 3D | Skrip Python di `assets/blender/models/` (studkit, plugin `roblox-skills`), dibangun headless di Blender, keluaran `mesh.json`/FBX | Blender → Studio (EditableMesh dari `mesh.json` atau File > Import 3D) |
 | Animasi makhluk | Dengan kode (tween/Motor6D) | Luau |
 | Efek | ParticleEmitter, Beam, Trail, Highlight, PointLight, Lighting; dirakit dari tabel data | Roblox Studio |
 | Tekstur partikel & ikon | Gambar kecil hitam-putih, diwarnai di engine | Krita |
@@ -194,7 +194,7 @@ Tiap tahap berakhir dengan sesuatu yang bisa dimainkan dan satu commit Git. Loka
 - Buat folder proyek baru: `/Users/eko/project/roblox/auroborn` (nama kerja mengikuti nama repo).
 - `git init` (cabang `main`), remote `origin` = `git@github.com:lazycoder90/auroborn.git`.
 - Rokit + Rojo, Wally, StyLua, Selene (`rokit.toml`); `wally.toml`, `selene.toml`, `stylua.toml`, `.gitignore`, `README.md`.
-- Struktur: `default.project.json`, `src/server`, `src/client`, `src/shared`, `assets/blockbench`, `assets/textures`, `tools/`.
+- Struktur: `default.project.json`, `src/server`, `src/client`, `src/shared`, `assets/blender`, `assets/textures`, `tools/`.
 - Skrip uji: server mencetak pesan saat mulai, klien menampilkan nama game dari `shared/Config`.
 - `rojo build` untuk memastikan proyek sah; commit awal; **push ke `origin main`**.
 - Pemilik: pasang plugin Rojo di Studio lalu sambungkan ke `rojo serve`.
@@ -326,7 +326,7 @@ Claude (setelah restart): bila MCP Studio tersambung, uji langsung dengan `execu
 - `server/Monetization`: `ProcessReceipt` aman dari pembelian ganda; semua produk di tabel Robux kecuali season pass; tombol percepat di tiap timer; cek `PolicyService`.
 - Selesai jika: semua produk lolos uji beli di Studio.
 
-**M9 — Panel Elder & sisa konten** ✅ SELESAI (2026-11-29; tanpa suara/model Blockbench)
+**M9 — Panel Elder & sisa konten** ✅ SELESAI (2026-11-29; tanpa suara/model Blender)
 - *Hasil*: lihat `docs/design/elder-cosmetics-auras.md`.
 - Panel admin (dibatasi UserId): panggil fenomena, isi ulang sarang, beri item, kick.
 - Aura tingkat 5–8, sisa herbal & binatang, kosmetik aura, suara, UI dirapikan.
@@ -386,7 +386,7 @@ Claude (setelah restart): bila MCP Studio tersambung, uji langsung dengan `execu
 - Memutuskan nama (sebelum M11; tidak menghambat tahap lain; sementara disimpan di `shared/Config.GameName`).
 - Membuat experience di Roblox (Place Settings → Max Players = 8) dan mempublikasikannya.
 - Membuat produk & game pass di Creator Dashboard (M8) dan memberi ID-nya ke `Data/Products.luau` (kini semua `robloxId = 0`, nonaktif).
-- Merapikan/mencat model di Blockbench, menggambar tekstur di Krita, lalu mengimpor aset ke Studio.
+- Membuat model di Blender (skrip studkit), menggambar tekstur di Krita, lalu mengimpor aset ke Studio.
 - Opsional: `softwareupdate --install-rosetta` agar Wally bisa dipasang bila nanti butuh paket.
 
 *Sudah beres*: Roblox Studio terpasang dan `StudioMCP` ada di `/Applications/RobloxStudio.app` (server MCP baru tersambung setelah Claude Code di-restart).
