@@ -21,6 +21,8 @@ local SecretRealmMath = require(script.Parent.SecretRealmMath)
 local SeasonData = require(script.Parent.Data.Season)
 local SeasonMath = require(script.Parent.SeasonMath)
 local TrainingData = require(script.Parent.Data.Training)
+local CodesMath = require(script.Parent.CodesMath)
+local SettingsMath = require(script.Parent.SettingsMath)
 local TrainingMath = require(script.Parent.TrainingMath)
 local SecretRealms = require(script.Parent.Data.SecretRealms)
 local Furnace = require(script.Parent.Data.Furnace)
@@ -563,6 +565,23 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 		end
 		data.training = clean
 	end
+	-- Kode tebus (M19): hanya id string pendek yang tersimpan, maksimal 500 (sampah dibuang).
+	do
+		local raw: any = data.codes
+		local clean = CodesMath.newState()
+		if type(raw) == "table" and type(raw.used) == "table" then
+			local count = 0
+			for id, flag in raw.used do
+				if type(id) == "string" and #id <= 64 and flag == true and count < 500 then
+					clean.used[id] = true
+					count += 1
+				end
+			end
+		end
+		data.codes = clean
+	end
+	-- Pengaturan pemain (M19): kunci asing dibuang, nilai tak sah diganti bawaan.
+	data.settings = SettingsMath.sanitize(data.settings)
 	-- Berkah senior (M15): Merit dijepit; hadiah hanya yang sah dan konsisten dengan Merit (kosmetik yang sudah dimiliki tidak dicabut).
 	do
 		local raw: any = data.blessing

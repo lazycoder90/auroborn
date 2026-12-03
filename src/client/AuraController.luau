@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AuraLod = require(Shared:WaitForChild("AuraLod"))
+local Prefs = require(script.Parent.Prefs)
 local Auras = require(Shared:WaitForChild("Data"):WaitForChild("Auras"))
 local UserInputService = game:GetService("UserInputService")
 
@@ -408,7 +409,8 @@ local function updateLod()
 	if camera == nil then
 		return
 	end
-	local touchOnly = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local touchOnly = (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
+		or Prefs.flag("lowFx") -- "Low effects" (M19) memakai anggaran perangkat lemah
 	local qualityLevel: number? = nil
 	local okQ, q = pcall(function()
 		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value

@@ -19,6 +19,7 @@ local RealmUi = require(script.Parent.RealmUi)
 local SeasonUi = require(script.Parent.SeasonUi)
 local AlbumUi = require(script.Parent.AlbumUi)
 local TrainingUi = require(script.Parent.TrainingUi)
+local SettingsUi = require(script.Parent.SettingsUi)
 local RoutineUi = require(script.Parent.RoutineUi)
 local WorldEvents = require(script.Parent.WorldEvents)
 local HatchUi = require(script.Parent.HatchUi)
@@ -33,7 +34,12 @@ local Toast = require(script.Parent.Toast)
 local Juice = require(script.Parent.Juice)
 local TutorialMarkers = require(script.Parent.TutorialMarkers)
 local UiKit = require(script.Parent.UiKit)
+local Prefs = require(script.Parent.Prefs)
 
+-- Pengaturan lebih dulu (M19): data pertama (maks 2,5 dtk) menentukan palet sebelum UI dibangun.
+GardenState.start()
+Prefs.waitForData(2.5)
+UiKit.applyPalette(Prefs.flag("colorblind"))
 Toast.start()
 AuraController.start()
 BreakthroughScene.start()
@@ -43,7 +49,6 @@ FlightController.start()
 BeastAnimator.start() -- sebelum CompanionController (rig pendamping mendaftar ke animator), M16
 CompanionController.start()
 DebugCommands.start()
-GardenState.start()
 GardenUi.start()
 Hotbar.start() -- setelah GardenState (isi tas) dan Toast
 PlotVisuals.start()
@@ -61,8 +66,12 @@ RealmUi.start()
 SeasonUi.start()
 TrainingUi.start()
 AlbumUi.start()
+SettingsUi.start()
 Juice.start() -- setelah CultivationHud (bar) dan GardenUi (hasil aksi)
 TutorialMarkers.start() -- setelah GardenUi.bagButton dan Hotbar.breakSlot terisi
 UiKit.start() -- Escape / menu menutup semua panel
+
+-- Tanda untuk layar muat (ReplicatedFirst/Loading): semua UI sudah dibangun.
+game:GetService("ReplicatedFirst"):SetAttribute("AuroReady", true)
 
 print(`[{Config.GameName}] client started`)

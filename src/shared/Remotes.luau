@@ -35,6 +35,7 @@ local EVENTS = {
 	"SeasonClaim", -- klien -> server: (jalur "free"|"premium", tingkat) ambil hadiah Season Pass
 	"RealmAction", -- klien -> server: ("exchange", id hadiah realm) tukar Realm Token
 	"SetFlying", -- klien -> server: boolean; terbang pedang (tingkat >= Flight.MinTier), M15
+	"SetSetting", -- klien -> server: (kunci: string, nilai: number|boolean) ubah satu pengaturan pemain, M19
 	"SetCompanion", -- klien -> server: (indeks binatang di tas, 0 = lepas) pendamping yang mengikuti, M15
 }
 local FUNCTIONS = {
@@ -48,6 +49,7 @@ local FUNCTIONS = {
 	"GetTraining", -- klien -> server: ringkasan lintasan latihan (terbaik, peringkat, batas waktu)
 	"GetSeason", -- klien -> server: ringkasan Season Pass (poin, tingkat, hadiah yang sudah diambil)
 	"GetRealm", -- klien -> server: ringkasan Secret Realm (jendela, token, hadiah)
+	"RedeemCode", -- klien -> server: (kode: string) tebus kode promosi; hadiah Spirit Stone sekali per akun, M19
 	"GetNextStock", -- klien -> server: stok rotasi berikutnya (hanya pemilik game pass Shop Foresight)
 }
 

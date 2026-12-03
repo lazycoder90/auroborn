@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Data = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Data")
 local Herbs = require(Data:WaitForChild("Herbs"))
 local Rarities = require(Data:WaitForChild("Rarities"))
+local UiScaleMath = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiScaleMath"))
 local Sfx = require(script.Parent.Sfx)
 
 local UiKit = {}
@@ -39,6 +40,30 @@ UiKit.Theme = {
 	info = Color3.fromRGB(70, 160, 200), -- Realm, fenomena
 	infoText = Color3.fromRGB(160, 225, 255),
 }
+-- Palet buta warna (M19, Okabe-Ito): hijau/merah/oranye dipisah lewat tingkat biru-hijau, vermilion, dan kuning. Mengubah Theme di
+-- tempat; berlaku untuk elemen yang dibuat sesudahnya (karena itu dipanggil sebelum UI dibangun, lihat Main.client).
+local COLORBLIND_PALETTE: { [string]: Color3 } = {
+	success = Color3.fromRGB(0, 140, 110),
+	successText = Color3.fromRGB(120, 230, 200),
+	warn = Color3.fromRGB(215, 190, 50),
+	warnText = Color3.fromRGB(245, 230, 120),
+	danger = Color3.fromRGB(213, 94, 0),
+	dangerText = Color3.fromRGB(255, 170, 100),
+}
+local STANDARD_PALETTE: { [string]: Color3 } = {}
+for key in COLORBLIND_PALETTE do
+	STANDARD_PALETTE[key] = (UiKit.Theme :: any)[key]
+end
+
+function UiKit.applyPalette(colorblind: boolean)
+	local palette: { [string]: Color3 } = if colorblind
+		then COLORBLIND_PALETTE
+		else STANDARD_PALETTE
+	for key, color in pairs(palette) do
+		(UiKit.Theme :: any)[key] = color
+	end
+end
+
 UiKit.Radius = { card = 14, button = 10, row = 10, chip = 999 }
 UiKit.Font = {
 	title = Enum.Font.GothamBold,
@@ -58,6 +83,7 @@ local Theme = UiKit.Theme
 
 -- Semua panel yang dibuat lewat panelFrame: hanya satu yang tampak pada satu waktu; Escape menutup semua (M15).
 local panels: { Frame } = {}
+local menuGui: ScreenGui? = nil -- ScreenGui pemilik kolom menu (untuk fokus gamepad)
 
 function UiKit.create(className: string, props: { [string]: any }, parent: Instance?): any
 	local instance = Instance.new(className)
@@ -117,14 +143,37 @@ end
 
 -- Panel ----------------------------------------------------------------------------------------
 
+local function usingGamepad(): boolean
+	local last = UserInputService:GetLastInputType()
+	return last.Name:sub(1, 7) == "Gamepad"
+end
+
+-- Fokus gamepad (M19): pilih tombol pertama yang bisa ditekan di dalam kontainer agar D-pad/stik langsung bekerja.
+local function focusFirst(container: Instance)
+	if not usingGamepad() then
+		return
+	end
+	for _, d in container:GetDescendants() do
+		if d:IsA("TextButton") and d.Active and d.Visible and d.Selectable then
+			GuiService.SelectedObject = d
+			return
+		end
+	end
+end
+
 function UiKit.hide(frame: Frame)
 	frame.Visible = false
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(frame) then
+		GuiService.SelectedObject = nil
+	end
 end
 
 function UiKit.closeAll()
 	for _, panel in panels do
 		panel.Visible = false
 	end
+	GuiService.SelectedObject = nil
 end
 
 -- Menampilkan satu panel (menutup panel lain) dengan animasi muncul singkat.
@@ -144,6 +193,7 @@ function UiKit.show(frame: Frame)
 		):Play()
 	end
 	frame.Visible = true
+	task.defer(focusFirst, frame) -- sesudah pemanggil selesai membangun isi panel
 end
 
 -- Membalik keadaan panel; mengembalikan true bila panel kini tampak (pemanggil membangun isinya).
@@ -161,6 +211,13 @@ function UiKit.start()
 	UserInputService.InputBegan:Connect(function(input, _processed)
 		if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
 			UiKit.closeAll()
+		elseif input.KeyCode == Enum.KeyCode.ButtonY and usingGamepad() then
+			-- Y: pindahkan fokus ke kolom menu kanan (membuka panel lewat A).
+			local gui = menuGui
+			local column = gui and gui:FindFirstChild("MenuColumn")
+			if column then
+				focusFirst(column)
+			end
 		end
 	end)
 	GuiService.MenuOpened:Connect(UiKit.closeAll)
@@ -438,6 +495,7 @@ local function menuColumn(gui: ScreenGui): Frame
 	if existing and existing:IsA("Frame") then
 		return existing
 	end
+	menuGui = gui
 	local column = create("Frame", {
 		Name = "MenuColumn",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -448,10 +506,35 @@ local function menuColumn(gui: ScreenGui): Frame
 		ZIndex = 4,
 	}, gui)
 	create("UIListLayout", {
-		Padding = UDim.new(0, 8),
+		Padding = UDim.new(0, UiScaleMath.MenuGap),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 	}, column)
+	-- Layar pendek (ponsel landscape): kolom mengecil agar semua tombol menu tetap terlihat.
+	local fit = create("UIScale", { Name = "FitScale" }, column)
+	local function refit()
+		local responsive = gui:FindFirstChild("ResponsiveScale")
+		local outer = if responsive and responsive:IsA("UIScale") then responsive.Scale else 1
+		local count = 0
+		for _, child in column:GetChildren() do
+			if child:IsA("GuiButton") then
+				count += 1
+			end
+		end
+		fit.Scale = UiScaleMath.menuFit(gui.AbsoluteSize.Y / outer, count)
+	end
+	column.ChildAdded:Connect(refit)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
+	local function watchScale(child: Instance)
+		if child.Name == "ResponsiveScale" and child:IsA("UIScale") then
+			child:GetPropertyChangedSignal("Scale"):Connect(refit)
+			refit()
+		end
+	end
+	gui.ChildAdded:Connect(watchScale)
+	for _, child in gui:GetChildren() do
+		watchScale(child)
+	end
 	return column
 end
 

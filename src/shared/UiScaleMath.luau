@@ -16,4 +16,22 @@ function UiScaleMath.scaleFor(width: number, height: number): number
 	return math.clamp(scale, UiScaleMath.MinScale, 1)
 end
 
+UiScaleMath.MenuButtonSize = 60
+UiScaleMath.MenuGap = 8
+UiScaleMath.MenuMargin = 24
+UiScaleMath.MenuMinFit = 0.55
+
+-- Skala tambahan kolom menu agar semua tombol muat di layar pendek (tinggi dalam ruang UI, setelah skala responsif).
+function UiScaleMath.menuFit(availableHeight: number, count: number): number
+	if availableHeight ~= availableHeight or count <= 0 or availableHeight <= 0 then
+		return 1
+	end
+	local content = count * UiScaleMath.MenuButtonSize + (count - 1) * UiScaleMath.MenuGap
+	return math.clamp(
+		(availableHeight - UiScaleMath.MenuMargin) / content,
+		UiScaleMath.MenuMinFit,
+		1
+	)
+end
+
 return UiScaleMath

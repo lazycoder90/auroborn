@@ -6549,6 +6549,7 @@ do
 		"CultivationHud",
 		"TrainingUi",
 		"AlbumUi",
+		"SettingsUi",
 	}
 	local offenders = {}
 	for _, name in UI_MODULES do
@@ -7365,6 +7366,261 @@ do
 		string.find(cult, '"blessing"', 1, true) ~= nil
 			and string.find(cult, "blessing = true", 1, true) == nil,
 		"Cultivation: sumber blessing ada dan ikut pengali meditasi (tidak di daftar tanpa pengali)"
+	)
+end
+
+print("")
+print("M19 pengaturan pemain")
+do
+	local SM = shared("SettingsMath")
+	local SD = shared("Data/Settings")
+	local IS = shared("InventorySanitize")
+
+	local d = SM.newState()
+	local allDefaults = true
+	for _, def in SD.Defs do
+		if d[def.key] ~= def.default then
+			allDefaults = false
+		end
+	end
+	check(
+		allDefaults and #SD.Defs == 6,
+		"settings: newState memuat semua kunci dengan nilai bawaan"
+	)
+
+	-- coerce: tipe, NaN, tak hingga, rentang, kelipatan step
+	local sfx = SD.ByKey.sfx
+	check(
+		SM.coerce(sfx, "1") == nil and SM.coerce(sfx, true) == nil,
+		"settings: angka menolak string/boolean"
+	)
+	check(
+		SM.coerce(sfx, 0 / 0) == nil and SM.coerce(sfx, math.huge) == nil,
+		"settings: NaN dan tak hingga ditolak"
+	)
+	check(SM.coerce(sfx, 5) == 1 and SM.coerce(sfx, -3) == 0, "settings: angka dijepit ke rentang")
+	check(SM.coerce(sfx, 0.33) == 0.3, "settings: angka dibulatkan ke kelipatan step")
+	check(
+		SM.coerce(SD.ByKey.reduceMotion, 1) == nil
+			and SM.coerce(SD.ByKey.reduceMotion, true) == true,
+		"settings: boolean hanya menerima boolean"
+	)
+
+	-- set: kunci asing / tipe salah tidak mengubah keadaan
+	local s = SM.newState()
+	local ok1, why1 = SM.set(s, "admin", true)
+	local ok2, why2 = SM.set(s, 5, true)
+	local ok3, why3 = SM.set(s, "uiScale", "besar")
+	check(
+		not ok1 and why1 == "bad_key" and not ok2 and why2 == "bad_key",
+		"settings: kunci asing/bukan string ditolak"
+	)
+	check(
+		not ok3 and why3 == "bad_value" and s.uiScale == 1 and s.admin == nil,
+		"settings: nilai salah tidak mengubah state"
+	)
+	check(SM.set(s, "uiScale", 1.2) and s.uiScale == 1.2, "settings: perubahan sah tersimpan")
+	check(SM.set(s, "uiScale", 9) and s.uiScale == 1.2, "settings: nilai di luar rentang dijepit")
+
+	-- sanitize / repair profil
+	local clean =
+		SM.sanitize({ sfx = "keras", uiScale = 0.1, markers = false, evil = true, colorblind = 3 })
+	check(
+		clean.sfx == 1
+			and clean.uiScale == 0.8
+			and clean.markers == false
+			and clean.evil == nil
+			and clean.colorblind == false,
+		"settings: sanitize memperbaiki tipe, rentang, kunci asing"
+	)
+	local profile: any = { settings = { lowFx = true, sfx = 0.5 } }
+	IS.repair(profile)
+	check(
+		profile.settings.lowFx == true
+			and profile.settings.sfx == 0.5
+			and profile.settings.uiScale == 1,
+		"repair: pengaturan dipertahankan, kunci hilang diberi bawaan"
+	)
+	local old: any = {}
+	IS.repair(old)
+	check(
+		old.settings ~= nil and old.settings.reduceMotion == false,
+		"repair: profil lama diberi pengaturan bawaan"
+	)
+
+	-- remote terdaftar; server memakai Limiter + SettingsMath.set; klien tidak menulis data langsung
+	check(
+		string.find(fs.readFile("src/shared/Remotes.luau"), '"SetSetting"', 1, true) ~= nil,
+		"settings: remote SetSetting terdaftar"
+	)
+	local srv = fs.readFile("src/server/Settings.luau")
+	check(
+		string.find(srv, "Limiter.consume", 1, true) ~= nil
+			and string.find(srv, "SettingsMath.set", 1, true) ~= nil,
+		"settings: handler server memakai Limiter dan SettingsMath.set"
+	)
+end
+
+print("")
+print("M19 kode tebus")
+do
+	local CM = shared("CodesMath")
+	local CD = shared("Data/Codes")
+	local IS = shared("InventorySanitize")
+	local list = {
+		{ id = "welcome", code = "WELCOME-1", stones = 100 },
+		{ id = "later", code = "LATER", stones = 50, startsAt = 2000 },
+		{ id = "old", code = "OLD", stones = 50, expiresAt = 500 },
+	}
+	check(
+		CM.normalize("  welcome-1 ") == "WELCOME-1",
+		"codes: normalisasi huruf besar dan spasi tepi"
+	)
+	check(
+		CM.normalize(5) == nil
+			and CM.normalize("") == nil
+			and CM.normalize("a b") == nil
+			and CM.normalize("a;b") == nil,
+		"codes: input aneh ditolak"
+	)
+	check(
+		CM.normalize(string.rep("A", 33)) == nil and CM.normalize(string.rep("A", 32)) ~= nil,
+		"codes: batas panjang 32"
+	)
+
+	local s = CM.newState()
+	local ok, why, stones = CM.redeem(s, 1000, "welcome-1", list)
+	check(
+		ok and why == nil and stones == 100 and s.used.welcome == true,
+		"codes: kode sah memberi Stone dan tercatat"
+	)
+	local ok2, why2 = CM.redeem(s, 1000, "WELCOME-1", list)
+	check(not ok2 and why2 == "already", "codes: kode sama tidak bisa dua kali")
+	local _, whyU = CM.redeem(s, 1000, "NOPE", list)
+	local _, whyN = CM.redeem(s, 1000, "LATER", list)
+	local _, whyE = CM.redeem(s, 1000, "OLD", list)
+	local _, whyB = CM.redeem(s, 1000, 42, list)
+	check(
+		whyU == "unknown" and whyN == "not_yet" and whyE == "expired" and whyB == "bad_input",
+		"codes: alasan penolakan benar"
+	)
+	check(
+		s.used.later == nil and s.used.old == nil,
+		"codes: penolakan tidak menandai kode terpakai"
+	)
+	local s2 = CM.newState()
+	check(
+		CM.redeem(s2, 1000, "WELCOME-1", list) == true,
+		"codes: akun lain bisa memakai kode yang sama"
+	)
+	check(
+		CD.List == nil,
+		"codes: daftar kode tidak ada di shared (klien bisa membaca ReplicatedStorage)"
+	)
+	local serverList = load("src/server/CodesList.luau")
+	check(#serverList == 0, "codes: daftar server bawaan kosong (kode promosi ditambah pemilik)")
+	for _, entry in serverList do
+		check(
+			entry.stones > 0 and entry.code == string.upper(entry.code),
+			`codes: entri {entry.id} sah`
+		)
+	end
+
+	local f = { count = 0, windowStart = 0 }
+	for _ = 1, CD.MaxFailures do
+		check(CM.allowAttempt(f, 10), "codes: percobaan sebelum batas diizinkan")
+		CM.noteFailure(f, 10)
+	end
+	check(not CM.allowAttempt(f, 10), "codes: setelah batas salah ketik, ditahan")
+	check(
+		CM.allowAttempt(f, 10 + CD.FailureWindowSeconds),
+		"codes: jendela habis, boleh mencoba lagi"
+	)
+
+	local profile: any =
+		{ codes = { used = { ok = true, [5] = true, bad = "x", [string.rep("z", 65)] = true } } }
+	IS.repair(profile)
+	check(
+		profile.codes.used.ok == true
+			and profile.codes.used.bad == nil
+			and next(profile.codes.used, "ok") == nil,
+		"repair: kode terpakai dibersihkan"
+	)
+	local old: any = {}
+	IS.repair(old)
+	check(
+		old.codes ~= nil and next(old.codes.used) == nil,
+		"repair: profil lama diberi keadaan kode kosong"
+	)
+
+	local srv = fs.readFile("src/server/Codes.luau")
+	check(
+		string.find(srv, "Limiter.consume", 1, true) ~= nil
+			and string.find(srv, "CodesMath.redeem", 1, true) ~= nil
+			and string.find(srv, "Config.MaxStones", 1, true) ~= nil
+			and string.find(srv, "CodesList", 1, true) ~= nil
+			and string.find(srv, 'reason = "full"', 1, true) ~= nil,
+		"codes: server memakai Limiter, CodesMath.redeem, dan batas Stone"
+	)
+	check(string.find(srv, "grantQi", 1, true) == nil, "codes: hadiah bukan Qi")
+	check(
+		string.find(fs.readFile("src/shared/Remotes.luau"), '"RedeemCode"', 1, true) ~= nil,
+		"codes: remote RedeemCode terdaftar"
+	)
+end
+
+print("")
+print("M19 layar muat, layar pendek, gamepad")
+do
+	local USM = shared("UiScaleMath")
+	check(USM.menuFit(900, 10) == 1, "menuFit: layar tinggi tidak mengecilkan kolom")
+	local short = USM.menuFit(400, 10)
+	check(
+		short < 1 and short >= USM.MenuMinFit,
+		"menuFit: layar pendek mengecilkan, tidak di bawah batas"
+	)
+	local content = 10 * USM.MenuButtonSize + 9 * USM.MenuGap
+	check(
+		USM.menuFit(content + USM.MenuMargin, 10) == 1 and USM.menuFit(100, 10) == USM.MenuMinFit,
+		"menuFit: pas dan batas bawah"
+	)
+	check(
+		USM.menuFit(0 / 0, 10) == 1 and USM.menuFit(500, 0) == 1 and USM.menuFit(-5, 3) == 1,
+		"menuFit: input aneh aman"
+	)
+
+	local LD = shared("Data/Loading")
+	check(
+		#LD.Tips >= 3 and LD.TimeoutSeconds > LD.MinSeconds and LD.FadeSeconds > 0,
+		"loading: data sah"
+	)
+	for _, tip in LD.Tips do
+		check(type(tip) == "string" and #tip > 0 and #tip < 100, "loading: tips pendek")
+	end
+	local proj = fs.readFile("default.project.json")
+	check(
+		string.find(proj, "ReplicatedFirst", 1, true) ~= nil
+			and string.find(proj, "src/loading", 1, true) ~= nil,
+		"loading: dipetakan ke ReplicatedFirst"
+	)
+	local ld = fs.readFile("src/loading/Loading.client.luau")
+	check(
+		string.find(ld, "RemoveDefaultLoadingScreen", 1, true) ~= nil
+			and string.find(ld, "TimeoutSeconds", 1, true) ~= nil,
+		"loading: layar bawaan dicopot dan ada batas waktu"
+	)
+	check(
+		string.find(fs.readFile("src/client/Main.client.luau"), 'SetAttribute("AuroReady"', 1, true)
+			~= nil,
+		"loading: Main menandai siap"
+	)
+
+	local kit = fs.readFile("src/client/UiKit.luau")
+	check(
+		string.find(kit, "GuiService.SelectedObject", 1, true) ~= nil
+			and string.find(kit, "ButtonY", 1, true) ~= nil
+			and string.find(kit, "UiScaleMath.menuFit", 1, true) ~= nil,
+		"UiKit: fokus gamepad, tombol Y, dan skala kolom menu"
 	)
 end
 

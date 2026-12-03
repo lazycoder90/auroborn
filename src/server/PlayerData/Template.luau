@@ -14,6 +14,8 @@ local ProductMath = require(Shared.ProductMath)
 local RoutineActions = require(Shared.RoutineActions)
 local SecretRealmMath = require(Shared.SecretRealmMath)
 local SeasonMath = require(Shared.SeasonMath)
+local CodesMath = require(Shared.CodesMath)
+local SettingsMath = require(Shared.SettingsMath)
 local TrainingMath = require(Shared.TrainingMath)
 
 export type Plot = GardenMath.Plot
@@ -71,6 +73,8 @@ export type Data = {
 	blessing: BlessingMath.State, -- Merit berkah senior dan hadiah yang sudah diberikan (M15)
 	album: AlbumMath.State, -- album koleksi: penemuan dan tonggak yang diklaim (M15)
 	training: TrainingMath.State, -- waktu terbaik dan peringkat Agility (M15)
+	codes: CodesMath.State, -- kode tebus yang sudah dipakai (M19)
+	settings: SettingsMath.State, -- pengaturan pemain: volume, skala UI, kurangi gerakan, dll (M19)
 	tutorial: { step: number }, -- alur 5 menit pertama (6 = selesai)
 
 	-- Waktu
@@ -117,6 +121,8 @@ local Template: Data = {
 	blessing = BlessingMath.newState(),
 	album = AlbumMath.newState(),
 	training = TrainingMath.newState(),
+	codes = CodesMath.newState(),
+	settings = SettingsMath.newState(),
 	tutorial = { step = 1 },
 
 	createdAt = 0,

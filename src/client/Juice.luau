@@ -14,6 +14,7 @@ local JuiceMath = require(Shared:WaitForChild("JuiceMath"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local CultivationHud = require(script.Parent.CultivationHud)
+local Prefs = require(script.Parent.Prefs)
 local Sfx = require(script.Parent.Sfx)
 local UiScale = require(script.Parent.UiScale)
 
@@ -67,6 +68,9 @@ local function burstAtSelf(color: Color3, count: number)
 end
 
 function Juice.shake(amount: number)
+	if Prefs.flag("reduceMotion") then
+		return -- pengaturan "Reduce motion" (M19)
+	end
 	trauma = math.clamp(trauma + amount, 0, 1)
 end
 

@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TutorialMath = require(Shared:WaitForChild("TutorialMath"))
 local Hotbar = require(script.Parent.Hotbar)
+local Prefs = require(script.Parent.Prefs)
 local GardenState = require(script.Parent.GardenState)
 local GardenUi = require(script.Parent.GardenUi)
 
@@ -149,7 +150,9 @@ end
 local function refresh()
 	local data = GardenState.data
 	local step = if data and data.tutorial then data.tutorial.step else nil
-	local kind = if type(step) == "number" then TutorialMath.targetKind(step) else nil
+	local kind = if type(step) == "number" and Prefs.flag("markers")
+		then TutorialMath.targetKind(step)
+		else nil
 	if kind ~= "plot" then
 		clearWorld()
 	end
@@ -186,7 +189,8 @@ function TutorialMarkers.start()
 		accumulator += dt
 		local t = os.clock()
 		-- Denyut stroke dan ayunan bola tiap frame; sasaran petak dicek ulang tiap 0,5 dtk.
-		local alpha = 0.5 + 0.5 * math.sin(t * 5)
+		local calm = Prefs.flag("reduceMotion") -- M19: tanpa denyut dan ayunan
+		local alpha = if calm then 1 else 0.5 + 0.5 * math.sin(t * 5)
 		for _, stroke in strokes do
 			stroke.Transparency = 0.6 * alpha
 			stroke.Thickness = 2 + 2 * (1 - alpha)
@@ -196,7 +200,8 @@ function TutorialMarkers.start()
 			if m.target.Parent == nil then
 				clearWorld()
 			else
-				m.ball.Position = m.target.Position + Vector3.new(0, 6 + math.sin(t * 2) * 0.4, 0)
+				m.ball.Position = m.target.Position
+					+ Vector3.new(0, 6 + (if calm then 0 else math.sin(t * 2) * 0.4), 0)
 				local root = localPlayer.Character
 					and localPlayer.Character:FindFirstChild("HumanoidRootPart")
 				if root and root:IsA("BasePart") and m.a0.Parent ~= root then

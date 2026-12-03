@@ -6,6 +6,7 @@ local SoundService = game:GetService("SoundService")
 
 local Sounds =
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Data"):WaitForChild("Sounds"))
+local Prefs = require(script.Parent.Prefs)
 
 local Sfx = {}
 
@@ -30,7 +31,11 @@ function Sfx.play(name: string)
 	if slot == nil or slot.id == "" then
 		return
 	end
-	ensure(name, slot):Play()
+	local sound = ensure(name, slot)
+	sound.Volume = slot.volume * Prefs.number("sfx")
+	if sound.Volume > 0 then
+		sound:Play()
+	end
 end
 
 return Sfx
