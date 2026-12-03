@@ -72,7 +72,7 @@ Use `roblox-luau` for code patterns, `roblox-datastores` / `roblox-networking` f
 project and the official docs, not as authority: upstream states it did not run Roblox Studio.
 
 Own workflow and stud-modelling skills come from the plugin `roblox-skills@roblox-skills`
-(https://github.com/lazycoder90/roblox-skills, declared in `.claude/settings.json`, **pinned to tag `v0.1.1`**):
+(https://github.com/lazycoder90/roblox-skills, declared in `.claude/settings.json`, **pinned to tag `v0.1.2`**):
 `game-prompt`, `concept-art`, `asset-budgets`, `secrets`, `milestone-loop`, `publish-safety`, `make-skill`,
 `blender-setup`, `stud-style`, `stud-modeling`, `blocky-creature`, `roblox-export`, `showcase` (unimplemented). Its
 `.mcp.json` declares a Blender MCP server (ahujasid/blender-mcp 1.2, pinned commit, run via `uvx`); the server only
