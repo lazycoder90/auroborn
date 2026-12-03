@@ -28,7 +28,13 @@ function H.seeSword()
 	local other = Players:FindFirstChild(lp:GetAttribute("HArg"))
 	local rig = other and other.Character and other.Character:FindFirstChild("SwordRig")
 	local blade = rig and rig:FindFirstChild("Blade")
-	return blade and { z = blade.Size.Z, color = blade.Color:ToHex(), shape = other:GetAttribute("SwordShape") } or { none = true }
+	return blade
+			and {
+				z = blade.Size.Z,
+				color = blade.Color:ToHex(),
+				shape = other:GetAttribute("SwordShape"),
+			}
+		or { none = true }
 end
 
 lp:GetAttributeChangedSignal("HCmd"):Connect(function()
