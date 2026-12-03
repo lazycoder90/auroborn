@@ -12,8 +12,9 @@
 | Gaya visual dan palet model stud (dibaca studkit), peta sendi binatang | `docs/art/style.md` |
 | Budget segitiga/part/stud per kelas aset | `docs/budgets.md` |
 | Skrip model Blender (sumber kebenaran model; keluaran di `assets/blender/out/`, tidak di-commit) | `assets/blender/models/*.py` |
-| Rencana milestone M0-M12 dan keputusan pemilik (M13 dan dokumentasi dicatat di dokumen M13 dan `CLAUDE.md`) | `~/.claude/plans/pasted-content-id-69ad-berikan-saya-reactive-whisper.md` (di luar repo) |
 | Rencana M15 (peta + gameplay) dan M16 (tindak lanjut tinjauan) yang disetujui | `~/.claude/plans/matangkan-untuk-perancangan-game-atomic-rivest.md` (di luar repo, lokal) |
+| **Rencana induk** (milestone, keputusan pemilik, target pacing, produk Robux, aset) | `docs/plan/rencana-induk.md` |
+| **Ide asli** (ringkasan konsep dan kriteria) | `docs/plan/ide-asli.md` |
 
 ## Dokumen desain (`docs/design/`)
 Struktur seragam: Status, Aturan, Kontrak (remote), Terbukti di Studio, Belum terbukti, Perbaikan setelah audit, Keputusan pemilik, Knob.
