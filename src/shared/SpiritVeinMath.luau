@@ -65,4 +65,32 @@ function SpiritVeinMath.winners(claims: { Claim }, capacity: number): { [number]
 	return result
 end
 
+-- Rotasi anti-AFK (M20): pemegang yang sudah menempati titik lebih dari `maxHold` detik menyerahkan kursi kepada pemain lain
+-- yang menunggu. Tanpa rebutan (klaim <= kapasitas) semua tetap menang; kursi sisa tetap diberikan ke pemegang lama.
+function SpiritVeinMath.winnersRotating(
+	claims: { Claim },
+	capacity: number,
+	now: number,
+	maxHold: number
+): { [number]: boolean }
+	if #claims <= capacity then
+		return SpiritVeinMath.winners(claims, capacity)
+	end
+	local fresh: { Claim }, stale: { Claim } = {}, {}
+	for _, claim in claims do
+		table.insert(if now - claim.since <= maxHold then fresh else stale, claim)
+	end
+	local result = SpiritVeinMath.winners(fresh, capacity)
+	local taken = 0
+	for _ in result do
+		taken += 1
+	end
+	if taken < capacity then
+		for id in SpiritVeinMath.winners(stale, capacity - taken) do
+			result[id] = true
+		end
+	end
+	return result
+end
+
 return SpiritVeinMath

@@ -4170,7 +4170,8 @@ do
 	end
 	for key, info in CosD.ByProductKey do
 		check(
-			ProdD.ByKey[key] ~= nil and (info.kind == "aura" or info.kind == "title"),
+			ProdD.ByKey[key] ~= nil
+				and (info.kind == "aura" or info.kind == "title" or info.kind == "sword"),
 			`kosmetik {key}: terpetakan`
 		)
 	end
@@ -4204,6 +4205,66 @@ do
 		"equip yang dimiliki berhasil"
 	)
 	check(PM9.equip(st, "aura", nil) and st.cosmetics.aura == nil, "lepas kosmetik")
+	-- M20: pedang terbang
+	local seenSword = {}
+	for _, sw in CosD.Swords do
+		check(
+			not seenSword[sw.id] and CosD.SwordById[sw.id] == sw,
+			`pedang {sw.id}: id unik dan terindeks`
+		)
+		seenSword[sw.id] = true
+		check(
+			sw.productKey == nil or ProdD.ByKey[sw.productKey] ~= nil,
+			`pedang {sw.id}: produk ada (atau hadiah)`
+		)
+		for _, rgbv in { sw.bladeColor, sw.guardColor, sw.trailColor } do
+			check(
+				#rgbv == 3
+					and rgbv[1] >= 0
+					and rgbv[1] <= 255
+					and rgbv[2] >= 0
+					and rgbv[2] <= 255
+					and rgbv[3] >= 0
+					and rgbv[3] <= 255,
+				`pedang {sw.id}: warna RGB sah`
+			)
+		end
+		if sw.bladeSize then
+			check(
+				sw.bladeSize[1] > 0 and sw.bladeSize[3] >= 3 and sw.bladeSize[3] <= 12,
+				`pedang {sw.id}: ukuran wajar`
+			)
+		end
+	end
+	local st2 = PM9.newState()
+	check(
+		select(2, PM9.equip(st2, "sword", "needle")) == "not_owned" and st2.cosmetics.sword == nil,
+		"pedang: belum dimiliki ditolak"
+	)
+	st2.cosmetics.owned["sword:needle"] = true
+	check(
+		PM9.equip(st2, "sword", "needle")
+			and st2.cosmetics.sword == "needle"
+			and st2.cosmetics.aura == nil,
+		"pedang: dipakai tanpa mengubah aura"
+	)
+	check(
+		select(2, PM9.equip(st2, "sword", "tidak_ada")) == "unknown_id",
+		"pedang: id asing ditolak"
+	)
+	check(PM9.equip(st2, "sword", nil) and st2.cosmetics.sword == nil, "pedang: lepas")
+	local prof: any =
+		{ monetization = { cosmetics = { owned = { ["sword:needle"] = true }, sword = "needle" } } }
+	IS9.repair(prof)
+	check(prof.monetization.cosmetics.sword == "needle", "repair: pedang dimiliki tetap terpakai")
+	local prof2: any = { monetization = { cosmetics = { owned = {}, sword = "needle" } } }
+	IS9.repair(prof2)
+	check(prof2.monetization.cosmetics.sword == nil, "repair: pedang tak dimiliki dilepas")
+	local flightSrc = fs.readFile("src/server/Flight.luau")
+	check(
+		string.find(flightSrc, "SwordById", 1, true) ~= nil,
+		"Flight server memakai bentuk pedang terpilih"
+	)
 	check(
 		select(2, PM9.equip(st, "aura", "tidak_ada")) == "unknown_id"
 			and select(2, PM9.equip(st, "pedang", "x")) == "bad_kind",
@@ -6412,7 +6473,18 @@ do
 	check(#TM15.Targets == #TM15.Steps, "setiap langkah tutorial punya sasaran")
 
 	-- Bentuk slot suara.
-	local required = { "harvest", "hatch", "levelup", "breakthrough", "caught", "buy", "bell" }
+	local required = {
+		"harvest",
+		"hatch",
+		"levelup",
+		"breakthrough",
+		"caught",
+		"buy",
+		"bell",
+		"crown",
+		"ambient",
+		"music",
+	}
 	for _, name in required do
 		check(SoundsD.Slots[name] ~= nil, `slot suara '{name}' ada`)
 	end
@@ -6424,6 +6496,24 @@ do
 			`slot {name}: volume (0,1]`
 		)
 	end
+	check(
+		SoundsD.Slots.ambient.looped == true
+			and SoundsD.Slots.music.looped == true
+			and SoundsD.Slots.crown.looped ~= true,
+		"slot ambien dan musik berulang, penobatan tidak"
+	)
+	check(
+		string.find(fs.readFile("src/client/Sfx.luau"), "startLoops", 1, true) ~= nil
+			and string.find(fs.readFile("src/client/Main.client.luau"), "Sfx.startLoops()", 1, true) ~= nil
+			and string.find(
+					fs.readFile("src/client/GardenUi.luau"),
+					'Sfx.play("crown")',
+					1,
+					true
+				)
+				~= nil,
+		"pemutar loop dipanggil dari Main; penobatan King memutar 'crown'"
+	)
 	check(
 		SoundsD.get("harvest") ~= nil and SoundsD.get("nope") == nil,
 		"Sounds.get: slot ada / tidak ada"
@@ -6848,12 +6938,20 @@ do
 	local SnDa = shared("Data/Season")
 	local SnMa = shared("SeasonMath")
 	local PMa = shared("ProductMath")
-	check(#SRd.List == 2 and SRd.List[1].id ~= SRd.List[2].id, "dua realm dengan id berbeda")
+	local realmIds = {}
+	for _, realm in SRd.List do
+		realmIds[realm.id] = true
+	end
+	check(
+		#SRd.List == 3 and realmIds.rime_spire == true and #SMr.validateRealm(SRd.List[3]) == 0,
+		"tiga realm dengan id berbeda; realm 3 valid"
+	)
 	check(
 		SMr.windowByNo(1).realm.id == "frozen_lotus_hollow"
 			and SMr.windowByNo(2).realm.id == "ember_caldera"
-			and SMr.windowByNo(3).realm.id == "frozen_lotus_hollow",
-		"jendela bergilir antar dua realm"
+			and SMr.windowByNo(3).realm.id == "rime_spire"
+			and SMr.windowByNo(4).realm.id == "frozen_lotus_hollow",
+		"jendela bergilir antar tiga realm"
 	)
 	check(#SMr.validateRealm(SRd.List[2]) == 0, "realm 2: hadiah valid")
 	local g2 = SRd.List[2].heart.guardian
@@ -6872,8 +6970,8 @@ do
 		end
 	end
 	check(
-		#SnDa.List == 2 and #SnMa.validate() == 0,
-		`dua musim; data konsisten ({table.concat(SnMa.validate(), "; ")})`
+		#SnDa.List == 3 and #SnMa.validate() == 0,
+		`tiga musim; data konsisten ({table.concat(SnMa.validate(), "; ")})`
 	)
 	check(
 		SnDa.rewardFor(SnDa.List[1], "premium", 10).cosmetic.id
@@ -6893,6 +6991,17 @@ do
 			and d.monetization.cosmetics.owned["aura:sunforge"] == true
 			and d.monetization.cosmetics.owned["aura:ember"] == nil,
 		"musim 2: tingkat 10 premium memberi Sunforge, bukan Ember"
+	)
+	-- Musim 3: tingkat 10 premium memberi pedang Emberedge
+	local d3 =
+		{ season = SnMa.newState(), spiritStones = 0, seeds = {}, monetization = PMa.newState() }
+	local w3 = SnMa.windowByNo(3)
+	SnMa.award(d3.season, w3, "breakthrough")
+	d3.season.points = 60 * 10
+	check(
+		SnMa.claim(d3, w3.startsAt + 5, 10, "premium", true)
+			and d3.monetization.cosmetics.owned["sword:emberedge"] == true,
+		"musim 3: tingkat 10 premium memberi pedang Emberedge"
 	)
 	-- Rollover dari musim 2 ke 3 (daftar bergilir: musim 1 lagi) memakai hadiah musim LAMA
 	local d2 =
@@ -7621,6 +7730,74 @@ do
 			and string.find(kit, "ButtonY", 1, true) ~= nil
 			and string.find(kit, "UiScaleMath.menuFit", 1, true) ~= nil,
 		"UiKit: fokus gamepad, tombol Y, dan skala kolom menu"
+	)
+end
+
+print("")
+print("M20 rotasi Spirit Vein")
+do
+	local SVM = shared("SpiritVeinMath")
+	local VD = shared("Data/SpiritVein")
+	check(
+		VD.MaxHoldSeconds > 0 and VD.MaxHoldSeconds < VD.SlotSeconds,
+		"vein: batas pegang positif dan lebih pendek dari satu slot"
+	)
+	local function ids(set)
+		local out = {}
+		for id in set do
+			table.insert(out, id)
+		end
+		table.sort(out)
+		return table.concat(out, ",")
+	end
+	-- 3 pemegang lama (since 0) + 1 pendatang (since 200) pada now=200, batas 150
+	local claims = {
+		{ id = 1, since = 0 },
+		{ id = 2, since = 0 },
+		{ id = 3, since = 0 },
+		{ id = 4, since = 200 },
+	}
+	check(
+		ids(SVM.winnersRotating(claims, 3, 200, 150)) == "1,2,4",
+		"vein: pendatang menang, satu pemegang lama menyerahkan kursi"
+	)
+	check(
+		ids(SVM.winnersRotating(claims, 3, 100, 150)) == "1,2,3",
+		"vein: belum lewat batas, urutan biasa"
+	)
+	check(
+		ids(SVM.winnersRotating({ { id = 1, since = 0 } }, 3, 9999, 150)) == "1",
+		"vein: tanpa rebutan pemegang lama tetap dapat bonus"
+	)
+	check(ids(SVM.winnersRotating({
+		{ id = 1, since = 0 },
+		{ id = 2, since = 0 },
+		{ id = 3, since = 0 },
+		{ id = 4, since = 0 },
+	}, 3, 9999, 150)) == "1,2,3", "vein: semua lama dan penuh: tetap kapasitas")
+	local manyFresh = {
+		{ id = 1, since = 0 },
+		{ id = 5, since = 190 },
+		{ id = 6, since = 191 },
+		{ id = 7, since = 192 },
+		{ id = 8, since = 193 },
+	}
+	check(
+		ids(SVM.winnersRotating(manyFresh, 3, 200, 150)) == "5,6,7",
+		"vein: pendatang penuh mengalahkan pemegang lama"
+	)
+	check(
+		string.find(fs.readFile("src/server/SpiritVein.luau"), "winnersRotating", 1, true) ~= nil,
+		"vein: server memakai rotasi"
+	)
+	check(
+		string.find(fs.readFile("src/server/SpiritVein.luau"), "since[player] = stepTime", 1, true)
+			~= nil,
+		"vein: yang digeser rotasi masuk belakang antrean"
+	)
+	check(
+		string.find(fs.readFile("src/client/StoreUi.luau"), "mon.cosmetics.sword}", 1, true) ~= nil,
+		"toko: tanda segar mencakup pedang terpilih"
 	)
 end
 

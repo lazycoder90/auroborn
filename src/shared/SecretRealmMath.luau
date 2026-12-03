@@ -160,7 +160,7 @@ SecretRealmMath.dayOf = RoutineMath.dayOf
 function SecretRealmMath.validateRealm(realm: any): { string }
 	local problems = {}
 	for _, r in realm.rewards do
-		local list = if r.kind == "aura" then Cosmetics.AuraById else Cosmetics.TitleById
+		local list = Cosmetics.byKind(r.kind) or {}
 		if list[r.cosmeticId] == nil then
 			table.insert(problems, `hadiah {r.id}: kosmetik {r.cosmeticId} tidak ada`)
 		end

@@ -99,6 +99,7 @@ local REASONS: { [string]: string } = {
 	flying = "Land first.",
 }
 
+local Sfx = require(script.Parent.Sfx)
 local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
 local UiScale = require(script.Parent.UiScale)
@@ -665,6 +666,7 @@ function GardenUi.start()
 				)
 			elseif result.action == "king_reward" then
 				if result.rank == 1 then
+					Sfx.play("crown")
 					say(`You are the Cultivation King of {result.label}!`)
 				else
 					say(

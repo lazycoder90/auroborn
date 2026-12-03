@@ -513,7 +513,7 @@ local function summary(player: Player): { [string]: any }?
 	local rewards = {}
 	if claimWindow then
 		for _, r in claimWindow.realm.rewards do
-			local list = if r.kind == "aura" then Cosmetics.AuraById else Cosmetics.TitleById
+			local list: any = Cosmetics.byKind(r.kind) or {}
 			local item: any = list[r.cosmeticId]
 			table.insert(rewards, {
 				id = r.id,

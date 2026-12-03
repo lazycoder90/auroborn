@@ -146,7 +146,7 @@ function StoreUi.start()
 		for key in mon.cosmetics.owned do
 			table.insert(parts, `co{key}`)
 		end
-		table.insert(parts, `ce{mon.cosmetics.aura}:{mon.cosmetics.title}`)
+		table.insert(parts, `ce{mon.cosmetics.aura}:{mon.cosmetics.title}:{mon.cosmetics.sword}`)
 		for _, bucket in { data.plots, data.furnace, data.hatchery } do
 			for key, entry in bucket do
 				table.insert(parts, `{key}{entry.readyAt > now}`)
@@ -262,7 +262,7 @@ function StoreUi.start()
 		end
 
 		-- Kosmetik: murni gaya (warna aura dan gelar di atas kepala)
-		sectionHeader(list, "Cosmetics (style only)", order)
+		sectionHeader(list, "Cosmetics (style only: aura, title, sword)", order)
 		order += 1
 		local function cosmeticRow(
 			kind: string,
@@ -276,8 +276,12 @@ function StoreUi.start()
 			if product == nil and not owned then
 				return -- hadiah realm yang belum dimiliki tidak dijual di sini
 			end
-			local equipped = (if kind == "aura" then mon.cosmetics.aura else mon.cosmetics.title)
-				== id
+			local equipped = (
+				if kind == "aura"
+					then mon.cosmetics.aura
+					elseif kind == "sword" then mon.cosmetics.sword
+					else mon.cosmetics.title
+			) == id
 			local r = row(list, order, accent)
 			label(r, title, UDim2.fromOffset(16, 4), UDim2.new(1, -130, 0, 20), 14, TEXT, true)
 			local status = if equipped
@@ -317,6 +321,9 @@ function StoreUi.start()
 		end
 		for _, aura in Cosmetics.AuraColors do
 			cosmeticRow("aura", aura.id, aura.name, aura.productKey, Color3.fromHex(aura.color))
+		end
+		for _, sword in Cosmetics.Swords do
+			cosmeticRow("sword", sword.id, sword.name, sword.productKey, Theme.info)
 		end
 		for _, titleData in Cosmetics.Titles do
 			cosmeticRow("title", titleData.id, titleData.text, titleData.productKey, Theme.gold)

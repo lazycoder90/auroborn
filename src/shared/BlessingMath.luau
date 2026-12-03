@@ -50,8 +50,9 @@ function BlessingMath.award(state: State, today: number, seconds: number): numbe
 	return gain
 end
 
-export type Cosmetics =
-	{ cosmetics: { owned: { [string]: boolean }, aura: string?, title: string? } }
+export type Cosmetics = {
+	cosmetics: { owned: { [string]: boolean }, aura: string?, title: string?, sword: string? },
+}
 
 -- Memberikan hadiah yang sudah tercapai tetapi belum diberikan. Mengembalikan daftar id hadiah baru (berurutan).
 function BlessingMath.grantRewards(state: State, monetization: Cosmetics): { string }

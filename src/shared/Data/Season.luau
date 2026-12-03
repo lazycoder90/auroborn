@@ -50,6 +50,15 @@ Season.List = {
 			[30] = { kind = "aura", id = "ashveil" },
 		},
 	},
+	{
+		id = "season_3",
+		name = "Season of the Storm Spire",
+		cosmetics = {
+			[10] = { kind = "sword", id = "emberedge" },
+			[20] = { kind = "title", id = "season_storm_herald" },
+			[30] = { kind = "aura", id = "stormveil" },
+		},
+	},
 } :: { SeasonDef }
 
 Season.ById = {} :: { [string]: SeasonDef }

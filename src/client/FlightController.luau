@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local FlightData = require(Shared:WaitForChild("Data"):WaitForChild("Flight"))
+local Cosmetics = require(Shared:WaitForChild("Data"):WaitForChild("Cosmetics"))
 local FlightMath = require(Shared:WaitForChild("FlightMath"))
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -172,19 +173,23 @@ local function updateTrail(player: Player)
 	local existing = blade:FindFirstChild("SwordTrail")
 	if wantTrail and existing == nil then
 		local s = FlightData.Sword
+		local shapeId = player:GetAttribute("SwordShape")
+		local shape = if type(shapeId) == "string" then Cosmetics.SwordById[shapeId] else nil
+		local bladeLength = if shape and shape.bladeSize then shape.bladeSize[3] else s.bladeSize[3]
+		local trailColor = if shape then shape.trailColor else s.trailColor
 		local a0 = Instance.new("Attachment")
 		a0.Name = "TrailA"
-		a0.Position = Vector3.new(0, 0, s.bladeSize[3] / 2)
+		a0.Position = Vector3.new(0, 0, bladeLength / 2)
 		a0.Parent = blade
 		local a1 = Instance.new("Attachment")
 		a1.Name = "TrailB"
-		a1.Position = Vector3.new(0, 0, -s.bladeSize[3] / 2)
+		a1.Position = Vector3.new(0, 0, -bladeLength / 2)
 		a1.Parent = blade
 		local trail = Instance.new("Trail")
 		trail.Name = "SwordTrail"
 		trail.Attachment0 = a0
 		trail.Attachment1 = a1
-		trail.Color = ColorSequence.new(rgb(s.trailColor))
+		trail.Color = ColorSequence.new(rgb(trailColor))
 		trail.Transparency = NumberSequence.new(0.3, 1)
 		trail.Lifetime = s.trailLifetime
 		trail.LightEmission = 0.6

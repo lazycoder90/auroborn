@@ -366,7 +366,7 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 						-- Bentuk "aura:id" / "title:id" saja; id yang kelak dihapus dari katalog TETAP disimpan
 						-- (barang berbayar tidak boleh hilang diam-diam).
 						local kind, id = string.match(key, "^(%a+):([%w_]+)$")
-						if id ~= nil and (kind == "aura" or kind == "title") then
+						if id ~= nil and (kind == "aura" or kind == "title" or kind == "sword") then
 							mon.cosmetics.owned[key] = true
 						end
 					end
@@ -378,6 +378,10 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 			end
 			if type(title) == "string" and mon.cosmetics.owned["title:" .. title] then
 				mon.cosmetics.title = title
+			end
+			local sword = rawMon.cosmetics.sword
+			if type(sword) == "string" and mon.cosmetics.owned["sword:" .. sword] then
+				mon.cosmetics.sword = sword
 			end
 		end
 		if type(rawMon.credits) == "table" then

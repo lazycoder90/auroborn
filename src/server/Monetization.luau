@@ -79,6 +79,7 @@ local function applyCosmetics(player: Player)
 	local title = if cosmetics.title then Cosmetics.TitleById[cosmetics.title] else nil
 	player:SetAttribute("AuraTint", if aura then aura.color else nil)
 	player:SetAttribute("Title", if title then title.text else nil)
+	player:SetAttribute("SwordShape", cosmetics.sword)
 end
 
 -- Menyalin efek ke dunia dan klien setelah data berubah.

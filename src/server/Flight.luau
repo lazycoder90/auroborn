@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Cosmetics = require(Shared.Data.Cosmetics)
 local FlightData = require(Shared.Data.Flight)
 local FlightMath = require(Shared.FlightMath)
 local Remotes = require(Shared.Remotes)
@@ -63,14 +64,17 @@ local function stateOf(player: Player): FlightMath.State
 	}
 end
 
-local function buildSword(root: BasePart)
+local function buildSword(root: BasePart, shape: Cosmetics.Sword?)
 	local s = FlightData.Sword
+	local bladeSize = if shape and shape.bladeSize then shape.bladeSize else s.bladeSize
+	local bladeColor = if shape then shape.bladeColor else s.bladeColor
+	local guardColor = if shape then shape.guardColor else s.guardColor
 	local rig = Instance.new("Model")
 	rig.Name = "SwordRig"
 	local blade = Instance.new("Part")
 	blade.Name = "Blade"
-	blade.Size = Vector3.new(s.bladeSize[1], s.bladeSize[2], s.bladeSize[3])
-	blade.Color = rgb(s.bladeColor)
+	blade.Size = Vector3.new(bladeSize[1], bladeSize[2], bladeSize[3])
+	blade.Color = rgb(bladeColor)
 	blade.Material = Enum.Material.Metal
 	blade.Massless = true
 	blade.CanCollide = false
@@ -81,13 +85,13 @@ local function buildSword(root: BasePart)
 	local guard = Instance.new("Part")
 	guard.Name = "Guard"
 	guard.Size = Vector3.new(s.guardSize[1], s.guardSize[2], s.guardSize[3])
-	guard.Color = rgb(s.guardColor)
+	guard.Color = rgb(guardColor)
 	guard.Material = Enum.Material.Metal
 	guard.Massless = true
 	guard.CanCollide = false
 	guard.CanQuery = false
 	guard.CanTouch = false
-	guard.CFrame = root.CFrame * CFrame.new(0, s.offsetY + 0.2, s.bladeSize[3] * 0.4)
+	guard.CFrame = root.CFrame * CFrame.new(0, s.offsetY + 0.2, bladeSize[3] * 0.4)
 	guard.Parent = rig
 	for _, part in { blade, guard } do
 		local weld = Instance.new("WeldConstraint")
@@ -134,7 +138,9 @@ local function start(player: Player): (boolean, string?)
 	end
 	flying[player] = true
 	removeSword(player)
-	buildSword(root)
+	local data = PlayerData.get(player)
+	local swordId = data and data.monetization.cosmetics.sword
+	buildSword(root, if swordId then Cosmetics.SwordById[swordId] else nil)
 	player:SetAttribute("Flying", true)
 	notify(player, { action = "flight", ok = true, flying = true })
 	return true, nil

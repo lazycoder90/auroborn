@@ -26,6 +26,31 @@ local function ensure(name: string, slot: Sounds.Slot): Sound
 	return created
 end
 
+-- Memutar semua slot berulang (musik, ambien) yang idnya terisi; volume mengikuti pengaturan SFX. Slot kosong: tidak apa-apa.
+function Sfx.startLoops()
+	local loops: { { sound: Sound, base: number } } = {}
+	for name, slot in Sounds.Slots do
+		if slot.looped and slot.id ~= "" then
+			local sound = ensure(name, slot)
+			sound.Looped = true
+			table.insert(loops, { sound = sound, base = slot.volume })
+		end
+	end
+	local function apply()
+		local gain = Prefs.number("sfx")
+		for _, loop in loops do
+			loop.sound.Volume = loop.base * gain
+			if gain > 0 and not loop.sound.IsPlaying then
+				loop.sound:Play()
+			elseif gain <= 0 and loop.sound.IsPlaying then
+				loop.sound:Pause()
+			end
+		end
+	end
+	apply()
+	Prefs.onChanged(apply)
+end
+
 function Sfx.play(name: string)
 	local slot = Sounds.get(name)
 	if slot == nil or slot.id == "" then

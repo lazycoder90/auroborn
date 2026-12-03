@@ -6,6 +6,7 @@ local SpiritVein = {}
 SpiritVein.SlotSeconds = 5 * 60 -- berpindah tiap 5 menit
 SpiritVein.Radius = 9 -- stud dari pusat titik
 SpiritVein.Capacity = 3 -- hanya 3 pemain pertama yang mendapat bonus
+SpiritVein.MaxHoldSeconds = 150 -- pemegang lebih lama dari ini menyerahkan kursi bila ada yang menunggu (anti-AFK, M20)
 SpiritVein.QiMultiplier = 2.5 -- pengali Qi meditasi (meditasi biasa = 40% laju yang diharapkan sejak M11, jadi 2,5x = 100%; sebelumnya 4x pada 25%)
 SpiritVein.HubRadius = 24 -- titik berada di lingkaran ini dari pusat hub
 

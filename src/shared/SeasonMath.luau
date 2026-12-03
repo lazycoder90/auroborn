@@ -181,9 +181,7 @@ function SeasonMath.validate(): { string }
 				if r == nil then
 					table.insert(problems, `{season.id} tingkat {tier}: hadiah hilang`)
 				elseif r.cosmetic then
-					local list = if r.cosmetic.kind == "aura"
-						then Cosmetics.AuraById
-						else Cosmetics.TitleById
+					local list = Cosmetics.byKind(r.cosmetic.kind) or {}
 					if list[r.cosmetic.id] == nil then
 						table.insert(
 							problems,

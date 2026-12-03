@@ -94,7 +94,22 @@ local function step()
 			since[player] = nil
 		end
 	end
-	local won = SpiritVeinMath.winners(claims, SpiritVeinData.Capacity)
+	local won = SpiritVeinMath.winnersRotating(
+		claims,
+		SpiritVeinData.Capacity,
+		stepTime,
+		SpiritVeinData.MaxHoldSeconds
+	)
+	-- Pemegang lama yang digeser karena rotasi masuk ke belakang antrean (jam tunggu diulang), agar tidak merebut kursi
+	-- kembali begitu pendatang ikut menua.
+	for userId, player in byId do
+		if
+			won[userId] == nil
+			and stepTime - (since[player] or stepTime) > SpiritVeinData.MaxHoldSeconds
+		then
+			since[player] = stepTime
+		end
+	end
 	table.clear(winners)
 	local occupied = 0
 	for userId in won do

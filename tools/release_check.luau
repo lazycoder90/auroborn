@@ -31,14 +31,18 @@ local function makeNode(path: string)
 			if name == "Parent" then
 				return makeNode((string.gsub(path, "/[^/]+$", "")))
 			end
-			local asFile = `{path}/{name}.luau`
-			local asInit = `{path}/{name}/init.luau`
+			-- init.luau: anak-anaknya ada di folder yang sama (konvensi Rojo)
+			local base = if string.sub(path, -10) == "/init.luau"
+				then string.sub(path, 1, -11)
+				else path
+			local asFile = `{base}/{name}.luau`
+			local asInit = `{base}/{name}/init.luau`
 			if files[asFile] then
 				return makeNode(asFile)
 			elseif files[asInit] then
 				return makeNode(asInit)
 			end
-			return makeNode(`{path}/{name}`)
+			return makeNode(`{base}/{name}`)
 		end,
 	})
 end
@@ -160,6 +164,50 @@ local config = read("src/shared/Config.luau")
 local gameName = string.match(config, 'GameName = "([^"]*)"')
 if gameName == "Auroborn" then
 	table.insert(warnings, 'GameName masih nama kerja "Auroborn" (keputusan nama menunggu pemilik)')
+end
+
+-- 6. Rotasi realm dan musim (M20): epoch Senin 00:00 UTC, id unik, hadiah kosmetik ada
+local Realms = load(`{SHARED}/Data/SecretRealms/init.luau`)
+local SeasonData = shared("Data/Season")
+for _, pair in { { "SecretRealms", Realms.EpochSeconds }, { "Season", SeasonData.EpochSeconds } } do
+	local days = pair[2] / 86400
+	if days ~= math.floor(days) or (math.floor(days) + 3) % 7 ~= 0 then
+		table.insert(blockers, `{pair[1]}.EpochSeconds bukan Senin 00:00 UTC`)
+	end
+end
+local seenIds = {}
+for _, realm in Realms.List do
+	if seenIds[realm.id] then
+		table.insert(blockers, `id realm ganda: {realm.id}`)
+	end
+	seenIds[realm.id] = true
+	for _, reward in realm.rewards do
+		local catalog = Cosmetics.byKind(reward.kind)
+		if catalog == nil or catalog[reward.cosmeticId] == nil then
+			table.insert(
+				blockers,
+				`realm {realm.id}: hadiah {reward.id} merujuk kosmetik yang tidak ada`
+			)
+		end
+	end
+end
+for _, season in SeasonData.List do
+	if seenIds[season.id] then
+		table.insert(blockers, `id musim ganda: {season.id}`)
+	end
+	seenIds[season.id] = true
+	for tier, c in season.cosmetics do
+		local catalog = Cosmetics.byKind(c.kind)
+		if catalog == nil or catalog[c.id] == nil then
+			table.insert(blockers, `musim {season.id} tingkat {tier}: kosmetik {c.id} tidak ada`)
+		end
+	end
+end
+print(
+	`Rotasi: {#Realms.List} realm (siklus {#Realms.List * 14} hari), {#SeasonData.List} musim (siklus {#SeasonData.List * 28} hari).`
+)
+if #SeasonData.List < 3 then
+	table.insert(warnings, "kurang dari 3 musim: rotasi musim berulang dalam kurang dari 84 hari")
 end
 
 print("")

@@ -20,7 +20,7 @@ export type State = {
 	-- Kredit: pembelian berbayar yang efeknya sudah tidak bermakna saat tanda terima diproses (mis. timer selesai alami
 	-- selagi dialog beli terbuka). Pemain tidak dirugikan: kredit dipakai gratis nanti (lihat grantOrCredit/useCredit).
 	credits: { finish: number, finishAll: number, retry: number, call: number },
-	cosmetics: { owned: { [string]: boolean }, aura: string?, title: string? }, -- kunci kepemilikan "aura:gold", "title:seeker"
+	cosmetics: { owned: { [string]: boolean }, aura: string?, title: string?, sword: string? }, -- kunci kepemilikan "aura:gold", "title:seeker"
 }
 
 export type Data = {
@@ -40,7 +40,7 @@ function ProductMath.newState(): State
 		boosts = { doubleQiUntil = 0, luckUntil = 0, runUntil = 0 },
 		talismans = { protect = 0, antiFail = 0 },
 		credits = { finish = 0, finishAll = 0, retry = 0, call = 0 },
-		cosmetics = { owned = {}, aura = nil, title = nil },
+		cosmetics = { owned = {}, aura = nil, title = nil, sword = nil },
 	}
 end
 
@@ -349,14 +349,12 @@ end
 
 -- Memakai/melepas kosmetik yang dimiliki. `id` nil = lepas. Mengembalikan (berhasil, alasan): bad_kind, unknown_id, not_owned.
 function ProductMath.equip(state: State, kind: string, id: string?): (boolean, string?)
-	if kind ~= "aura" and kind ~= "title" then
+	local catalog = Cosmetics.byKind(kind)
+	if catalog == nil then
 		return false, "bad_kind"
 	end
 	if id ~= nil then
-		local known = if kind == "aura"
-			then Cosmetics.AuraById[id] ~= nil
-			else Cosmetics.TitleById[id] ~= nil
-		if not known then
+		if catalog[id] == nil then
 			return false, "unknown_id"
 		end
 		if state.cosmetics.owned[`{kind}:{id}`] ~= true then
@@ -365,8 +363,10 @@ function ProductMath.equip(state: State, kind: string, id: string?): (boolean, s
 	end
 	if kind == "aura" then
 		state.cosmetics.aura = id
-	else
+	elseif kind == "title" then
 		state.cosmetics.title = id
+	else
+		state.cosmetics.sword = id
 	end
 	return true, nil
 end

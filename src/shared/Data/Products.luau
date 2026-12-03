@@ -116,6 +116,20 @@ Products.List = {
 
 	-- Kosmetik (permanen, produk sekali beli; murni gaya)
 	{
+		key = "CosmeticSwordNeedle",
+		kind = "product",
+		robloxId = 0,
+		name = "Flying Sword: Needle",
+		description = "A thin, long flying sword.",
+	},
+	{
+		key = "CosmeticSwordBroad",
+		kind = "product",
+		robloxId = 0,
+		name = "Flying Sword: Broadsword",
+		description = "A wide, short flying sword.",
+	},
+	{
 		key = "CosmeticAuraGold",
 		kind = "product",
 		robloxId = 0,

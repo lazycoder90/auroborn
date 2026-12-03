@@ -42,9 +42,7 @@ local function rewardText(reward: SeasonData.Reward): string
 		end
 	end
 	if reward.cosmetic then
-		local list: any = if reward.cosmetic.kind == "aura"
-			then Cosmetics.AuraById
-			else Cosmetics.TitleById
+		local list: any = Cosmetics.byKind(reward.cosmetic.kind) or {}
 		local item = list[reward.cosmetic.id]
 		table.insert(parts, if item then (item.name or item.text) else reward.cosmetic.id)
 	end
