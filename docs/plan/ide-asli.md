@@ -1,5 +1,7 @@
 # Ide Asli: Game Kultivasi Roblox (Auroborn)
 
+> **Diperbarui 2026-12-03:** model 3D kini dari Blender (skrip Python, studkit dari plugin `roblox-skills`), bukan Blockbench; lihat `CLAUDE.md` bagian Assets. Teks di bawah adalah sejarah.
+
 Ringkasan ide yang disetujui di awal proyek. Rincian lengkap, tahap, dan keputusan: [`rencana-induk.md`](rencana-induk.md).
 
 ## Konsep

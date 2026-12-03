@@ -9,6 +9,8 @@
 > - Cabang `m15-lokal` memuat garis M15 alternatif (Secret Realm kedua + Season 2, lintasan latihan, album koleksi, berkah senior). Belum digabung ke `main`; penomoran M15-nya berbeda dari `main`.
 > - Masih menunggu pemilik: place dipublikasikan + DataStore nyata, produk Robux (`robloxId = 0`), uji perangkat nyata, aset buatan sendiri, keputusan nama game. Rinciannya: [`../release-checklist.md`](../release-checklist.md).
 
+> **Diperbarui 2026-12-03:** model 3D kini dari Blender (skrip Python, studkit dari plugin `roblox-skills`), bukan Blockbench; lihat `CLAUDE.md` bagian Assets. Teks di bawah adalah sejarah.
+
 ## Context
 Game Roblox baru untuk server 8 pemain (7 pemain + 1 admin). Konsep yang disetujui: **kultivasi**. Dua pola dari game acuan dipakai polanya saja, bukan disalin, dan dijadikan dua sumber Qi untuk naik tingkat:
 - pola tanam: bibit berkelangkaan, ukuran acak, mutasi dari kondisi yang berganti;

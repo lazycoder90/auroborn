@@ -5,8 +5,11 @@ pemilik (rencana milestone yang disetujui, `CLAUDE.md`, dokumen desain dengan "K
 yang belum disetujui. Angka tidak disalin: dirujuk ke `src/shared/Data/*.luau`.
 
 ## 1. Ide asli
-- `[proposal]` Teks asli pemilik belum ada di repo (rencana M0-M12 di `~/.claude/plans/...reactive-whisper.md` tidak
-  ditemukan). Pemilik: tempel ide asli Anda di sini apa adanya, tag `[mine]`.
+- `[confirmed]` Ringkasan ide yang disetujui di awal proyek ada di `docs/plan/ide-asli.md`; rincian, tahap, dan keputusan
+  pemilik di `docs/plan/rencana-induk.md` (bagian Context): game kultivasi 8 pemain, dua pola acuan (tanam dan curi)
+  dijadikan dua sumber Qi, kriteria mengikat (simpel, banyak titik percepat Robux, event tiap 2 minggu, naik tingkat
+  butuh main rutin, pemain baru langsung ketagihan, semua aset buatan sendiri). Dokumen itu ringkasan, bukan kutipan
+  kata pemilik, jadi tag `[mine]` belum dipakai.
 
 ## 2. Peran
 - `[confirmed]` Programmer Luau (`--!strict`), server otoritatif, semua aset dibuat sendiri (`CLAUDE.md`).
@@ -70,5 +73,4 @@ yang belum disetujui. Angka tidak disalin: dirujuk ke `src/shared/Data/*.luau`.
 - `[confirmed]` Pemain baru menanam dan memanen pertama kali dalam 3 menit; terobosan pertama dalam 10 menit.
 
 ## Terbuka
-1. Ide asli untuk bagian 1 (kata-kata pemilik, tag `[mine]`).
-2. Rencana M0-M12 yang dirujuk `CLAUDE.md` tidak ada di mesin ini; lokasinya belum diberitahukan.
+1. Nama game final (belum diputuskan; nama kerja Auroborn, kandidat di `docs/plan/rencana-induk.md`).
