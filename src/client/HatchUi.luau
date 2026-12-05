@@ -13,12 +13,14 @@ local Data = Shared:WaitForChild("Data")
 local Beasts = require(Data:WaitForChild("Beasts"))
 local EggMath = require(Shared:WaitForChild("EggMath"))
 local ProductMath = require(Shared:WaitForChild("ProductMath"))
+local UpgradeMath = require(Shared:WaitForChild("UpgradeMath"))
 local NestData = require(Data:WaitForChild("Nest"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Rarities = require(Data:WaitForChild("Rarities"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Sizes = require(Data:WaitForChild("Sizes"))
 local GardenState = require(script.Parent.GardenState)
+local UpgradeRows = require(script.Parent.UpgradeRows)
 local UiKit = require(script.Parent.UiKit)
 local Theme = UiKit.Theme
 
@@ -50,12 +52,15 @@ function HatchUi.start()
 		if data == nil then
 			return
 		end
-		local capacity =
-			EggMath.hatchSlots(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
+		local capacity = EggMath.hatchSlots(
+			UpgradeMath.level(data, "altar"),
+			ProductMath.hasPass(data.monetization, "ExtraSlots")
+		)
 		local hatchery = data.hatchery or {}
 		local now = workspace:GetServerTimeNow()
 
-		local parts: { string } = { `t{capacity}` }
+		local parts: { string } =
+			{ `t{capacity}`, `u{UpgradeMath.level(data, "altar")}`, `tier{data.tier}` }
 		for key, inc in hatchery do
 			table.insert(parts, `s{key}@{inc.readyAt}:{now >= inc.readyAt}`)
 		end
@@ -87,7 +92,7 @@ function HatchUi.start()
 		sectionHeader(list, "Altar slots", order)
 		order += 1
 		local freeSlot: number? = nil
-		for slot = 1, math.max(capacity, NestData.HatchSlotsExtra) do
+		for slot = 1, math.max(capacity, NestData.HatchSlotsMax) do
 			local inc = hatchery[tostring(slot)]
 			if slot > capacity and inc == nil then
 				continue
@@ -246,6 +251,9 @@ function HatchUi.start()
 			)
 			order += 1
 		end
+
+		-- Upgrade altar lewat ritual di kuil jalan peziarah (tombol ada di prompt kuil, bukan di sini).
+		UpgradeRows.add(list, data, "altar", order, UpgradeRows.shrineName)
 	end
 
 	task.spawn(function()
@@ -343,7 +351,7 @@ function HatchUi.start()
 				ownAltar = part
 			end
 			local ready, busy, soonest = 0, 0, math.huge
-			for slot = 1, NestData.HatchSlotsExtra do
+			for slot = 1, NestData.HatchSlotsMax do
 				local readyAt = part:GetAttribute(`S{slot}ReadyAt`)
 				if type(readyAt) == "number" then
 					if now >= readyAt then

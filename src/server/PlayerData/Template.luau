@@ -58,11 +58,12 @@ export type Data = {
 	eggs: { EggItem },
 
 	-- Dunia pemain
-	plots: { [string]: Plot }, -- kunci "1".."6" (nomor petak); tidak ada kunci = petak kosong
-	furnace: { [string]: Brew }, -- kunci "1".."2" (slot tungku); tidak ada kunci = slot kosong
+	plots: { [string]: Plot }, -- kunci "1".."16" (nomor slot tanam); tidak ada kunci = petak kosong
+	furnace: { [string]: Brew }, -- kunci "1".."4" (slot tungku); tidak ada kunci = slot kosong
 	beasts: { BeastItem },
-	hatchery: { [string]: Incubation }, -- kunci "1".."2" (slot altar tetas)
+	hatchery: { [string]: Incubation }, -- kunci "1".."5" (slot altar tetas)
 	companion: number, -- indeks di beasts yang mengikuti pemain; 0 = tidak ada (M15)
+	upgrades: { garden: number, furnace: number, altar: number }, -- level upgrade stasiun 1..5 (M22, Data/Upgrades)
 
 	-- Rutinitas & pemain baru (M7)
 	monetization: ProductMath.State, -- tanda terima, pass, boost, jimat (M8)
@@ -90,7 +91,7 @@ export type Data = {
 }
 
 local Template: Data = {
-	dataVersion = 1,
+	dataVersion = 2,
 
 	tier = 1,
 	level = 1,
@@ -112,6 +113,7 @@ local Template: Data = {
 	beasts = {},
 	hatchery = {},
 	companion = 0,
+	upgrades = { garden = 1, furnace = 1, altar = 1 },
 
 	monetization = ProductMath.newState(),
 	king = { claimed = {}, formerKing = false },

@@ -10,15 +10,15 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = Shared:WaitForChild("Data")
-local Config = require(Shared:WaitForChild("Config"))
 local GardenMath = require(Shared:WaitForChild("GardenMath"))
 local Herbs = require(Data:WaitForChild("Herbs"))
 local Mutations = require(Data:WaitForChild("Mutations"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
-local Realms = require(Data:WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Sizes = require(Data:WaitForChild("Sizes"))
 local GardenState = require(script.Parent.GardenState)
+local UpgradeMath = require(Shared:WaitForChild("UpgradeMath"))
+local UpgradeRows = require(script.Parent.UpgradeRows)
 
 local PlotVisuals = {}
 
@@ -271,10 +271,7 @@ local function refreshView(view: View)
 		-- M21: slot terkunci tersembunyi; hanya slot terkunci berikutnya (milik pemain ini) memberi petunjuk.
 		local hint = isOwnIsland(view.island) and isNextLockedSlot(view)
 		gui.Enabled = hint
-		setText(
-			view.label,
-			if hint then `Locked\n(unlocks at {Realms.getTier(Config.ExtraPlotsTier).name})` else ""
-		)
+		setText(view.label, if hint then "Locked\n(upgrade the garden bed)" else "")
 	elseif plot == nil then
 		gui.Enabled = true
 		setText(view.label, "Empty")
@@ -330,6 +327,43 @@ local function makePrompt(
 	prompt:SetAttribute("Kind", kind)
 	prompt.Parent = part
 	return prompt
+end
+
+-- Prompt upgrade bedeng (M22): satu per pulau milik pemain ini, di part "Plot" (bedeng tunggal). Tombol U.
+local bedPrompts: { [Instance]: ProximityPrompt } = {}
+
+local function refreshBedPrompts(islandFolder: Instance)
+	local data = GardenState.data
+	for _, island in islandFolder:GetChildren() do
+		local bed = island:FindFirstChild("Plot")
+		local existing: ProximityPrompt? = bedPrompts[island]
+		if island:IsA("Model") and bed and bed:IsA("BasePart") and isOwnIsland(island) then
+			if existing == nil then
+				local created = makePrompt(bed, "Bed", "Upgrade bed", "Garden Bed")
+				created.KeyboardKeyCode = Enum.KeyCode.U
+				created.MaxActivationDistance = 24
+				bedPrompts[island] = created
+				existing = created
+			end
+			local prompt = existing :: ProximityPrompt
+			if data ~= nil then
+				local level = UpgradeMath.level(data, "garden")
+				local nextIndex, nextLevel = UpgradeMath.nextLevel(data, "garden")
+				prompt.ObjectText = `Garden Bed Lv {level}`
+				if nextIndex == nil or nextLevel == nil then
+					prompt.ActionText = "Max level"
+					prompt.Enabled = false
+				else
+					prompt.ActionText =
+						`Upgrade to {UpgradeMath.effectText("garden", nextIndex)} ({nextLevel.cost} Stones)`
+					prompt.Enabled = true
+				end
+			end
+		elseif existing then
+			existing:Destroy()
+			bedPrompts[island] = nil
+		end
+	end
 end
 
 local registered: { [Instance]: boolean } = {}
@@ -422,6 +456,8 @@ function PlotVisuals.start()
 			PlotVisuals.handlers.Shop()
 		elseif kind == "Sell" then
 			PlotVisuals.handlers.Sell()
+		elseif kind == "Bed" then
+			UpgradeRows.request("garden", nil)
 		elseif kind == "Plot" then
 			local part = prompt.Parent
 			local index = part and part:GetAttribute("PlotIndex")
@@ -443,6 +479,7 @@ function PlotVisuals.start()
 		for _, view in views do
 			refreshView(view)
 		end
+		refreshBedPrompts(islandFolder)
 	end)
 	GardenState.onChanged(function()
 		for _, view in views do

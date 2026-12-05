@@ -2,7 +2,7 @@
 
 ## Status
 
-Diperbarui: 2026-12-05. M21 dikerjakan di cabang `m21-hub-petak` (kode + tes + audit independen 7 temuan, 6 diperbaiki, 1 kosmetik dibiarkan); **belum diuji di Studio** (tampilan, Terrain, ramp, tanda), `docs/design/m21-hub-petak.md` menunggu persetujuan draf. M22 belum dimulai.
+Diperbarui: 2026-12-05. M21 dikerjakan di cabang `m21-hub-petak` (kode + tes + audit independen 7 temuan, 6 diperbaiki, 1 kosmetik dibiarkan); **belum diuji di Studio** (tampilan, Terrain, ramp, tanda), `docs/design/m21-hub-petak.md` menunggu persetujuan draf. M22 dikerjakan di cabang `m22-upgrade-stasiun` (kode + tes + audit independen 6 temuan; belum diuji di Studio).
 Perbarui blok ini tiap kali satu langkah selesai (tanggal + bukti).
 
 - [x] M21.1 HUB 2x + ruang event + bangunan event (2026-12-05, Lune + typecheck)
@@ -10,12 +10,12 @@ Perbarui blok ini tiap kali satu langkah selesai (tanggal + bukti).
 - [x] M21.3 Petak digabung jadi 1 bedeng (2026-12-05, Lune + typecheck)
 - [x] M21.4 Jalan peziarah utara + 4 kuil (kerangka) (2026-12-05, Lune + typecheck)
 - [x] M21 gerbang hijau, audit, commit (Studio MCP BELUM: tidak terhubung)
-- [ ] M22.1 Kerangka upgrade (data, UpgradeMath, profil v2 + migrasi, remote)
-- [ ] M22.2 Upgrade petak
-- [ ] M22.3 Upgrade tungku pil
-- [ ] M22.4 Upgrade altar tetas lewat kuil
-- [ ] M22.5 Penyetelan pacing (SEEDS=20), angka dilaporkan ke pemilik
-- [ ] M22 gerbang hijau, Studio MCP + 2 pemain, audit, commit
+- [x] M22.1 Kerangka upgrade (data, UpgradeMath, profil v2 + migrasi, remote) (2026-12-05)
+- [x] M22.2 Upgrade petak (2026-12-05)
+- [x] M22.3 Upgrade tungku pil (2026-12-05)
+- [x] M22.4 Upgrade altar tetas lewat kuil (2026-12-05)
+- [x] M22.5 Penyetelan pacing (SEEDS=20), angka dilaporkan ke pemilik (2026-12-05)
+- [x] M22 gerbang hijau, audit, commit (Studio MCP + 2 pemain BELUM)
 
 ## Konteks
 

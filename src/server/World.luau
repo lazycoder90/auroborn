@@ -72,6 +72,7 @@ local MATERIALS: { [string]: Enum.Material } = {
 }
 
 local islands: { Island } = {}
+local shrineParts: { [number]: BasePart } = {}
 local islandOf: { [Player]: Island } = {}
 local kioskPart: BasePart? = nil
 local sellPart: BasePart? = nil
@@ -717,6 +718,7 @@ local function buildPilgrim(folder: Folder)
 		main:SetAttribute("ShrineName", shrine.name)
 		main:SetAttribute("MinTier", shrine.minTier)
 		model.PrimaryPart = main
+		shrineParts[shrine.id] = main
 		textSign(
 			model,
 			"ShrineSign",
@@ -944,7 +946,7 @@ local function release(player: Player)
 		end
 	end
 	island.altar:SetAttribute("Slots", 0)
-	for slot = 1, NestData.HatchSlotsExtra do
+	for slot = 1, NestData.HatchSlotsMax do
 		for _, suffix in { "ReadyAt", "BeastId", "Rarity", "SizeId" } do
 			island.altar:SetAttribute(`S{slot}{suffix}`, nil)
 		end
@@ -1052,7 +1054,7 @@ function World.syncAltar(
 		return
 	end
 	island.altar:SetAttribute("Slots", capacity)
-	for slot = 1, NestData.HatchSlotsExtra do
+	for slot = 1, NestData.HatchSlotsMax do
 		local inc = hatchery[tostring(slot)]
 		island.altar:SetAttribute(`S{slot}ReadyAt`, if inc then inc.readyAt else nil)
 		island.altar:SetAttribute(`S{slot}BeastId`, if inc then inc.egg.beastId else nil)
@@ -1133,6 +1135,11 @@ function buildNest(folder: Folder, grove: WorldLayout.Grove)
 	rig.Parent = model
 
 	nestParts[beastId] = { beastId = beastId, mound = mound, guardian = guardian, home = home }
+end
+
+function World.shrinePosition(id: number): Vector3?
+	local part = shrineParts[id]
+	return part and part.Position
 end
 
 function World.furnacePosition(player: Player): Vector3?

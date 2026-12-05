@@ -16,6 +16,7 @@ local Players = game:GetService("Players")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config)
 local GardenActions = require(Shared.GardenActions)
+local UpgradeMath = require(Shared.UpgradeMath)
 local GardenMath = require(Shared.GardenMath)
 local Herbs = require(Shared.Data.Herbs)
 local ItemKey = require(Shared.ItemKey)
@@ -39,7 +40,10 @@ local function notify(player: Player, payload: { [string]: any })
 end
 
 local function capacityOf(data: Data): number
-	return GardenMath.plotCapacity(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
+	return GardenMath.plotCapacity(
+		UpgradeMath.level(data, "garden"),
+		ProductMath.hasPass(data.monetization, "ExtraSlots")
+	)
 end
 
 local function sync(player: Player, data: Data)

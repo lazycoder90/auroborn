@@ -11,6 +11,7 @@ local FurnaceActions = require(Shared:WaitForChild("FurnaceActions"))
 local FurnaceData = require(Shared:WaitForChild("Data"):WaitForChild("Furnace"))
 local FurnaceMath = require(Shared:WaitForChild("FurnaceMath"))
 local ProductMath = require(Shared:WaitForChild("ProductMath"))
+local UpgradeMath = require(Shared:WaitForChild("UpgradeMath"))
 local ItemKey = require(Shared:WaitForChild("ItemKey"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Rarities = require(Shared:WaitForChild("Data"):WaitForChild("Rarities"))
@@ -22,6 +23,7 @@ local Mutations = require(Shared:WaitForChild("Data"):WaitForChild("Mutations"))
 local FurnaceVisuals = require(script.Parent.FurnaceVisuals)
 local GardenState = require(script.Parent.GardenState)
 local UiKit = require(script.Parent.UiKit)
+local UpgradeRows = require(script.Parent.UpgradeRows)
 local Theme = UiKit.Theme
 
 local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
@@ -54,7 +56,8 @@ function FurnaceUi.start()
 		text: string,
 		slot: number,
 		kind: string,
-		itemKey: string?
+		itemKey: string?,
+		count: number?
 	)
 		button(
 			parent,
@@ -64,7 +67,7 @@ function FurnaceUi.start()
 			Theme.warn,
 			true,
 			function()
-				Remotes.event("FurnaceBrew"):FireServer(slot, kind, itemKey)
+				Remotes.event("FurnaceBrew"):FireServer(slot, kind, itemKey, count)
 			end
 		)
 	end
@@ -76,6 +79,7 @@ function FurnaceUi.start()
 		end
 		local capacity = FurnaceMath.slotCapacity(
 			data.tier,
+			UpgradeMath.level(data, "furnace"),
 			ProductMath.hasPass(data.monetization, "ExtraSlots")
 		)
 		local brews: { [string]: FurnaceActions.Brew } = data.furnace or {}
@@ -93,6 +97,11 @@ function FurnaceUi.start()
 			table.insert(parts, `h{key}={n}`)
 		end
 		table.insert(parts, `bt={data.pills[FurnaceMath.BREAKTHROUGH_KEY] or 0}`)
+		local _, nextLevel = UpgradeMath.nextLevel(data, "furnace")
+		table.insert(
+			parts,
+			`u={UpgradeMath.level(data, "furnace")}:{nextLevel ~= nil and data.tier >= nextLevel.minTier and data.spiritStones >= nextLevel.cost}`
+		)
 		table.sort(parts)
 		local signature = table.concat(parts, ";")
 		if signature == lastSignature then
@@ -153,7 +162,9 @@ function FurnaceUi.start()
 				local qi = if info and info.qi then info.qi else 0
 				local title = if brew.kind == "breakthrough"
 					then "Breakthrough Pill"
-					else `Qi Pill (+{NumberFormat.compact(qi)})`
+					else `Qi Pill (+{NumberFormat.compact(qi)}){if brew.count
+						then ` x{brew.count}`
+						else ""}`
 				label(
 					r,
 					`Slot {slot}: {title}`,
@@ -236,7 +247,7 @@ function FurnaceUi.start()
 			local holding = (data.pills[FurnaceMath.BREAKTHROUGH_KEY] or 0) > 0
 			local enough = FurnaceActions.countHerbsOfRarity(data, recipe.rarity) >= recipe.count
 			if freeSlot and not holding and not brewingBt and enough then
-				brewButton(r, "Brew", freeSlot, "breakthrough", nil)
+				brewButton(r, "Brew", freeSlot, "breakthrough", nil, nil)
 			end
 		else
 			label(
@@ -265,11 +276,17 @@ function FurnaceUi.start()
 			if parsed then
 				local name, qi = describeHerb(key)
 				local hr = row(list, order, UiKit.rarityColor(parsed.herbId))
+				-- Borongan (upgrade tungku): satu slot memproses beberapa herbal sejenis sekaligus.
+				local batch = UpgradeMath.furnaceBatch(data)
+				local speed = ProductMath.timerSpeed(data.monetization)
+					* UpgradeMath.speed(data, "furnace")
+				local canBatch = freeSlot ~= nil and batch > 1 and (data.herbs[key] or 0) >= batch
+				local labelWidth = if canBatch then -236 else -130
 				label(
 					hr,
 					`{name}  x{data.herbs[key]}`,
 					UDim2.fromOffset(16, 4),
-					UDim2.new(1, -130, 0, 20),
+					UDim2.new(1, labelWidth, 0, 20),
 					14,
 					TEXT,
 					true
@@ -277,16 +294,34 @@ function FurnaceUi.start()
 				label(
 					hr,
 					`-> +{NumberFormat.compact(qi)} Qi, {NumberFormat.clock(
-						FurnaceMath.brewSeconds(parsed.herbId, parsed.sizeId)
-					)}`,
+						FurnaceMath.brewSeconds(parsed.herbId, parsed.sizeId, speed)
+					)}{if canBatch
+						then ` (x{batch}: {NumberFormat.clock(
+							FurnaceMath.brewSeconds(parsed.herbId, parsed.sizeId, speed, batch)
+						)})`
+						else ""}`,
 					UDim2.fromOffset(16, 24),
-					UDim2.new(1, -130, 0, 18),
+					UDim2.new(1, labelWidth, 0, 18),
 					12,
 					MUTED,
 					false
 				)
 				if freeSlot then
-					brewButton(hr, "Brew", freeSlot, "qi", key)
+					brewButton(hr, "Brew", freeSlot, "qi", key, nil)
+				end
+				if canBatch and freeSlot then
+					local target = freeSlot
+					button(
+						hr,
+						`Brew x{batch}`,
+						UDim2.new(1, -218, 0.5, -14),
+						UDim2.fromOffset(100, 28),
+						Theme.warn,
+						true,
+						function()
+							Remotes.event("FurnaceBrew"):FireServer(target, "qi", key, batch)
+						end
+					)
 				end
 				order += 1
 			end
@@ -302,7 +337,10 @@ function FurnaceUi.start()
 				false
 			).LayoutOrder =
 				order
+			order += 1
 		end
+
+		UpgradeRows.add(list, data, "furnace", order, nil)
 	end
 
 	-- Hitung mundur di tempat (tanpa membangun ulang daftar).

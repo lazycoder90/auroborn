@@ -4,7 +4,8 @@
 -- shared/FurnaceActions (teruji di Lune); modul ini membungkusnya dengan validasi, jarak, laju, dan Qi.
 --
 -- Kontrak remote:
---   FurnaceBrew(slot: number, kind: "qi" | "breakthrough", itemKey: string?)   (dekat tungku pulau sendiri)
+--   FurnaceBrew(slot: number, kind: "qi" | "breakthrough", itemKey: string?, count: number?)   (dekat tungku pulau sendiri)
+--     count = herbal sejenis per slot (borongan, M22; nil = 1, batas dari level tungku)
 --   FurnaceCollect(slot: number)                  0 = ambil semua yang siap   (dekat tungku)
 --   UsePill(key: string, count: number?)          Pil Qi -> Cultivation.grantQi (di mana saja)
 --   EatHerb(itemKey: string, count: number?)      makan mentah, hanya tingkat awal (di mana saja)
@@ -20,6 +21,7 @@ local FurnaceActions = require(Shared.FurnaceActions)
 local FurnaceData = require(Shared.Data.Furnace)
 local FurnaceMath = require(Shared.FurnaceMath)
 local Remotes = require(Shared.Remotes)
+local UpgradeMath = require(Shared.UpgradeMath)
 local Cultivation = require(script.Parent.Cultivation)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
@@ -43,11 +45,21 @@ local function sync(player: Player, data: Data)
 	World.syncFurnace(
 		player,
 		data.furnace,
-		FurnaceMath.slotCapacity(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
+		FurnaceMath.slotCapacity(
+			data.tier,
+			UpgradeMath.level(data, "furnace"),
+			ProductMath.hasPass(data.monetization, "ExtraSlots")
+		)
 	)
 end
 
-local function onBrew(player: Player, slot: unknown, kind: unknown, itemKey: unknown)
+local function onBrew(
+	player: Player,
+	slot: unknown,
+	kind: unknown,
+	itemKey: unknown,
+	count: unknown
+)
 	if not Limiter.consume(player, 1) then
 		return
 	end
@@ -62,6 +74,11 @@ local function onBrew(player: Player, slot: unknown, kind: unknown, itemKey: unk
 		return fail("bad_request")
 	end
 	if kind == "qi" and type(itemKey) ~= "string" then
+		return fail("bad_request")
+	end
+	if
+		count ~= nil and (not isInteger(count) or (count :: number) < 1 or (count :: number) > 99)
+	then
 		return fail("bad_request")
 	end
 	local data = PlayerData.get(player)
@@ -80,7 +97,8 @@ local function onBrew(player: Player, slot: unknown, kind: unknown, itemKey: unk
 			slot :: number,
 			itemKey :: string,
 			now,
-			ProductMath.timerSpeed(data.monetization)
+			ProductMath.timerSpeed(data.monetization) * UpgradeMath.speed(data, "furnace"),
+			count :: number?
 		)
 	else
 		ok, reason = FurnaceActions.brewBreakthrough(data, slot :: number, now)
@@ -118,6 +136,10 @@ local function onCollect(player: Player, slot: unknown)
 	end
 
 	local now = os.time()
+	local pillsBefore = 0
+	for _, n in data.pills do
+		pillsBefore += n
+	end
 	local collected, output = 0, nil
 	if (slot :: number) == 0 then
 		collected = FurnaceActions.collectAll(data, now)
@@ -130,7 +152,17 @@ local function onCollect(player: Player, slot: unknown)
 	end
 	sync(player, data)
 	PlayerData.replicate(player)
-	notify(player, { action = "collect", ok = true, count = collected, output = output })
+	-- count = jumlah PIL yang masuk (seduhan borongan menghasilkan beberapa pil per slot), bukan jumlah slot.
+	local pillsAfter = 0
+	for _, n in data.pills do
+		pillsAfter += n
+	end
+	notify(player, {
+		action = "collect",
+		ok = true,
+		count = math.max(collected, pillsAfter - pillsBefore),
+		output = output,
+	})
 end
 
 local function onUsePill(player: Player, key: unknown, count: unknown)

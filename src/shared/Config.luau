@@ -38,9 +38,7 @@ local Config = {
 
 	-- Toko & kebun (M3)
 	ShopRotationSeconds = 5 * 60, -- stok toko berganti tiap 5 menit (selaras dengan reset sarang)
-	PlotsPerIsland = 6, -- petak fisik per pulau; yang terbuka tergantung tingkat
-	ExtraPlotsTier = 4, -- tingkat (Golden Core) yang membuka petak tambahan
-	ExtraPlots = 2,
+	PlotsPerIsland = 16, -- slot tanam fisik per pulau (4x4); yang terbuka mengikuti level upgrade petak (M22)
 	PlotInteractDistance = 16, -- jarak maksimum pemain ke petak (diperiksa di server)
 	ShopInteractDistance = 28, -- jarak maksimum ke kios toko / lapak jual
 	MaxStones = 9e15, -- batas aman presisi angka (2^53 ~ 9,007e15)
@@ -52,6 +50,8 @@ local Config = {
 	-- Sarang & telur (M5)
 	NestInteractDistance = 14, -- jarak maksimum ke sarang untuk mengambil telur
 	AltarInteractDistance = 22, -- jarak maksimum ke altar tetas di pulau sendiri
+	ShrineInteractDistance = 16, -- jarak maksimum ke kuil jalan peziarah untuk ritual upgrade altar (M22)
+	UpgradeBedDistance = 40, -- jarak maksimum ke pusat bedeng pulau sendiri untuk upgrade petak (M22)
 	FurnaceInteractDistance = 22, -- jarak maksimum ke tungku pulau sendiri (diperiksa di server)
 	ReliefSeedHerbId = "moonleaf", -- bibit bantuan bila pemain buntu (tanpa uang, bibit, herbal, atau tanaman)
 

@@ -9,6 +9,7 @@ local FurnaceMath = require(script.Parent.FurnaceMath)
 local GardenMath = require(script.Parent.GardenMath)
 local Monetization = require(script.Parent.Data.Monetization)
 local Products = require(script.Parent.Data.Products)
+local UpgradeMath = require(script.Parent.UpgradeMath)
 
 local ProductMath = {}
 
@@ -31,6 +32,7 @@ export type Data = {
 	hatchery: { [string]: { readyAt: number } },
 	breakthroughReadyAt: number,
 	monetization: State,
+	upgrades: { [string]: number }?,
 }
 
 function ProductMath.newState(): State
@@ -117,9 +119,10 @@ function ProductMath.runningTimers(data: Data, now: number): { Timer }
 	local timers: { Timer } = {}
 	local extra = ProductMath.hasPass(data.monetization, "ExtraSlots")
 	-- Hanya slot yang TERLIHAT (terbuka menurut tingkat/pass): slot terkunci tidak boleh dipilih (Robux terbuang).
-	local plotCap = GardenMath.plotCapacity(data.tier, extra)
-	local furnaceCap = FurnaceMath.slotCapacity(data.tier, extra)
-	local hatchCap = EggMath.hatchSlots(data.tier, extra)
+	local plotCap = GardenMath.plotCapacity(UpgradeMath.level(data, "garden"), extra)
+	local furnaceCap =
+		FurnaceMath.slotCapacity(data.tier, UpgradeMath.level(data, "furnace"), extra)
+	local hatchCap = EggMath.hatchSlots(UpgradeMath.level(data, "altar"), extra)
 	for key, plot in data.plots do
 		if plot.readyAt > now and (tonumber(key) or 99) <= plotCap then
 			table.insert(timers, { kind = "plot", slot = key, remaining = plot.readyAt - now })

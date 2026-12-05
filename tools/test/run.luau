@@ -584,9 +584,19 @@ check(
 print("GardenMath")
 local GM = shared("GardenMath")
 local Config = shared("Config")
-check(GM.plotCapacity(1) == 4 and GM.plotCapacity(3) == 4, "kapasitas petak tingkat 1-3 = 4")
-check(GM.plotCapacity(4) == 6 and GM.plotCapacity(8) == 6, "kapasitas petak tingkat 4+ = 6")
-check(GM.plotCapacity(8) <= Config.PlotsPerIsland, "kapasitas tidak melebihi petak fisik pulau")
+check(
+	GM.plotCapacity(1) == 4 and GM.plotCapacity(2) == 6 and GM.plotCapacity(3) == 9,
+	"kapasitas petak level 1-3 = 4, 6, 9"
+)
+check(GM.plotCapacity(4) == 12 and GM.plotCapacity(5) == 16, "kapasitas petak level 4-5 = 12, 16")
+check(
+	GM.plotCapacity(0) == 4 and GM.plotCapacity(99) == 16 and GM.plotCapacity(5, true) == 16,
+	"kapasitas petak: level dijepit 1..5, pass tidak melewati petak fisik (16)"
+)
+check(
+	GM.plotCapacity(5, true) <= Config.PlotsPerIsland,
+	"kapasitas tidak melebihi petak fisik pulau"
+)
 
 check(GM.growSeconds("moonleaf", 3) == 45, "moonleaf Normal = 45 dtk")
 check(GM.growSeconds("moonleaf", 1) == 36, "moonleaf Runt = 36 dtk")
@@ -1031,7 +1041,7 @@ local dirty = {
 		["1"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
 		["2"] = { herbId = "ghost", plantedAt = 100, readyAt = 145, sizeId = 3 },
 		["3"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 0 / 0, sizeId = 3 },
-		["7"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
+		["17"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
 		["x"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
 		["4"] = "bukan tabel",
 	},
@@ -1055,10 +1065,10 @@ check(
 	dirty.plots["1"] ~= nil
 		and dirty.plots["2"] == nil
 		and dirty.plots["3"] == nil
-		and dirty.plots["7"] == nil
+		and dirty.plots["17"] == nil
 		and dirty.plots["x"] == nil
 		and dirty.plots["4"] == nil,
-	"petak: hanya yang valid (indeks 1..6, data lengkap) yang tersisa"
+	"petak: hanya yang valid (indeks 1..16, data lengkap) yang tersisa"
 )
 local survivors = 0
 for _ in dirty.plots do
@@ -1465,10 +1475,24 @@ do
 	local FD = shared("Data/Furnace")
 
 	check(
-		FM.slotCapacity(1) == 0 and FM.slotCapacity(2) == 1 and FM.slotCapacity(3) == 1,
-		"slot tungku: 0 di Mortal, 1 di tingkat 2-3"
+		FM.slotCapacity(1, 1) == 0 and FM.slotCapacity(1, 5) == 0 and FM.slotCapacity(2, 1) == 1,
+		"slot tungku: 0 di Mortal (berapa pun level), 1 di level 1"
 	)
-	check(FM.slotCapacity(4) == 2 and FM.slotCapacity(8) == 2, "slot tungku: 2 mulai Golden Core")
+	check(
+		FM.slotCapacity(4, 2) == 2 and FM.slotCapacity(4, 3) == 2 and FM.slotCapacity(5, 4) == 3,
+		"slot tungku: level 2 = 2, level 3 = 2 (borongan), level 4 = 3"
+	)
+	check(
+		FM.slotCapacity(8, 5) == 3
+			and FM.slotCapacity(8, 5, true) == 4
+			and FM.slotCapacity(8, 99) == 3,
+		"slot tungku: level 5 = 3, pass +1 = 4 (= Data/Furnace.MaxSlots), level dijepit"
+	)
+	check(
+		FM.brewSeconds("moonleaf", 3, 1, 3) == FM.brewSeconds("moonleaf", 3, 1, 1) * 3
+			and FM.brewSeconds("moonleaf", 3, 1.2, 5) < FM.brewSeconds("moonleaf", 3, 1, 5),
+		"seduh borongan: waktu x jumlah herbal (tanpa Qi baru); kecepatan 1,2 lebih cepat"
+	)
 	check(FM.canEatRaw(1) and not FM.canEatRaw(2), "makan mentah hanya di tingkat 1")
 
 	check(
@@ -1922,7 +1946,7 @@ do
 		furnace = {
 			["1"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" },
 			["2"] = { kind = "breakthrough", startedAt = 1, readyAt = 2, output = "qi|20" }, -- kind tidak cocok dengan output
-			["3"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" }, -- slot di luar MaxSlots
+			["5"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" }, -- slot di luar MaxSlots (4)
 			["1.0"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" },
 			["x"] = "bukan tabel",
 		},
@@ -2087,8 +2111,12 @@ do
 	)
 	check(not EM.nestUnlocked("phoenix", 8), "sarang yang tidak ada tidak pernah terbuka")
 	check(
-		EM.hatchSlots(1) == 1 and EM.hatchSlots(3) == 1 and EM.hatchSlots(4) == 2,
-		"slot altar: 1 lalu 2 di Golden Core"
+		EM.hatchSlots(1) == 1 and EM.hatchSlots(2) == 2 and EM.hatchSlots(3) == 2,
+		"slot altar: level 1 = 1, level 2-3 = 2"
+	)
+	check(
+		EM.hatchSlots(4) == 3 and EM.hatchSlots(5) == 4 and EM.hatchSlots(5, true) == 5,
+		"slot altar: level 4 = 3, level 5 = 4, pass +1 = 5 (= Nest.HatchSlotsMax)"
 	)
 
 	-- Rumus
@@ -2235,7 +2263,7 @@ do
 		},
 		hatchery = {
 			["1"] = { egg = e, startedAt = 10, readyAt = 20 },
-			["3"] = { egg = e, startedAt = 10, readyAt = 20 },
+			["6"] = { egg = e, startedAt = 10, readyAt = 20 },
 			["2"] = { egg = e, startedAt = 30, readyAt = 20 },
 			["01"] = { egg = e, startedAt = 10, readyAt = 20 },
 			["x"] = 5,
@@ -2255,10 +2283,10 @@ do
 	check(
 		dirty.hatchery["1"] ~= nil
 			and dirty.hatchery["2"] == nil
-			and dirty.hatchery["3"] == nil
+			and dirty.hatchery["6"] == nil
 			and dirty.hatchery["01"] == nil
 			and dirty.hatchery["x"] == nil,
-		"sanitasi altar: hanya slot kanonik 1..2 yang konsisten"
+		"sanitasi altar: hanya slot kanonik 1..5 yang konsisten"
 	)
 	check(#reps > 0, "sanitasi M5 melaporkan perbaikan")
 	local inf = {
@@ -2989,6 +3017,7 @@ do
 	local MD8 = shared("Data/Monetization")
 	local Prod = shared("Data/Products")
 	local C8 = shared("Config")
+	local UpgradesD = shared("Data/Upgrades")
 	local CM8 = shared("CultivationMath")
 	local FM8 = shared("FurnaceMath")
 	local EM8 = shared("EggMath")
@@ -3157,16 +3186,16 @@ do
 	-- Pass: kapasitas, kecepatan, offline
 	local pm = PMath.newState()
 	check(
-		FM8.slotCapacity(2, false) == 1
-			and FM8.slotCapacity(2, true) == 2
-			and FM8.slotCapacity(1, true) == 0,
+		FM8.slotCapacity(2, 1, false) == 1
+			and FM8.slotCapacity(2, 1, true) == 2
+			and FM8.slotCapacity(1, 1, true) == 0,
 		"pass slot: tungku 2 slot sejak tingkat 2, tetap terkunci di tingkat 1"
 	)
 	check(EM8.hatchSlots(1, false) == 1 and EM8.hatchSlots(1, true) == 2, "pass slot: altar 2 slot")
 	check(
 		GM8.plotCapacity(1, false) == C8.StartingPlots
 			and GM8.plotCapacity(1, true)
-				== math.min(C8.StartingPlots + C8.ExtraPlots, C8.PlotsPerIsland),
+				== math.min(C8.StartingPlots + UpgradesD.PassBonus.garden, C8.PlotsPerIsland),
 		"pass slot: petak tambahan sejak tingkat 1"
 	)
 	check(PMath.timerSpeed(pm) == 1, "tanpa pass: timer normal")
@@ -8199,6 +8228,390 @@ do
 		"toko: tanda segar mencakup pedang terpilih"
 	)
 end
+
+------------------------------------------------------------------ M22: upgrade stasiun
+print("")
+print("M22 upgrade stasiun")
+local function testM22()
+	local UD = shared("Data/Upgrades")
+	local UM = shared("UpgradeMath")
+	local GM = shared("GardenMath")
+	local FM = shared("FurnaceMath")
+	local EM = shared("EggMath")
+	local WLd = shared("Data/WorldLayout")
+	local WMu = shared("WorldMath")
+	local Cfgu = shared("Config")
+	local FDu = shared("Data/Furnace")
+	local NDu = shared("Data/Nest")
+	local ISu = shared("InventorySanitize")
+
+	-- Integritas data: level 1 gratis, biaya dan tier naik, kapasitas tidak turun, tepat 5 level.
+	for _, kind in UD.Kinds do
+		local levels = UD.get(kind).levels
+		local ok = #levels == UD.MaxLevel and levels[1].cost == 0
+		for i = 2, #levels do
+			if
+				levels[i].cost <= levels[i - 1].cost
+				or levels[i].minTier < levels[i - 1].minTier
+				or levels[i].capacity < levels[i - 1].capacity
+				or levels[i].minTier < 1
+				or levels[i].minTier > 8
+			then
+				ok = false
+			end
+		end
+		check(
+			ok,
+			`upgrade {kind}: 5 level, level 1 gratis, biaya naik ketat, tier/kapasitas tidak turun`
+		)
+	end
+	check(
+		UD.get("garden").levels[5].capacity == Cfgu.PlotsPerIsland
+			and Cfgu.PlotsPerIsland == WMu.MaxPlots,
+		"petak level 5 = 16 = slot fisik per pulau = WorldMath.MaxPlots"
+	)
+	check(
+		UD.maxCapacity("furnace") == FDu.MaxSlots and UD.maxCapacity("altar") == NDu.HatchSlotsMax,
+		"kapasitas maksimum tungku/altar (level 5 + pass) = batas data (Furnace.MaxSlots, Nest.HatchSlotsMax)"
+	)
+	local altarOk = true
+	for i, lv in UD.get("altar").levels do
+		if i == 1 then
+			altarOk = altarOk and lv.shrine == nil
+		else
+			local sh = WLd.pilgrimRoad.shrines[i - 1]
+			altarOk = altarOk and sh ~= nil and lv.shrine == sh.id and lv.minTier == sh.minTier
+		end
+	end
+	check(altarOk, "altar level 2-5 memakai kuil 1-4 dan minTier sama dengan kuil")
+	check(
+		UD.get("furnace").levels[3].batch == 3
+			and UD.get("furnace").levels[5].batch == 5
+			and UD.get("furnace").levels[5].speed == 1.2
+			and UD.get("altar").levels[3].speed == 1.15
+			and UD.get("altar").levels[5].speed == 1.3,
+		"efek: tungku borongan 3/5 + 20% cepat, altar 15% / 30% cepat"
+	)
+	local noRobux = true
+	for _, kind in UD.Kinds do
+		for _, lv in UD.get(kind).levels do
+			if (lv :: any).robux ~= nil or (lv :: any).robloxId ~= nil then
+				noRobux = false
+			end
+		end
+	end
+	check(noRobux, "upgrade hanya dengan Spirit Stone (tanpa Robux)")
+
+	-- Level dan efek.
+	check(
+		UM.level({ tier = 1 }, "garden") == 1 and UM.level({ tier = 4 }, "garden") == 2,
+		"tanpa data upgrades: level setara kapasitas lama (tier >= 4 = level 2)"
+	)
+	check(
+		UM.level({ tier = 1, upgrades = { garden = 99 } }, "garden") == 5
+			and UM.level({ tier = 1, upgrades = { garden = 0 / 0 } }, "garden") == 1
+			and UM.level({ tier = 1, upgrades = { garden = -3 } }, "garden") == 1,
+		"level dijepit 1..5, NaN -> bawaan"
+	)
+	check(
+		UM.furnaceBatch({ tier = 4, upgrades = { furnace = 3 } }) == 3
+			and UM.furnaceBatch({ tier = 4, upgrades = { furnace = 2 } }) == 1
+			and UM.speed({ tier = 7, upgrades = { altar = 5 } }, "altar") == 1.3
+			and UM.speed({ tier = 7, upgrades = { altar = 1 } }, "altar") == 1,
+		"borongan dan kecepatan dari level"
+	)
+
+	-- check / purchase: tiap alasan, urutan, dan efek.
+	local function mk(tier: number, stones: number, ups: any)
+		return {
+			tier = tier,
+			spiritStones = stones,
+			upgrades = ups or { garden = 1, furnace = 1, altar = 1 },
+		}
+	end
+	local d = mk(3, 100, nil)
+	local ok1, why1 = UM.purchase(d, "garden")
+	check(
+		not ok1 and why1 == "not_enough_stones" and d.spiritStones == 100 and d.upgrades.garden == 1,
+		"Stone 100 < biaya 400: ditolak, Stone dan level tidak berubah"
+	)
+	d = mk(1, 999, nil)
+	local ok2, why2 = UM.purchase(d, "garden")
+	check(
+		not ok2 and why2 == "tier_too_low" and d.spiritStones == 999 and d.upgrades.garden == 1,
+		"tier kurang: ditolak, Stone dan level tidak berubah"
+	)
+	d = mk(2, 399, nil)
+	local ok3, why3 = UM.purchase(d, "garden")
+	check(
+		not ok3 and why3 == "not_enough_stones" and d.spiritStones == 399,
+		"Stone kurang 1: ditolak"
+	)
+	d = mk(2, 400, nil)
+	local ok4, why4, lv4 = UM.purchase(d, "garden")
+	check(
+		ok4 and why4 == nil and lv4 == 2 and d.spiritStones == 0 and d.upgrades.garden == 2,
+		"Stone pas: level naik, Stone terpotong biaya"
+	)
+	check(GM.plotCapacity(UM.level(d, "garden")) == 6, "petak level 2 = 6 petak")
+	local ok5, why5 = UM.purchase(mk(8, 1e9, { garden = 5, furnace = 1, altar = 1 }), "garden")
+	check(not ok5 and why5 == "max_level", "level maksimum: ditolak")
+	local ok6, why6 = UM.purchase(mk(8, 1e9, nil), "bogus" :: any)
+	check(not ok6 and why6 == "bad_kind", "jenis tidak dikenal: ditolak")
+	local ok7, why7 = UM.purchase(mk(8, 1e9, nil), 5 :: any)
+	check(not ok7 and why7 == "bad_kind", "jenis bukan string: ditolak")
+	d = mk(3, 1e9, nil)
+	local ok8, why8 = UM.purchase(d, "altar", nil)
+	check(
+		not ok8 and why8 == "wrong_shrine" and d.upgrades.altar == 1,
+		"altar tanpa dekat kuil: ditolak"
+	)
+	local ok9, why9 = UM.purchase(d, "altar", 2)
+	check(not ok9 and why9 == "wrong_shrine", "altar di kuil yang salah: ditolak")
+	local ok10, _, lv10 = UM.purchase(d, "altar", 1)
+	check(
+		ok10 and lv10 == 2 and EM.hatchSlots(UM.level(d, "altar")) == 2,
+		"altar di kuil 1: level 2 = 2 slot tetas"
+	)
+	local ok11, why11 = UM.purchase(d, "altar", 2)
+	check(not ok11 and why11 == "tier_too_low", "altar L3 butuh tier 4 walau di kuil 2")
+	d.tier = 4
+	local ok12, _, lv12 = UM.purchase(d, "altar", 2)
+	check(
+		ok12 and lv12 == 3 and UM.speed(d, "altar") == 1.15,
+		"altar L3 di kuil 2 + tier 4: 15% lebih cepat"
+	)
+	-- Tiap pembelian hanya menyentuh satu stasiun.
+	check(
+		d.upgrades.garden == 1 and d.upgrades.furnace == 1,
+		"pembelian altar tidak mengubah stasiun lain"
+	)
+	-- Stone NaN tidak lolos.
+	local ok13, why13 = UM.purchase(mk(8, 0 / 0, nil), "garden")
+	check(not ok13 and why13 == "not_enough_stones", "Stone NaN: ditolak")
+	-- Tanpa tabel upgrades (profil mentah): pembelian membuatnya dari level lama.
+	local raw = { tier = 4, spiritStones = 1e6 }
+	local okr = UM.purchase(raw, "furnace")
+	check(
+		okr and raw.upgrades.furnace == 3 and raw.upgrades.garden == 2,
+		"tanpa tabel upgrades: dibuat dari level setara kapasitas lama lalu naik"
+	)
+
+	-- Migrasi v1 -> v2: kapasitas sesudah >= sebelum untuk semua tier dan pass; idempoten.
+	local function oldPlots(tier: number, pass: boolean)
+		return math.min(4 + ((tier >= 4 or pass) and 2 or 0), 6)
+	end
+	local function oldFurnace(tier: number, pass: boolean)
+		if tier < 2 then
+			return 0
+		end
+		return 1 + ((tier >= 4 or pass) and 1 or 0)
+	end
+	local function oldHatch(tier: number, pass: boolean)
+		return 1 + ((tier >= 4 or pass) and 1 or 0)
+	end
+	local migrated = true
+	for tier = 1, 8 do
+		for _, pass in { false, true } do
+			local lv = UM.legacyLevels(tier)
+			local again = UM.legacyLevels(tier)
+			if
+				GM.plotCapacity(lv.garden, pass) < oldPlots(tier, pass)
+				or FM.slotCapacity(tier, lv.furnace, pass) < oldFurnace(tier, pass)
+				or EM.hatchSlots(lv.altar, pass) < oldHatch(tier, pass)
+				or again.garden ~= lv.garden
+				or again.furnace ~= lv.furnace
+				or again.altar ~= lv.altar
+			then
+				migrated = false
+			end
+		end
+	end
+	check(
+		migrated,
+		"legacyLevels: kapasitas sesudah >= sebelum (tier 1-8, dengan/tanpa pass); fungsi murni, hasil sama bila diulang"
+	)
+	local initSrc = fs.readFile("src/server/PlayerData/init.luau")
+	local tmplSrc = fs.readFile("src/server/PlayerData/Template.luau")
+	check(
+		string.find(initSrc, "data.dataVersion < 2", 1, true) ~= nil
+			and string.find(initSrc, "UpgradeMath.legacyLevels(data.tier)", 1, true) ~= nil
+			and string.find(tmplSrc, "dataVersion = 2", 1, true) ~= nil
+			and string.find(
+					tmplSrc,
+					"upgrades = { garden = 1, furnace = 1, altar = 1 }",
+					1,
+					true
+				)
+				~= nil,
+		"sumber memuat: dataVersion 2 + migrasi legacyLevels + Template default level 1 (hanya cek teks)"
+	)
+
+	-- Sanitasi: level rusak dijepit; kunci slot sampai batas baru.
+	local dirtyU =
+		{ tier = 5, upgrades = { garden = 7.8, furnace = "x", altar = -2 }, spiritStones = 1 }
+	local repsU = ISu.repair(dirtyU)
+	check(
+		dirtyU.upgrades.garden == 5
+			and dirtyU.upgrades.furnace == 2
+			and dirtyU.upgrades.altar == 1
+			and #repsU >= 3,
+		"sanitasi upgrades: angka dijepit 1..5, bukan angka -> level setara kapasitas lama (tier >= 4 = 2)"
+	)
+	local dirtyU2 = { tier = 1, upgrades = "rusak", spiritStones = 1 }
+	ISu.repair(dirtyU2)
+	check(
+		type(dirtyU2.upgrades) == "table" and dirtyU2.upgrades.garden == 1,
+		"sanitasi upgrades: bukan tabel -> level bawaan"
+	)
+	local plotsU = { tier = 1, spiritStones = 1, plots = {} }
+	plotsU.plots["16"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 }
+	plotsU.plots["17"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 }
+	ISu.repair(plotsU)
+	check(
+		plotsU.plots["16"] ~= nil and plotsU.plots["17"] == nil,
+		"sanitasi petak: slot 16 sah, 17 dibuang"
+	)
+
+	-- Borongan tungku (level 3: 3 herbal sejenis per slot; level 5: 5). Waktu x jumlah, Qi per jam tetap.
+	local FAu = shared("FurnaceActions")
+	local key = "moonleaf|3|none"
+	local function furn(level: number, herbs: number)
+		return {
+			tier = 5,
+			level = 1,
+			qi = 0,
+			upgrades = { garden = 1, furnace = level, altar = 1 },
+			herbs = { [key] = herbs },
+			pills = {},
+			furnace = {},
+		}
+	end
+	local f1 = furn(3, 5)
+	local okb, whyb = FAu.brewQi(f1, 1, key, 1000, 1, 3)
+	local brewed = f1.furnace["1"]
+	check(
+		okb and whyb == nil and f1.herbs[key] == 2 and brewed.count == 3,
+		"borongan 3: 3 herbal terpakai, brew.count = 3"
+	)
+	check(
+		brewed.readyAt - brewed.startedAt == FM.brewSeconds("moonleaf", 3, 1, 3)
+			and brewed.readyAt - brewed.startedAt == FM.brewSeconds("moonleaf", 3, 1, 1) * 3,
+		"borongan 3: waktu seduh = 3 x satu herbal (tanpa Qi/jam tambahan)"
+	)
+	check(FAu.collect(f1, 1, 1000) == nil, "borongan: belum siap di awal")
+	check(
+		FAu.collect(f1, 1, brewed.readyAt) == brewed.output
+			and f1.pills[brewed.output] == 3
+			and f1.furnace["1"] == nil,
+		"borongan: hasil 3 pil Qi sejenis saat siap, slot kosong"
+	)
+	local f2 = furn(3, 5)
+	local okc, whyc = FAu.brewQi(f2, 1, key, 1000, 1, 4)
+	check(
+		not okc and whyc == "bad_count" and f2.herbs[key] == 5 and next(f2.furnace) == nil,
+		"borongan 4 di level 3 (batas 3): bad_count, herbal utuh"
+	)
+	for _, bad in { 0, -1, 1.5, 0 / 0, math.huge, "3" } do
+		local fb = furn(5, 9)
+		local okd, whyd = FAu.brewQi(fb, 1, key, 1000, 1, bad :: any)
+		check(
+			not okd and whyd == "bad_count" and fb.herbs[key] == 9 and next(fb.furnace) == nil,
+			`borongan count {tostring(bad)}: bad_count, tak ada yang terpakai`
+		)
+	end
+	local f3 = furn(2, 9)
+	local oke, whye = FAu.brewQi(f3, 1, key, 1000, 1, 2)
+	check(
+		not oke and whye == "bad_count" and f3.herbs[key] == 9,
+		"level 2 tidak punya borongan: count 2 ditolak"
+	)
+	local f4 = furn(5, 2)
+	local okf, whyf = FAu.brewQi(f4, 1, key, 1000, 1, 5)
+	check(
+		not okf and whyf == "no_herb" and f4.herbs[key] == 2,
+		"borongan 5 dengan 2 herbal: no_herb, herbal utuh"
+	)
+	local okg = FAu.brewQi(furn(5, 9), 1, key, 1000, 1, 5)
+	check(okg, "borongan 5 di level 5 berhasil")
+	local f5 = furn(1, 3)
+	FAu.brewQi(f5, 1, key, 1000, 1, nil)
+	check(
+		f5.herbs[key] == 2 and f5.furnace["1"].count == nil,
+		"tanpa count: 1 herbal, brew.count = nil (profil lama sah)"
+	)
+	local f6 = furn(5, 9)
+	FAu.brewQi(f6, 1, key, 1000, 1.2, 5)
+	check(
+		f6.furnace["1"].readyAt - 1000 < FM.brewSeconds("moonleaf", 3, 1, 5),
+		"tungku level 5: kecepatan 1,2 memperpendek borongan"
+	)
+	local furnaceSrc = fs.readFile("src/server/Furnace.luau")
+	check(
+		string.find(furnaceSrc, 'UpgradeMath.speed(data, "furnace")', 1, true) ~= nil
+			and string.find(
+					fs.readFile("src/server/Hatch.luau"),
+					'UpgradeMath.speed(data, "altar")',
+					1,
+					true
+				)
+				~= nil,
+		"sumber memuat: kecepatan upgrade tungku dan altar dipakai saat seduh/tetas (hanya cek teks)"
+	)
+	local egg = { beastId = "spirit_chicken", rarity = 1, sizeId = 3 }
+	check(
+		EM.hatchSeconds(egg, 1.3) < EM.hatchSeconds(egg, 1)
+			and EM.hatchSeconds(egg, 1.3) >= math.floor(EM.hatchSeconds(egg, 1) / 1.3),
+		"altar level 5: tetas 30% lebih cepat"
+	)
+	-- Sanitasi seduhan borongan.
+	local sb = {
+		tier = 5,
+		spiritStones = 1,
+		furnace = {
+			["1"] = { kind = "qi", startedAt = 1, readyAt = 5, output = "qi|20", count = 3 },
+			["2"] = { kind = "qi", startedAt = 1, readyAt = 5, output = "qi|20", count = 9 },
+			["3"] = {
+				kind = "breakthrough",
+				startedAt = 1,
+				readyAt = 5,
+				output = "breakthrough",
+				count = 2,
+			},
+			["4"] = { kind = "qi", startedAt = 1, readyAt = 5, output = "qi|20", count = 1.5 },
+		},
+	}
+	ISu.repair(sb)
+	check(
+		sb.furnace["1"] ~= nil
+			and sb.furnace["2"] == nil
+			and sb.furnace["3"] == nil
+			and sb.furnace["4"] == nil,
+		"sanitasi seduhan: count 2..5 untuk pil Qi sah; 9, pecahan, atau pada Pil Terobosan dibuang"
+	)
+
+	-- Remote dan modul server terdaftar (kontrak tidak boleh hilang diam-diam).
+	check(
+		string.find(fs.readFile("src/shared/Remotes.luau"), '"StationUpgrade"', 1, true) ~= nil
+			and string.find(
+					fs.readFile("src/server/Main.server.luau"),
+					"Upgrades.start()",
+					1,
+					true
+				)
+				~= nil,
+		"sumber memuat: StationUpgrade di Remotes dan Upgrades.start di Main.server (hanya cek teks)"
+	)
+	local srvSrc = fs.readFile("src/server/Upgrades.luau")
+	check(
+		string.find(srvSrc, "Limiter.consume", 1, true) ~= nil
+			and string.find(srvSrc, "UpgradeMath.purchase", 1, true) ~= nil
+			and string.find(srvSrc, "World.isNear", 1, true) ~= nil
+			and string.find(srvSrc, "too_far", 1, true) ~= nil,
+		"sumber memuat: Upgrades server memakai laju + jarak + purchase murni (hanya cek teks)"
+	)
+end
+testM22()
 
 print("")
 if failures > 0 then

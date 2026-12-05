@@ -5,6 +5,7 @@ local Furnace = require(script.Parent.Data.Furnace)
 local Herbs = require(script.Parent.Data.Herbs)
 local Mutations = require(script.Parent.Data.Mutations)
 local Sizes = require(script.Parent.Data.Sizes)
+local Upgrades = require(script.Parent.Data.Upgrades)
 
 local FurnaceMath = {}
 
@@ -12,15 +13,15 @@ FurnaceMath.BREAKTHROUGH_KEY = "breakthrough" -- sama dengan CultivationMath.BRE
 
 export type PillInfo = { kind: "qi" | "breakthrough", qi: number? }
 
--- Jumlah slot tungku pada tingkat kultivasi tertentu (0 = tungku belum terbuka).
--- `extraSlots` (game pass Extra Slots) memberi slot kedua sejak tungku terbuka.
-function FurnaceMath.slotCapacity(tier: number, extraSlots: boolean?): number
+-- Jumlah slot tungku: 0 sebelum tungku terbuka (tier), lalu menurut level upgrade tungku (M22) + bonus game pass.
+function FurnaceMath.slotCapacity(tier: number, furnaceLevel: number, extraSlots: boolean?): number
 	if tier < Furnace.UnlockTier then
 		return 0
 	end
-	local slots = 1
-	if tier >= Furnace.ExtraSlotTier or extraSlots == true then
-		slots += 1
+	local levels = Upgrades.get("furnace").levels
+	local slots = levels[math.clamp(math.floor(furnaceLevel), 1, #levels)].capacity
+	if extraSlots == true then
+		slots += Upgrades.PassBonus.furnace
 	end
 	return math.min(slots, Furnace.MaxSlots)
 end
@@ -47,13 +48,19 @@ function FurnaceMath.canEatRaw(tier: number): boolean
 end
 
 -- Lama seduh pil Qi (detik, bulat >= 1). `speedMultiplier` > 1 mempercepat (game pass, M8).
-function FurnaceMath.brewSeconds(herbId: string, sizeId: number, speedMultiplier: number?): number
+function FurnaceMath.brewSeconds(
+	herbId: string,
+	sizeId: number,
+	speedMultiplier: number?,
+	batch: number?
+): number
 	local speed = speedMultiplier or 1
 	if speed ~= speed or speed <= 0 then
 		speed = 1
 	end
 	local base = Herbs.get(herbId).growSeconds * Furnace.QiBrewFactor * Sizes.get(sizeId).timeMult
-	return math.max(1, math.floor(base / speed))
+	-- Borongan (M22): waktu x jumlah herbal, jadi tungku tidak menciptakan Qi baru (hanya mengurangi bolak-balik).
+	return math.max(1, math.floor(base * math.max(1, batch or 1) / speed))
 end
 
 function FurnaceMath.breakthroughRecipe(fromTier: number): Furnace.Recipe?
