@@ -109,7 +109,7 @@ code { font: 12px var(--mono); background: var(--panel2); padding: 1px 5px; bord
 const M = JSON.parse(document.getElementById("data").textContent);
 const $ = (id) => document.getElementById(id);
 const NS = "http://www.w3.org/2000/svg";
-const LAYER_COLOR = { dasar: "#8fb7d4", hub: "#c9a24a", sistem: "#4fa88a", pulau: "#7aa86a", hutan: "#4f8f4a", gunung: "#a08a78", realm: "#7a8fd0", dekor: "#5d8a4d" };
+const LAYER_COLOR = { dasar: "#8fb7d4", hub: "#c9a24a", sistem: "#4fa88a", pulau: "#7aa86a", jalan: "#c98f5a", hutan: "#4f8f4a", gunung: "#a08a78", realm: "#7a8fd0", dekor: "#5d8a4d" };
 const P = Object.fromEntries(M.params.map((p) => [p.id, p]));
 const byId = Object.fromEntries(M.items.map((i) => [i.id, i]));
 const changes = {}; // id parameter -> nilai baru
@@ -168,7 +168,7 @@ function draw(parent, it, cs, ghost) {
   else if (s.t === "dots") for (const p of s.pts) mk("circle", Object.assign({ cx: p[0], cy: p[1], r: s.r }, sub), g);
   return g;
 }
-const order = ["dasar", "hutan", "gunung", "pulau", "hub", "realm", "sistem", "dekor"];
+const order = ["dasar", "hutan", "gunung", "jalan", "pulau", "hub", "realm", "sistem", "dekor"];
 function render() {
   gMap.replaceChildren(); gGhost.replaceChildren();
   const rank = (i) => (i.id === "ground" ? -1 : order.indexOf(i.layer));

@@ -78,6 +78,26 @@ local function isOwnIsland(island: Model): boolean
 	return island:GetAttribute("OwnerUserId") == localPlayer.UserId
 end
 
+-- Satu-satunya label "Locked" per bedeng: pada slot terkunci berindeks terkecil (tempat bedeng akan melebar).
+local function isNextLockedSlot(view: View): boolean
+	local own = view.part:GetAttribute("PlotIndex")
+	if type(own) ~= "number" then
+		return false
+	end
+	for _, child in view.island:GetChildren() do
+		local index = child:GetAttribute("PlotIndex")
+		if
+			type(index) == "number"
+			and index < own
+			and child:GetAttribute("Locked") == true
+			and string.match(child.Name, "^Plot_%d+$") ~= nil
+		then
+			return false
+		end
+	end
+	return true
+end
+
 local function createLabel(part: BasePart): TextLabel
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PlotLabel"
@@ -246,11 +266,20 @@ local function refreshView(view: View)
 	local now = workspace:GetServerTimeNow()
 	local ready = plot ~= nil and GardenMath.isReady(plot, now)
 
+	local gui = view.label.Parent :: BillboardGui
 	if locked then
-		setText(view.label, `Locked\n(unlocks at {Realms.getTier(Config.ExtraPlotsTier).name})`)
+		-- M21: slot terkunci tersembunyi; hanya slot terkunci berikutnya (milik pemain ini) memberi petunjuk.
+		local hint = isOwnIsland(view.island) and isNextLockedSlot(view)
+		gui.Enabled = hint
+		setText(
+			view.label,
+			if hint then `Locked\n(unlocks at {Realms.getTier(Config.ExtraPlotsTier).name})` else ""
+		)
 	elseif plot == nil then
+		gui.Enabled = true
 		setText(view.label, "Empty")
 	else
+		gui.Enabled = true
 		local herb = Herbs.get(plot.herbId)
 		local size = Sizes.get(plot.sizeId)
 		local title = `{herb.name} ({size.name})`

@@ -555,7 +555,304 @@ Props.KingPlaceholder = {
 	},
 } :: Prop
 
-Props.List = { "ShopKiosk", "SellStand", "Furnace", "Altar", "KingPlaceholder" }
+-- Panggung event (M21; hub sudut 0, menghadap pusat hub = +z): lantai kayu, undakan, tirai latar, dua tiang, balok, panji.
+Props.EventStage = {
+	main = "EventStage",
+	parts = {
+		{
+			name = "EventStage",
+			size = { 24, 1.2, 12 },
+			offset = { 0, 0.6, 0 },
+			color = { 168, 118, 76 },
+			material = "WoodPlanks",
+			collide = true,
+		},
+		{
+			name = "Step",
+			size = { 10, 0.6, 2 },
+			offset = { 0, 0.3, 7 },
+			color = { 132, 78, 46 },
+			material = "WoodPlanks",
+			collide = true,
+		},
+		{
+			name = "Backdrop",
+			size = { 23, 9, 0.5 },
+			offset = { 0, 5.7, -5.7 },
+			color = { 96, 52, 120 },
+			material = "Fabric",
+		},
+		{
+			name = "Emblem",
+			size = { 7, 5, 0.2 },
+			offset = { 0, 6.4, -5.35 },
+			color = P.banner,
+			material = "Fabric",
+		},
+		{
+			name = "PostL",
+			size = { 0.8, 11, 0.8 },
+			offset = { -11.6, 6.7, -5.5 },
+			color = POST,
+			material = "Wood",
+		},
+		{
+			name = "PostR",
+			size = { 0.8, 11, 0.8 },
+			offset = { 11.6, 6.7, -5.5 },
+			color = POST,
+			material = "Wood",
+		},
+		{
+			name = "Beam",
+			size = { 26, 0.8, 1.2 },
+			offset = { 0, 12, -5.5 },
+			color = P.torii,
+			material = "Wood",
+		},
+		{
+			name = "LanternL",
+			shape = "Ball",
+			size = { 1.2, 1.2, 1.2 },
+			offset = { -11.6, 12.9, -5.5 },
+			color = EMBER,
+			material = "Neon",
+		},
+		{
+			name = "LanternR",
+			shape = "Ball",
+			size = { 1.2, 1.2, 1.2 },
+			offset = { 11.6, 12.9, -5.5 },
+			color = EMBER,
+			material = "Neon",
+		},
+	},
+} :: Prop
+
+-- Papan pengumuman (M21): papan kayu di dua tiang, atap kecil, tiga lembar kertas, alas batu.
+Props.NoticeBoard = {
+	main = "NoticeBoard",
+	parts = {
+		{
+			name = "NoticeBoard",
+			size = { 8, 5, 0.5 },
+			offset = { 0, 4.2, 0 },
+			color = { 132, 78, 46 },
+			material = "Wood",
+			collide = true,
+		},
+		{
+			name = "PostL",
+			size = { 0.6, 6.6, 0.6 },
+			offset = { -3.8, 3.3, -0.1 },
+			color = POST,
+			material = "Wood",
+		},
+		{
+			name = "PostR",
+			size = { 0.6, 6.6, 0.6 },
+			offset = { 3.8, 3.3, -0.1 },
+			color = POST,
+			material = "Wood",
+		},
+		{
+			name = "Roof",
+			size = { 9.6, 0.5, 2.2 },
+			offset = { 0, 7.1, 0.3 },
+			color = P.pavilionRoof,
+			material = "Fabric",
+		},
+		{
+			name = "PaperA",
+			size = { 2.2, 2.8, 0.1 },
+			offset = { -2.2, 4.6, 0.3 },
+			color = { 240, 232, 210 },
+			material = "Fabric",
+		},
+		{
+			name = "PaperB",
+			size = { 2.2, 1.8, 0.1 },
+			offset = { 0.3, 4.1, 0.3 },
+			color = { 250, 244, 224 },
+			material = "Fabric",
+		},
+		{
+			name = "PaperC",
+			size = { 1.6, 2.2, 0.1 },
+			offset = { 2.6, 4.4, 0.3 },
+			color = { 236, 214, 170 },
+			material = "Fabric",
+		},
+		{
+			name = "Base",
+			size = { 9, 0.4, 2.4 },
+			offset = { 0, 0.2, 0 },
+			color = P.altarStone,
+			material = "Cobblestone",
+		},
+	},
+} :: Prop
+
+-- Lapak festival (M21): konter kayu, empat tiang, kanopi kain miring, kain latar, peti, lampion.
+Props.FestivalStall = {
+	main = "FestivalStall",
+	parts = {
+		{
+			name = "FestivalStall",
+			size = { 6, 2.6, 2.4 },
+			offset = { 0, 1.3, 0 },
+			color = { 132, 78, 46 },
+			material = "Wood",
+			collide = true,
+		},
+		{
+			name = "CounterTop",
+			size = { 6.6, 0.25, 3 },
+			offset = { 0, 2.7, 0 },
+			color = { 168, 118, 76 },
+			material = "WoodPlanks",
+		},
+		{
+			name = "PostFL",
+			size = { 0.5, 5.6, 0.5 },
+			offset = { -3.1, 2.8, 1.3 },
+			color = POST,
+			material = "Wood",
+		},
+		{
+			name = "PostFR",
+			size = { 0.5, 5.6, 0.5 },
+			offset = { 3.1, 2.8, 1.3 },
+			color = POST,
+			material = "Wood",
+		},
+		{
+			name = "PostBL",
+			size = { 0.5, 5.6, 0.5 },
+			offset = { -3.1, 2.8, -1.3 },
+			color = POST,
+			material = "Wood",
+		},
+		{
+			name = "PostBR",
+			size = { 0.5, 5.6, 0.5 },
+			offset = { 3.1, 2.8, -1.3 },
+			color = POST,
+			material = "Wood",
+		},
+		{
+			name = "Awning",
+			size = { 7.6, 0.4, 4.2 },
+			offset = { 0, 5.8, 0 },
+			rot = { -8, 0, 0 },
+			color = P.torii,
+			material = "Fabric",
+		},
+		{
+			name = "BackCloth",
+			size = { 6, 2.6, 0.15 },
+			offset = { 0, 4.3, -1.35 },
+			color = P.banner,
+			material = "Fabric",
+		},
+		{
+			name = "Crate",
+			size = { 1.4, 1.4, 1.4 },
+			offset = { -2, 3.5, 0 },
+			color = { 150, 104, 66 },
+			material = "Wood",
+		},
+		{
+			name = "LanternStall",
+			shape = "Ball",
+			size = { 0.9, 0.9, 0.9 },
+			offset = { 2.2, 3.3, 0.4 },
+			color = EMBER,
+			material = "Neon",
+		},
+	},
+} :: Prop
+
+-- Kuil jalan peziarah (M21): alas batu, undakan, tiang marmer dengan permata emas, dua lentera batu.
+-- Berdiri di alas Terrain bundar (WorldMath.terrainOps); ritual datang di M22.
+Props.Shrine = {
+	main = "Shrine",
+	parts = {
+		{
+			name = "Shrine",
+			size = { 9, 0.8, 9 },
+			offset = { 0, 0.4, 0 },
+			color = P.altarStone,
+			material = "Cobblestone",
+			collide = true,
+		},
+		{
+			name = "Plinth",
+			size = { 3, 1.4, 3 },
+			offset = { 0, 1.5, 0 },
+			color = P.furnaceStone,
+			material = "Slate",
+			collide = true,
+		},
+		{
+			name = "Pillar",
+			size = { 1.6, 4, 1.6 },
+			offset = { 0, 4.2, 0 },
+			color = P.pavilionFloor,
+			material = "Marble",
+		},
+		{
+			name = "ShrineGem",
+			shape = "Ball",
+			size = { 1.8, 1.8, 1.8 },
+			offset = { 0, 6.9, 0 },
+			color = GOLD,
+			material = "Neon",
+		},
+		{
+			name = "LanternL",
+			size = { 1, 2.2, 1 },
+			offset = { -3.2, 1.9, 3.2 },
+			color = P.furnaceChimney,
+			material = "Slate",
+		},
+		{
+			name = "LanternR",
+			size = { 1, 2.2, 1 },
+			offset = { 3.2, 1.9, 3.2 },
+			color = P.furnaceChimney,
+			material = "Slate",
+		},
+		{
+			name = "FlameL",
+			shape = "Ball",
+			size = { 0.6, 0.6, 0.6 },
+			offset = { -3.2, 3.2, 3.2 },
+			color = EMBER,
+			material = "Neon",
+		},
+		{
+			name = "FlameR",
+			shape = "Ball",
+			size = { 0.6, 0.6, 0.6 },
+			offset = { 3.2, 3.2, 3.2 },
+			color = EMBER,
+			material = "Neon",
+		},
+	},
+} :: Prop
+
+Props.List = {
+	"ShopKiosk",
+	"SellStand",
+	"Furnace",
+	"Altar",
+	"KingPlaceholder",
+	"EventStage",
+	"NoticeBoard",
+	"FestivalStall",
+	"Shrine",
+}
 
 function Props.get(id: string): Prop
 	local prop = (Props :: any)[id]

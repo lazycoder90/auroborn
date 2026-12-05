@@ -5442,21 +5442,34 @@ do
 	local Cfg = shared("Config")
 	local Realms15 = shared("Data/SecretRealms")
 
-	-- Angka lama yang dipakai onOwnIsland, jangkauan panen 48, dan pencarian klien: tidak boleh bergeser.
+	-- M21: hub 2x (r 35 -> 70), cincin pulau 150, pulau 56, bedeng 4x4 muat; cincin diputar 22,5 derajat.
 	check(
-		L.hub.radius == 35 and L.islands.ringRadius == 105 and L.islands.size == 46,
-		"hub 35 / cincin 105 / pulau 46 dipertahankan"
+		L.hub.radius == 70 and L.islands.ringRadius == 150 and L.islands.size == 56,
+		"hub 70 / cincin 150 / pulau 56 (M21)"
 	)
 	check(
 		L.islands.count == Cfg.MaxPlayers and L.islands.angleStepDeg == 45,
 		"8 pulau, langkah 45 derajat"
 	)
-	local c1 = WM.islandCenter(L, 1)
 	check(
-		approx(c1.x, 0, 1e-6) and approx(c1.z, 105, 1e-6),
-		"pulau 1 di (0, 105) seperti sebelumnya"
+		L.islands.angleOffsetDeg == 22.5 and WM.islandAngleDeg(L, 1) == 22.5,
+		"cincin diputar 22,5 derajat: poros utara/selatan kosong"
 	)
-	check(WM.islandAngleDeg(L, 5) == 180, "pulau 5 di 180 derajat")
+	local c1 = WM.islandCenter(L, 1)
+	local e1 = WM.ringPoint(150, 22.5)
+	check(
+		approx(c1.x, e1.x, 1e-6) and approx(c1.z, e1.z, 1e-6),
+		"pulau 1 di cincin 150, sudut 22,5"
+	)
+	check(WM.islandAngleDeg(L, 5) == 202.5, "pulau 5 di 202,5 derajat")
+	-- Inti hub lama (r < 35) tidak bergeser: gerbang Realm, lampu, kios, lapak, gazebo, titik muncul.
+	check(
+		L.hub.lampRadius == 28
+			and L.hub.kiosk.z == -14
+			and L.hub.stand.z == 14
+			and L.hub.spawn.z == 9,
+		"inti hub lama tidak berubah (lampu r28, kios z-14, lapak z14, spawn z9)"
+	)
 
 	-- Tanah dan permukaan.
 	check(
@@ -5479,7 +5492,10 @@ do
 		"permukaan air cukup rendah: tidak bisa melompat keluar tanpa ramp"
 	)
 	check(L.moat.rampBottomY < L.moat.waterTopY, "ujung bawah ramp di bawah air")
-	check(#WM.moatRamps(L) == L.islands.count, "satu ramp per jembatan")
+	check(
+		#WM.moatRamps(L) == L.islands.count + 1,
+		"satu ramp per jembatan (8 pulau + jembatan utara)"
+	)
 	for _, ramp in WM.moatRamps(L) do
 		check(
 			not WM.pointOnBridge(L, { x = ramp.x, z = ramp.z }, 1)
@@ -5726,8 +5742,10 @@ do
 	check(
 		#fixed
 			== L.islands.count * (2 + L.decor.bannersPerBridge)
-				+ #L.groves.list * L.paths.lanterns,
-		"dekorasi tetap: torii + spanduk + lentera jalur"
+				+ 1
+				+ #L.groves.list * L.paths.lanterns
+				+ #WM.roadLanterns(L),
+		"dekorasi tetap: torii + spanduk + tori agung + lentera jalur + lentera jalan peziarah"
 	)
 	local estimate = WM.instanceEstimate(L, decos, fixed)
 	check(
@@ -5746,6 +5764,341 @@ do
 			~= nil,
 		"server gerbang Realm membaca WorldLayout.realmGate (bukan angka kembar)"
 	)
+
+	-- M21: ruang event hub (r35-70): bangunan di poros tengah antar-jembatan, tidak menutup jembatan, tidak bertumpuk.
+	do
+		local H = L.hub
+		local bridgeAxes = {}
+		for i = 1, L.islands.count do
+			table.insert(bridgeAxes, WM.islandAngleDeg(L, i))
+		end
+		table.insert(bridgeAxes, L.pilgrimRoad.angleDeg)
+		local function angularGap(a: number, b: number): number
+			local d = math.abs(a - b) % 360
+			return math.min(d, 360 - d)
+		end
+		local entries = { H.eventStage }
+		for _, b in H.buildings do
+			table.insert(entries, b)
+		end
+		check(#entries >= 7, `hub punya panggung + bangunan event ({#entries})`)
+		check(#H.eventLots.anglesDeg == 6, "6 lahan event kosong bertanda")
+		local PropsM21 = shared("Data/Props")
+		local inRing, clearOfBridges, known = true, true, true
+		for _, b in entries do
+			if b.radius < 35 or b.radius + 8 > H.radius - 4 then
+				inRing = false
+			end
+			for _, axis in bridgeAxes do
+				if angularGap(b.angleDeg, axis) < 15 then
+					clearOfBridges = false
+				end
+			end
+			if not pcall(PropsM21.get, b.prop) then
+				known = false
+			end
+		end
+		check(inRing, "bangunan hub di cincin event (r35 sampai tepi - 12)")
+		check(clearOfBridges, "bangunan hub >= 15 derajat dari poros jembatan mana pun")
+		check(known, "semua bangunan hub memakai properti yang ada di Data/Props")
+		local lots = WM.eventLotPoints(L)
+		local lotsOk = #lots == 6
+		for i, a in lots do
+			if WM.distance(a, { x = 0, z = 0 }) + H.eventLots.size / 2 > H.radius - 4 then
+				lotsOk = false
+			end
+			for _, axis in bridgeAxes do
+				if angularGap(H.eventLots.anglesDeg[i], axis) < 15 then
+					lotsOk = false
+				end
+			end
+			for j = i + 1, #lots do
+				if WM.distance(a, lots[j]) < H.eventLots.size + 2 then
+					lotsOk = false
+				end
+			end
+			for _, b in entries do
+				local bp = WM.hubBuildingPoint(b)
+				if WM.distance(a, bp) < H.eventLots.size / 2 + 6 then
+					lotsOk = false
+				end
+			end
+		end
+		check(lotsOk, "lahan event di dalam hub, jauh dari jembatan, bangunan, dan satu sama lain")
+		local buildingsOk = true
+		for i, a in entries do
+			for j = i + 1, #entries do
+				if WM.distance(WM.hubBuildingPoint(a), WM.hubBuildingPoint(entries[j])) < 12 then
+					buildingsOk = false
+				end
+			end
+		end
+		check(buildingsOk, "bangunan hub tidak bertumpuk (>= 12 stud)")
+		check(
+			L.moat.innerRadius >= H.radius + 2 and L.moat.innerRadius == 76,
+			"tepi dalam sungai 76 (hub 70 + 6)"
+		)
+	end
+
+	-- M21: tori >= 2x, lebar bersih >= jembatan, di tanah hub / di atas pulau (bukan di jembatan).
+	do
+		local PropsToriiHalf = L.torii.postHalfSpan -- setengah jarak tiang tori pada skala 1 (dibaca World.torii)
+		check(L.torii.scale >= 2.2 and L.torii.grandScale >= 3.2, "tori skala >= 2,2, agung >= 3,2")
+		check(
+			(PropsToriiHalf * 2 - 0.8) * L.torii.scale >= 2 * 6.4
+				and (PropsToriiHalf * 2 - 0.8) * L.torii.scale > L.islands.bridgeWidth,
+			"lebar bersih tori (> 2x lama) melewati jembatan"
+		)
+		check(L.islands.bridgeWidth == 12, "jembatan 12 stud")
+		local grand = 0
+		local toriiOk = true
+		for _, d in WM.fixedDecorations(L) do
+			if d.kind == "torii" then
+				local r = WM.distance({ x = d.x, z = d.z }, { x = 0, z = 0 })
+				local onHubSide = r < L.moat.innerRadius
+				local onIslandSide = r > L.moat.outerRadius
+				if not (onHubSide or onIslandSide) then
+					toriiOk = false
+				end
+				if onHubSide and r > L.hub.radius then
+					toriiOk = false
+				end
+				if d.scale == L.torii.grandScale then
+					grand += 1
+				end
+			end
+		end
+		check(
+			toriiOk,
+			"tori berdiri di tanah hub atau di luar sungai (tiang tidak melayang di air)"
+		)
+		check(grand == 1, "satu tori agung di jembatan utara")
+	end
+
+	-- M21: jalan peziarah dan 4 kuil.
+	do
+		local road = L.pilgrimRoad
+		local pb = WM.pilgrimBridge(L)
+		check(
+			road.angleDeg == 180
+				and WM.distance(pb.from, { x = 0, z = -L.hub.radius }) < 1e-6
+				and WM.distance(pb.to, road.points[1]) < 1e-6
+				and WM.distance(pb.to, { x = 0, z = 0 }) > L.moat.outerRadius,
+			"jembatan utara: dari tepi hub sampai melewati sungai, menyambung titik pertama jalan"
+		)
+		check(
+			WM.pointOnBridge(L, { x = 0, z = -90 }, 0) and not WM.pointInMoat(L, road.points[1], 0),
+			"jembatan utara dihitung sebagai jembatan; ujungnya di luar sungai"
+		)
+		local roadOk = true
+		for k, p in road.points do
+			if
+				WM.pointInAnyIsland(L, p, road.width / 2)
+				or WM.pointInHollow(L, p, road.width / 2)
+				or WM.pointInMoat(L, p, road.width / 2)
+			then
+				roadOk = false
+			end
+			for _, grove in L.groves.list do
+				if WM.pointInGrove(L, grove, p, road.width / 2) then
+					roadOk = false
+				end
+			end
+		end
+		for _, seg in WM.roadSegments(L) do
+			-- tidak menembus cekungan Realm di tengah ruas (titik tengah dan seperempat)
+			for _, t in { 0.25, 0.5, 0.75 } do
+				local q = {
+					x = seg.from.x + (seg.to.x - seg.from.x) * t,
+					z = seg.from.z + (seg.to.z - seg.from.z) * t,
+				}
+				if
+					WM.pointInHollow(L, q, road.width / 2)
+					or WM.pointInAnyIsland(L, q, road.width / 2)
+				then
+					roadOk = false
+				end
+			end
+		end
+		check(roadOk, "jalan peziarah bebas pulau, cekungan Realm, sungai, dan hutan liar")
+		local last = road.points[#road.points]
+		local trail1 = WM.mountainTrail(L)[1]
+		check(
+			WM.distance(last, { x = trail1.x, z = trail1.z }) <= 2,
+			"jalan berakhir di awal jejak gunung"
+		)
+		check(
+			WM.distance({ x = trail1.x, z = trail1.z }, { x = 0, z = 0 })
+				< WM.distance(L.mountain.center, { x = 0, z = 0 }),
+			"jejak gunung mulai di sisi yang menghadap hub"
+		)
+
+		local shrines = WM.shrines(L)
+		check(#shrines == 4, "4 kuil")
+		local prevDist, prevTier = 0, 0
+		local shrinesOk = true
+		for _, sh in shrines do
+			local d = WM.shrineDistance(L, sh)
+			if d <= prevDist or sh.minTier <= prevTier then
+				shrinesOk = false
+			end
+			prevDist, prevTier = d, sh.minTier
+			local p = { x = sh.x, z = sh.z }
+			local pad = road.shrinePadRadius
+			if
+				WM.pointInAnyIsland(L, p, pad)
+				or WM.pointInHollow(L, p, pad)
+				or WM.pointInMoat(L, p, pad)
+				or WM.pointOnBridge(L, p, pad)
+			then
+				shrinesOk = false
+			end
+			for _, grove in L.groves.list do
+				if WM.pointInGrove(L, grove, p, pad) then
+					shrinesOk = false
+				end
+			end
+			-- di tepi jalan, bukan di atasnya (jalan tidak terhalang), tapi dekat (<= 30 stud)
+			local nearest = math.huge
+			for _, seg in WM.roadSegments(L) do
+				nearest = math.min(nearest, WM.distanceToSegment(p, seg.from, seg.to))
+			end
+			if sh.id < 4 and (nearest > 30 or nearest < road.width / 2 + 1) then
+				shrinesOk = false
+			end
+			if sh.id < 4 and WM.pointInMountain(L, p, 0) then
+				shrinesOk = false
+			end
+		end
+		check(
+			shrinesOk,
+			"kuil: jarak dan minTier naik ketat, di luar pulau/cekungan/hutan, di tepi jalan"
+		)
+		check(
+			WM.pointInMountain(L, { x = shrines[4].x, z = shrines[4].z }, 0)
+				and shrines[4].y > L.terrainTopY + 10,
+			"kuil 4 berdiri di lereng gunung (di atas tanah)"
+		)
+		check(shrines[1].minTier == 3 and shrines[4].minTier == 7, "kuil minTier 3, 4, 5, 7")
+		local plazaOk = true
+		for _, d in WM.decorations(L) do
+			if
+				WM.pointOnRoad(L, { x = d.x, z = d.z }, 0)
+				or WM.pointInShrine(L, { x = d.x, z = d.z }, 0)
+			then
+				plazaOk = false
+			end
+		end
+		check(plazaOk, "dekorasi acak tidak menimpa jalan peziarah atau kuil")
+		local opsRoad = 0
+		for _, op in WM.terrainOps(L) do
+			if
+				op.material == road.material
+				and op.kind == "block"
+				and op.sz
+				and op.sx == road.width
+			then
+				opsRoad += 1
+			end
+		end
+		check(opsRoad == #road.points - 1, "satu operasi Terrain per ruas jalan peziarah")
+		check(#WM.roadLanterns(L) >= 6, "jalan peziarah berlentera")
+	end
+
+	-- M21: bedeng tunggal. Slot tidak berpindah saat kapasitas naik; bedeng muat di pulau tanpa menabrak tungku/altar.
+	do
+		local shapes =
+			{ [4] = { 2, 2 }, [6] = { 3, 2 }, [9] = { 3, 3 }, [12] = { 4, 3 }, [16] = { 4, 4 } }
+		for cap, dims in shapes do
+			local g = WM.plotGrid(cap)
+			check(
+				g.cols == dims[1] and g.rows == dims[2] and #g.slots == cap,
+				`plotGrid({cap}) = {dims[1]}x{dims[2]} dengan {cap} slot`
+			)
+		end
+		local stable = true
+		local big = WM.plotGrid(16)
+		for cap = 1, 16 do
+			local g = WM.plotGrid(cap)
+			for i, slot in g.slots do
+				if slot.x ~= big.slots[i].x or slot.z ~= big.slots[i].z then
+					stable = false
+				end
+			end
+		end
+		check(stable, "posisi slot i sama untuk semua kapasitas (tanaman tidak berpindah)")
+		local distinct, inside = true, true
+		for cap = 1, 16 do
+			local g = WM.plotGrid(cap)
+			for i, a in g.slots do
+				if
+					math.abs(a.x - g.bedCenterX) > g.bedWidth / 2 - g.cell / 2 + 0.01
+					or math.abs(a.z - g.bedCenterZ) > g.bedDepth / 2 - g.cell / 2 + 0.01
+				then
+					inside = false
+				end
+				for j = i + 1, #g.slots do
+					local b = g.slots[j]
+					if
+						math.abs(a.x - b.x) < g.cell - 0.01
+						and math.abs(a.z - b.z) < g.cell - 0.01
+					then
+						distinct = false
+					end
+				end
+			end
+		end
+		check(distinct and inside, "slot tidak bertumpuk dan semuanya di dalam bedeng")
+		check(
+			WM.plotGrid(5).cols == 3
+				and #WM.plotGrid(5).slots == 5
+				and #WM.plotGrid(99).slots == 16
+				and #WM.plotGrid(0).slots == 1,
+			"plotGrid: kapasitas 5 memakai tahap 3x2; dijepit 1..16"
+		)
+		check(WM.MaxPlots == 16, "maksimum 16 slot (4x4)")
+		-- Bedeng 4x4 tidak menabrak tungku, altar, titik muncul, atau lampu (koordinat lokal pulau).
+		local anchor = WM.plotAnchor(L)
+		local minX, maxX =
+			anchor.x + big.bedCenterX - big.bedWidth / 2,
+			anchor.x + big.bedCenterX + big.bedWidth / 2
+		local minZ, maxZ =
+			anchor.z + big.bedCenterZ - big.bedDepth / 2,
+			anchor.z + big.bedCenterZ + big.bedDepth / 2
+		local function discHitsBed(cx: number, cz: number, r: number): boolean
+			local nx, nz = math.clamp(cx, minX, maxX), math.clamp(cz, minZ, maxZ)
+			return math.sqrt((cx - nx) ^ 2 + (cz - nz) ^ 2) < r
+		end
+		local F, A = L.islands.furnace, L.islands.altar
+		check(
+			not discHitsBed(F.x, F.z, F.radius + 1),
+			"bedeng 4x4 tidak menabrak tungku (jarak >= 1)"
+		)
+		check(
+			not discHitsBed(A.x, A.z, A.half * 1.4143) and A.x - A.half > maxX,
+			"bedeng 4x4 tidak menabrak altar"
+		)
+		check(
+			maxZ < L.islands.spawnZ + 40 and minZ > L.islands.spawnZ + 3 + 1,
+			"bedeng 4x4 tidak menabrak titik muncul pulau"
+		)
+		check(
+			math.abs(F.x) + F.radius < L.islands.size / 2 and A.x + A.half < L.islands.size / 2,
+			"tungku dan altar di dalam pulau"
+		)
+		-- Spanduk jembatan berdiri di atas papan jembatan (pagar), bukan melayang di atas air.
+		local worldSrc = fs.readFile("src/server/World.luau")
+		check(
+			string.find(worldSrc, "bridgeWidth / 2 - 0.25", 1, true) ~= nil
+				and string.find(worldSrc, "bridgeWidth / 2 + 1.2", 1, true) == nil,
+			"spanduk jembatan di garis pagar (tidak melayang di atas sungai)"
+		)
+		-- Muat di pulau: bedeng 4x4 + sisa ruang (sumbu lokal pulau; anchor = pusat sel pertama).
+		check(
+			big.bedWidth <= L.islands.size - 20 and big.bedDepth <= L.islands.size - 20,
+			`bedeng 4x4 ({big.bedWidth} x {big.bedDepth}) muat di pulau {L.islands.size} dengan ruang tepi`
+		)
+	end
 
 	-- Ekspor peta playground: berjalan, tiap item lengkap, dan salinan posisi hardcode server belum usang
 	-- (tools/map_export.luau `expect` gagal bila literal di World.luau/KingPlaza.luau berubah).
@@ -6916,8 +7269,12 @@ do
 		Furnace = "Furnace",
 		Altar = "Altar",
 		KingPlaceholder = "KingPlaceholder",
+		EventStage = "EventStage",
+		NoticeBoard = "NoticeBoard",
+		FestivalStall = "FestivalStall",
+		Shrine = "Shrine",
 	}
-	check(#PropsD.List == 5, "5 properti")
+	check(#PropsD.List == 9, "9 properti")
 	for _, id in PropsD.List do
 		local prop = PropsD.get(id)
 		local ok = prop.main == MAIN[id] and #prop.parts >= 6 and prop.parts[1].name == prop.main
@@ -6953,7 +7310,18 @@ do
 		check(ok, `properti {id}: utama pertama, nama unik, ukuran/warna/material sah`)
 	end
 	-- Bagian utama kios, lapak, tungku, altar tetap padat (prompt dan jarak interaksi mengandalkannya).
-	for _, id in { "ShopKiosk", "SellStand", "Furnace", "Altar" } do
+	for _, id in
+		{
+			"ShopKiosk",
+			"SellStand",
+			"Furnace",
+			"Altar",
+			"EventStage",
+			"NoticeBoard",
+			"FestivalStall",
+			"Shrine",
+		}
+	do
 		check(PropsD.get(id).parts[1].collide == true, `properti {id}: bagian utama padat`)
 	end
 	local badGet = pcall(PropsD.get, "nope")

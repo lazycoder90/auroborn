@@ -45,9 +45,13 @@ yang belum disetujui. Angka tidak disalin: dirujuk ke `src/shared/Data/*.luau`.
   Terobosan, Urat Roh, Elder, Cultivation King, Secret Realm, Realm Token, jam-target.
 
 ## 8. Peta
-- `[confirmed]` "Lembah Sekte" (`Data/WorldLayout.luau`, `WorldMath`): hub radius 35, sungai cincin 40-74, 8 pulau petak di
-  radius 105 (46 stud), 4 hutan sarang di radius 155 dengan jalur berkelok, gunung utara dengan Paviliun Puncak (tingkat 8,
-  x1,5), lubang Realm dengan penghalang; tanah 1.400 x 1.400 stud, lantai rumput polos.
+- `[confirmed]` "Lembah Sekte" (`Data/WorldLayout.luau`, `WorldMath`): hub radius 70 (M21; inti r<35 tidak berubah, cincin
+  r35-70 = ruang event: panggung, papan pengumuman, lapak festival, 6 lahan kosong), sungai cincin 76-116, 8 pulau di
+  radius 150 (56 stud, cincin diputar 22,5 derajat), 4 hutan sarang di radius 215 dengan jalur berkelok, gunung utara dengan
+  Paviliun Puncak (tingkat 8, x1,5), lubang Realm dengan penghalang; tanah 1.400 x 1.400 stud, lantai rumput polos.
+- `[proposal]` Jalan peziarah utara (M21 kerangka, ritual M22): jembatan di poros utara (180 derajat) -> jalan batu memutar
+  sisi timur cekungan Realm -> kaki gunung -> jejak gunung; 4 kuil (tier 3, 4, 5, 7) makin jauh dari hub (200, 324, 406, ~557
+  stud). Tori >= 2x (skala 2,2; agung 3,2), jembatan 12 stud. Satu bedeng per pulau (slot tumbuh 4 -> 16 di M22).
 
 ## 9. Menit pertama
 - `[confirmed]` Tutorial 5 menit (`TutorialMath.Steps`, `docs/design/routine-newplayer.md`): tanam -> panen -> makan herbal
