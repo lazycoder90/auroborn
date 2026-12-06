@@ -28,7 +28,7 @@ export type Data = {
 	tier: number,
 	spiritStones: number,
 	plots: { [string]: { readyAt: number } },
-	furnace: { [string]: { readyAt: number } },
+	furnace: { [string]: { readyAt: number, count: number? } },
 	hatchery: { [string]: { readyAt: number } },
 	breakthroughReadyAt: number,
 	monetization: State,
@@ -129,7 +129,12 @@ function ProductMath.runningTimers(data: Data, now: number): { Timer }
 		end
 	end
 	for key, brew in data.furnace do
-		if brew.readyAt > now and (tonumber(key) or 99) <= furnaceCap then
+		-- Seduhan borongan (M22) tidak bisa diselesaikan dengan Robux: satu pembelian akan menghasilkan sampai 5 pil.
+		if
+			brew.readyAt > now
+			and (tonumber(key) or 99) <= furnaceCap
+			and (brew.count or 1) <= 1
+		then
 			table.insert(timers, { kind = "furnace", slot = key, remaining = brew.readyAt - now })
 		end
 	end
@@ -153,7 +158,7 @@ end
 local function setReady(data: Data, timer: Timer, now: number)
 	local source: { [string]: { readyAt: number } } = if timer.kind == "plot"
 		then data.plots
-		elseif timer.kind == "furnace" then data.furnace
+		elseif timer.kind == "furnace" then data.furnace :: any
 		else data.hatchery
 	source[timer.slot].readyAt = now
 end
@@ -201,6 +206,12 @@ function ProductMath.canGrant(
 			for _, timer in ProductMath.runningTimers(data, now) do
 				if timer.kind == p.kind and timer.slot == tostring(p.slot) then
 					return true, nil
+				end
+			end
+			if p.kind == "furnace" then
+				local brew = data.furnace[tostring(p.slot)]
+				if brew ~= nil and (brew.count or 1) > 1 and brew.readyAt > now then
+					return false, "batch_brew"
 				end
 			end
 			return false, "no_timer"

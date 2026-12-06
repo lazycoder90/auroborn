@@ -16,6 +16,10 @@ tier kultivasi tidak pernah dijual.
 Game pass Extra Slots tetap bonus rata di atas level: +2 petak, +1 slot tungku, +1 slot tetas. Borongan: `FurnaceBrew(slot, "qi", itemKey, count)`
 memakai `count` herbal sejenis dalam satu slot, waktu x count (tidak ada Qi baru), hasil `count` pil sejenis.
 
+Robux: `FinishTimer` ditolak (`batch_brew`) untuk seduhan borongan, dan `FinishTimer` tanpa parameter / `FinishAllTimers` melewatinya
+(`ProductMath.runningTimers` tidak memuatnya), karena satu pembelian akan menghasilkan sampai 5 pil (keputusan pemilik 2026-12-06). Tombol
+"Finish (R$)" disembunyikan untuk seduhan itu.
+
 ## Remote dan server
 `StationUpgrade(kind)` (RemoteFunction, `Limiter`): bentuk -> data -> jarak -> `UpgradeMath.purchase` -> sinkron bedeng/tungku/altar -> replikasi.
 Jarak: petak <= `Config.UpgradeBedDistance` (40) dari pusat bedeng; tungku <= `FurnaceInteractDistance`; altar <= `ShrineInteractDistance` (16)

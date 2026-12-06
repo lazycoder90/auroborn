@@ -196,7 +196,7 @@ function FurnaceUi.start()
 							Remotes.event("FurnaceCollect"):FireServer(slot)
 						end
 					)
-				else
+				elseif (brew.count or 1) <= 1 then
 					button(
 						r,
 						"Finish (R$)",

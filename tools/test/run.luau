@@ -8590,6 +8590,48 @@ local function testM22()
 		"sanitasi seduhan: count 2..5 untuk pil Qi sah; 9, pecahan, atau pada Pil Terobosan dibuang"
 	)
 
+	-- FinishTimer (Robux) ditolak untuk seduhan borongan: satu pembelian tidak boleh menghasilkan sampai 5 pil.
+	local PMu = shared("ProductMath")
+	local function robuxData()
+		return {
+			tier = 5,
+			spiritStones = 0,
+			plots = {},
+			hatchery = {},
+			breakthroughReadyAt = 0,
+			monetization = PMu.newState(),
+			upgrades = { garden = 1, furnace = 5, altar = 1 },
+			furnace = {
+				["1"] = { kind = "qi", startedAt = 0, readyAt = 5000, output = "qi|20", count = 5 },
+				["2"] = { kind = "qi", startedAt = 0, readyAt = 3000, output = "qi|20" },
+			},
+		}
+	end
+	local rd = robuxData()
+	local okx, whyx = PMu.canGrant(rd, "FinishTimer", { kind = "furnace", slot = 1 }, 100)
+	check(
+		not okx and whyx == "batch_brew",
+		"FinishTimer pada seduhan borongan: ditolak (batch_brew)"
+	)
+	local oky = PMu.canGrant(rd, "FinishTimer", { kind = "furnace", slot = 2 }, 100)
+	check(oky, "FinishTimer pada seduhan biasa tetap sah")
+	local timersX = PMu.runningTimers(rd, 100)
+	check(#timersX == 1 and timersX[1].slot == "2", "runningTimers tidak memuat seduhan borongan")
+	PMu.grant(rd, "FinishAllTimers", nil, 100)
+	check(
+		rd.furnace["1"].readyAt == 5000 and rd.furnace["2"].readyAt == 100,
+		"FinishAllTimers melewati seduhan borongan, menyelesaikan yang biasa"
+	)
+	local rd2 = robuxData()
+	rd2.furnace["2"] = nil
+	check(
+		not PMu.canGrant(rd2, "FinishAllTimers", nil, 100)
+			and not PMu.canGrant(rd2, "FinishTimer", nil, 100),
+		"hanya seduhan borongan berjalan: tidak ada timer untuk dibeli (Robux tidak terbuang)"
+	)
+	local okz = PMu.canGrant(rd2, "FinishTimer", { kind = "furnace", slot = 1 }, 6000)
+	check(not okz, "seduhan borongan yang sudah selesai: tidak ada timer")
+
 	-- Remote dan modul server terdaftar (kontrak tidak boleh hilang diam-diam).
 	check(
 		string.find(fs.readFile("src/shared/Remotes.luau"), '"StationUpgrade"', 1, true) ~= nil
