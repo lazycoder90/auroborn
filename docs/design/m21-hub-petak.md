@@ -21,3 +21,21 @@ merah lewat mutasi. Audit independen 7 temuan: 6 diperbaiki, 1 kosmetik (kuil 3 
 ## Belum terbukti
 Tampilan di Studio (Terrain voxel, ramp, tanda teks, kuil 4 rata), jumlah instance nyata (perkiraan +230 dari 1.540),
 2+ pemain, sentuh, ponsel.
+
+## Uji Studio (2026-12-06, satu pemain, Studio MCP: `execute_luau` Server/Client, `screen_capture`, `start_stop_play`)
+Terbukti: dunia terbangun 1.520 instance (M16.7: 1.540; perkiraan +230 salah, anggaran 3.000 aman); hub r70 dengan sungai, 8 jembatan 12 stud,
+tori besar di ujung jembatan, panggung event dan lapak terlihat (`docs/images/m21-m22/m21_hub.jpg`); jembatan utara + 8 jembatan pulau
+(`m21_north.jpg`); kuil 1 berdiri dengan papan "Gate Shrine / Requires Foundation" terbaca (`m21_shrine1.jpg`); bedeng pulau 1 = 17x17
+(2x2), 16 slot, 4 terlihat; setelah upgrade bedeng menjadi 24x17 dan 6 slot terlihat; satu label "Locked (upgrade the garden bed)" saja.
+
+**Cacat ditemukan, BUKAN dari M21 (ada sejak M15; foto M16.7 `docs/images/m16/plot_ready_in.jpg` juga menunjukkannya) tetapi menutupi hasil M21:**
+permukaan Terrain 1,5 stud (tanah) sampai 2,0 stud (isi hub/lingkaran) di atas puncak Part gameplay (y=0), jadi dasar pulau, bedeng, slot
+tanam, lantai hub, dan alas kuil terkubur (`m21_bed.jpg`: hanya label "Empty" melayang; kuil 4 terkubur ~3 stud). Pengukuran `FillBlock` di Play:
+puncak diminta t -> permukaan t + 2 (t=-0,5 -> 1,5; t=-2,5 -> -0,48); `FillCylinder` selalu 2,0 pada uji (tidak mengikuti t). Asumsi desain
+`terrainTopY = -0,5` ("tertanam 0,5 stud") salah; tes Lune hanya memeriksa angka data, bukan voksel. Belum diperbaiki: butuh keputusan
+(turunkan Terrain ~2 stud dan ukur ulang tiap jenis operasi, atau naikkan semua Part).
+Catatan lingkungan: `Terrain.Decoration` dari `default.project.json` tidak diterapkan oleh sinkron Rojo langsung (Studio menunjukkan `true`
+sampai disetel `false` lewat `execute_luau` di mode Edit); hanya berlaku untuk uji lewat plugin Rojo, bukan untuk `rojo build`.
+
+Belum terbukti: jalan peziarah Terrain terlihat (permukaan jalan datar dengan tanah), alas kuil 4 rata, tabrakan pemain dengan bangunan event,
+2+ pemain, sentuh, ponsel, `Terrain` di perangkat lemah.

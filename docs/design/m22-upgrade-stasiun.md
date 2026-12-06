@@ -51,3 +51,16 @@ Terbukti (Lune, typecheck, selene, stylua, rojo build): data, `UpgradeMath` (tia
 sebelum untuk tier 1-8 dengan/tanpa pass, hasil sama bila diulang), sanitasi, pendaftaran remote; mutasi membuat tes merah.
 Belum terbukti: Studio (bedeng melebar, prompt U/ritual, panel tungku/altar, tangkapan layar), 2 pemain, DataStore nyata (migrasi v2 hanya di Lune),
 sentuh, gamepad, ponsel, instance count dengan bedeng 16 slot. Harness `tools/studio` untuk M22 belum ditulis.
+
+## Uji Studio (2026-12-06, satu pemain, remote nyata dari klien, perintah debug `/tier` `/stones` `/herb` `/buy` `/brewdone`)
+Terbukti (server sungguhan di Play, `GetData` dari klien, `ActionResult`): `dataVersion` 2 dan `upgrades` 1/1/1 pada profil baru; petak: ditolak
+`tier_too_low` (tier 1), `not_enough_stones` (399), `too_far` (dari hub), sukses pada 400 (Stone -> 0, bedeng 17x17 -> 24x17, 6 slot terlihat);
+tungku: `tier_too_low`, `not_enough_stones` (599), sukses pada 600 (tier 3) di dekat tungku, `too_far` dari hub; altar: `too_far` (bukan di kuil),
+`wrong_shrine` (di kuil 2 untuk level 2), `tier_too_low`, `not_enough_stones` (799), sukses pada 800 di kuil 1, lalu `wrong_shrine` di kuil 1 untuk level 3
+dan sukses di kuil 2 (tier 4, 5.000 Stone); borongan (tungku level 3): `count=4` -> `bad_count` tanpa herbal terpakai, `count=3` -> 81 dtk (=3 x 27),
+herbal 5 -> 2, tanpa count -> 27 dtk dan `count` nil; `FinishTimer` pada slot borongan ditolak `batch_brew` (waktu tidak berubah), `FinishAllTimers`
+dengan hanya borongan berjalan -> `no_timer`, `FinishTimer` pada seduhan biasa sukses, ambil semua setelah `/brewdone` = 4 pil dan `count: 4` pada
+notifikasi; prompt klien: bedeng "Upgrade to 9 plots (2500 Stones)" tombol U, hanya prompt kuil yang dibutuhkan level berikutnya aktif.
+Belum terbukti: panel tungku dan altar dengan baris upgrade (panel tidak terbuka lewat `require` modul klien dan input keyboard MCP gagal; tidak ada
+tangkapan layar), prompt U/ritual ditekan sungguhan, 2 pemain, DataStore nyata (migrasi v2 hanya Lune), sentuh, gamepad, ponsel, serta tampilan bedeng
+(tertutup cacat Terrain di `m21-hub-petak.md`).
