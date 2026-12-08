@@ -66,7 +66,7 @@ local WorldTheme = {
 		transparency = 0.35,
 		waveSize = 0.08,
 		waveSpeed = 8,
-		reflectance = 0.6,
+		reflectance = 0.2, -- 0.6 memantulkan langit senja sampai sungai tampak ungu rata (uji Studio)
 	},
 	Foundations = {
 		floorHeight = 2, -- tebal Base pulau, Hub, dan NestBase (puncak Y=0 -> dasar Y=-2)

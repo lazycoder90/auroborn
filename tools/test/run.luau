@@ -436,38 +436,55 @@ for i = 2, 4 do
 			`aura {spec.name}: lampu valid`
 		)
 	end
-	local layersOk = true
-	for _, layer in spec.layers do
-		if not validColor(layer.color) then
-			layersOk = false
-		end
-		if layer.kind == "emitter" then
-			for _, f in emitterFields do
-				if layer[f] == nil then
-					layersOk = false
-					print(`        {spec.name}: emitter kekurangan '{f}'`)
-				end
-			end
-		elseif layer.kind == "orbit" then
-			if layer.radius == nil or layer.speed == nil or layer.size == nil or layer.y == nil then
-				layersOk = false
-			end
-		elseif layer.kind == "trail" then
-			if layer.lifetime == nil or layer.width == nil or layer.y == nil then
-				layersOk = false
-			end
-		else
-			layersOk = false
-		end
-	end
-	check(layersOk, `aura {spec.name}: semua lapisan lengkap dan valid`)
 end
-local orb = Auras.Tiers[4].layers[1]
-check(
-	Auras.orbitCount(orb, 1) == 1 and Auras.orbitCount(orb, 10) == 4,
-	"Golden Core: 1 bola di level 1, 4 bola di level 10"
-)
-check(Auras.orbitCount(Auras.Tiers[3].layers[1], 1) == 12, "Foundation: 12 garis putus-putus")
+do
+	-- M26: jumlah benda yang tumbuh per level (bola Golden Core, pilar Foundation, roda pedang Tribulation).
+	local function layerOf(tierId: number, kind: string, shape: string?): any
+		for _, layer in Auras.Tiers[tierId].layers do
+			if layer.kind == kind and (shape == nil or layer.shape == shape) then
+				return layer
+			end
+		end
+		return nil
+	end
+	local orb = layerOf(4, "orbit", "ball")
+	check(
+		orb ~= nil and Auras.orbitCount(orb, 1) == 1 and Auras.orbitCount(orb, 10) == 4,
+		"Golden Core: 1 bola di level 1, 4 bola di level 10"
+	)
+	local pillars = layerOf(3, "orbit", "pillar")
+	check(
+		pillars ~= nil
+			and Auras.orbitCount(pillars, 1) == 2
+			and Auras.orbitCount(pillars, 10) == 8
+			and Auras.orbitCount(pillars, 9) <= 8,
+		"Foundation: 2 pilar di level 1, 8 pilar (bagua) di level 10"
+	)
+	local wheel = layerOf(7, "fan")
+	check(
+		wheel ~= nil and Auras.orbitCount(wheel, 1) == 3 and Auras.orbitCount(wheel, 10) == 9,
+		"Tribulation: roda 3 pedang di level 1, 9 pedang di level 10"
+	)
+	check(
+		approx(Auras.grow({ 2, 11 }, 1), 2, 1e-9)
+			and approx(Auras.grow({ 2, 11 }, 10), 11, 1e-9)
+			and approx(Auras.grow({ 2, 11 }, 4), 5, 1e-9)
+			and approx(Auras.grow({ 2, 11 }, 99), 11, 1e-9),
+		"grow: linear dari level 1 ke 10, dijepit"
+	)
+	check(
+		Auras.unlocked({ minLevel = 4 }, 3) == false
+			and Auras.unlocked({ minLevel = 4 }, 4) == true
+			and Auras.unlocked({}, 1) == true,
+		"unlocked: lapisan ber-minLevel baru muncul di level itu"
+	)
+	check(
+		approx(Auras.ghostHeight(1, 0, 3), 0, 1e-9)
+			and approx(Auras.ghostHeight(7, 0, 3), 18, 1e-9)
+			and approx(Auras.ghostHeight(7, 1, 2.7), 17.2, 1e-9),
+		"ghostHeight: kaki salinan avatar tetap di tanah pada skala berapa pun"
+	)
+end
 
 ------------------------------------------------------------------ Tekstur partikel
 print("Tekstur partikel")
@@ -4447,16 +4464,30 @@ do
 	local function isRange(r)
 		return type(r) == "table" and #r == 2 and type(r[1]) == "number" and type(r[2]) == "number"
 	end
-	local kinds = { emitter = true, orbit = true, trail = true, statue = true, bolt = true }
-	local shapes = { ball = true, dash = true, blade = true, petal = true }
+	local kinds = AuD.Kinds
+	local shapes = { ball = true, dash = true, blade = true, petal = true, pillar = true }
+	local AssetsD = shared("Data/Assets")
+	local BeastsD = shared("Data/Beasts")
+	local function isGrow(v)
+		return type(v) == "number" or isRange(v)
+	end
+	local shapeNames = {}
 	local statueShapes = { ball = true, block = true, cylinder = true }
 	for id, spec in AuD.Tiers do
 		check(
 			spec.name == RealmsD.getTier(id).name,
 			`aura tingkat {id}: nama sama dengan Realms ({spec.name})`
 		)
+		check(
+			type(spec.shape) == "string" and spec.shape ~= "" and shapeNames[spec.shape] == nil,
+			`tingkat {id}: wujud bernama unik ({tostring(spec.shape)})`
+		)
+		shapeNames[spec.shape] = true
 		if id == 1 then
-			check(#spec.layers == 0, "Mortal belum punya aura")
+			check(
+				#spec.layers == 1 and spec.layers[1].kind == "emitter" and spec.light == nil,
+				"Mortal: hanya uap napas, tanpa cahaya"
+			)
 		else
 			check(#spec.layers >= 2, `tingkat {id}: aura punya >= 2 lapisan`)
 			check(
@@ -4467,9 +4498,180 @@ do
 				`tingkat {id}: cahaya aura valid`
 			)
 		end
+		-- M26: wujud dirakit bertahap dan siluetnya tetap terlihat pada detail ringan.
+		if id >= 2 then
+			local liteShape, open1, open10, grows = 0, 0, 0, false
+			local size1, size10 = 0, 0 -- ukuran wujud: lapisan terbuka + benda + diameter/skala
+			for _, layer in spec.layers do
+				if layer.lite == true and layer.kind ~= "emitter" then
+					liteShape += 1
+				end
+				if AuD.unlocked(layer, 1) then
+					open1 += 1
+				end
+				if AuD.unlocked(layer, 10) then
+					open10 += 1
+				end
+				check(
+					not (layer.headOfGhost and layer.lite),
+					`tingkat {id}: halo kepala tidak digambar di detail ringan (salinannya tidak ada di sana)`
+				)
+				for _, lv in { 1, 10 } do
+					local size = 0
+					if AuD.unlocked(layer, lv) then
+						size += 1
+						if layer.countPerLevels ~= nil then
+							size += AuD.orbitCount(layer, lv)
+						end
+						if type(layer.diameter) == "table" and layer.kind == "ring" then
+							size += AuD.grow(layer.diameter, lv)
+						end
+						if type(layer.scale) == "table" then
+							size += AuD.grow(layer.scale, lv)
+						end
+					end
+					if lv == 1 then
+						size1 += size
+					else
+						size10 += size
+					end
+				end
+				if
+					layer.countPerLevels ~= nil
+					or type(layer.diameter) == "table" and layer.kind == "ring"
+					or type(layer.scale) == "table"
+				then
+					grows = true
+				end
+			end
+			check(liteShape >= 1, `tingkat {id}: punya lapisan siluet untuk detail ringan`)
+			check(
+				open1 >= 2 and grows and size10 >= size1 + 3,
+				`tingkat {id}: wujud tumbuh dari level 1 ({open1} lapisan) ke 10 ({open10})`
+			)
+		end
+		-- Anggaran: perkiraan instance aura satu pemain di level 10 (docs/budgets.md: dunia <= 3.000).
+		do
+			local cost = 0
+			for _, layer in spec.layers do
+				local k = layer.kind
+				if k == "emitter" then
+					cost += 2
+				elseif k == "orbit" then
+					cost += 2 * AuD.orbitCount(layer, 10)
+				elseif k == "trail" then
+					cost += 3
+				elseif k == "statue" then
+					cost += 2 * #layer.parts
+				elseif k == "bolt" then
+					cost += 3
+				elseif k == "ring" then
+					cost += 6
+				elseif k == "ribbon" then
+					cost += 3 + 2 * AuD.orbitCount(layer, 10)
+				elseif k == "fan" then
+					cost += 2 + 2 * AuD.orbitCount(layer, 10)
+				elseif k == "ghost" then
+					cost += 16 + 15 + 1 -- 16 bagian R15 + sendi Motor6D + las (Attachment dibuang)
+				elseif k == "beast" then
+					local most = 0
+					for _, beast in BeastsD.List do
+						most = math.max(most, #beast.visual.parts)
+					end
+					cost += most
+				end
+			end
+			cost += 3 -- cahaya + titik dan emitter meditasi
+			check(cost <= 110, `tingkat {id}: aura level 10 <= 110 instance per pemain ({cost})`)
+		end
 		for i, layer in spec.layers do
 			local where = `tingkat {id} lapisan {i}`
 			check(kinds[layer.kind] == true, `{where}: jenis dikenal ({tostring(layer.kind)})`)
+			check(
+				layer.minLevel == nil
+					or (
+						type(layer.minLevel) == "number"
+						and layer.minLevel >= 2
+						and layer.minLevel <= 10
+						and layer.minLevel == math.floor(layer.minLevel)
+					),
+				`{where}: minLevel bilangan bulat 2-10`
+			)
+			if layer.kind == "ring" then
+				check(
+					AssetsD.Textures[layer.texture] ~= nil
+						and isColor(layer.color)
+						and isGrow(layer.diameter)
+						and type(layer.spin) == "number"
+						and type(layer.transparency) == "number"
+						and (layer.headOfGhost == true or type(layer.ground) == "number" or isVec(
+							layer.offset
+						))
+						and (layer.angles == nil or isVec(layer.angles)),
+					`{where}: cakram lengkap dan teksturnya ada di Data/Assets`
+				)
+				if layer.headOfGhost then
+					local hasGhost = false
+					for _, other in spec.layers do
+						hasGhost = hasGhost or other.kind == "ghost"
+					end
+					check(hasGhost, `{where}: halo kepala butuh lapisan ghost di tingkat yang sama`)
+				end
+			elseif layer.kind == "ribbon" then
+				check(
+					isColor(layer.color)
+						and isGrow(layer.radius)
+						and type(layer.y0) == "number"
+						and type(layer.y1) == "number"
+						and layer.y1 > layer.y0
+						and layer.width > 0
+						and type(layer.curve) == "number"
+						and type(layer.speed) == "number"
+						and AuD.orbitCount(layer, 10) <= 8,
+					`{where}: pita lengkap`
+				)
+			elseif layer.kind == "fan" then
+				check(
+					isColor(layer.color)
+						and isVec(layer.offset)
+						and isVec(layer.size)
+						and layer.radius > 0
+						and type(layer.speed) == "number"
+						and AuD.orbitCount(layer, 10) >= AuD.orbitCount(layer, 1)
+						and AuD.orbitCount(layer, 10) <= 12,
+					`{where}: roda lengkap`
+				)
+			elseif layer.kind == "ghost" or layer.kind == "beast" then
+				check(
+					isColor(layer.color)
+						and isRange(layer.scale)
+						and layer.scale[1] >= 1
+						and layer.scale[2] > layer.scale[1]
+						and layer.scale[2] <= 8
+						and isGrow(layer.back)
+						and type(layer.lift) == "number"
+						and isRange(layer.transparency)
+						and layer.transparency[2] < layer.transparency[1],
+					`{where}: salinan/roh membesar dan makin pekat per level`
+				)
+				if layer.kind == "beast" then
+					check(
+						BeastsD.ById[layer.fallback] ~= nil,
+						`{where}: binatang cadangan '{tostring(layer.fallback)}' ada`
+					)
+				end
+			elseif layer.kind == "footstep" then
+				check(
+					AssetsD.Textures[layer.texture] ~= nil
+						and isColor(layer.color)
+						and isRange(layer.diameter)
+						and layer.diameter[2] > layer.diameter[1]
+						and layer.lifetime > 0
+						and layer.lifetime <= 3
+						and layer.stride >= 2,
+					`{where}: jejak langkah lengkap (langkah >= 2 stud supaya tidak menumpuk)`
+				)
+			end
 			if layer.kind == "emitter" then
 				check(
 					isVec(layer.offset)
@@ -4540,6 +4742,36 @@ do
 		end
 	end
 	-- Aura makin kaya per tingkat: jumlah lapisan dan kecerahan tidak menurun drastis
+	-- Tiap jenis lapisan di data harus punya cabang pembangun di AuraController (jenis tanpa cabang
+	-- lolos semua uji data tetapi tidak menggambar apa pun).
+	do
+		local source = fs.readFile("src/client/AuraController.luau")
+		for kind in AuD.Kinds do
+			check(
+				string.find(source, `layer.kind == "{kind}"`, 1, true) ~= nil,
+				`AuraController membangun jenis lapisan '{kind}'`
+			)
+		end
+	end
+	-- Raksasa tingkat 8 jauh lebih besar dari kembaran tingkat 5 (makin tinggi makin diinginkan).
+	do
+		local function ghostOf(id)
+			for _, layer in AuD.Tiers[id].layers do
+				if layer.kind == "ghost" then
+					return layer
+				end
+			end
+			return nil
+		end
+		local twin, dharma = ghostOf(5), ghostOf(8)
+		check(
+			twin ~= nil
+				and dharma ~= nil
+				and AuD.scaleOf(dharma, 10) >= 4 * AuD.scaleOf(twin, 10)
+				and AuD.scaleOf(dharma, 10) * 5.5 >= 38,
+			"Dharma Agung level 10 ~40 stud dan >= 4x Jiwa Kembar"
+		)
+	end
 	for id = 3, AuD.Tiers and #AuD.Tiers or 0 do
 		local prev, cur = AuD.Tiers[id - 1], AuD.Tiers[id]
 		check(

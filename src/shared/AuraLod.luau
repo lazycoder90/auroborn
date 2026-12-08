@@ -1,7 +1,7 @@
 --!strict
 -- Tingkat detail aura menurut jarak dan anggaran perangkat (M11). Murni (teruji di Lune): klien memanggilnya tiap detik dan
 -- membangun ulang rig hanya bila tingkat detail pemain berubah.
---   full = aura lengkap; lite = cahaya + satu emitter; none = tanpa aura (terlalu jauh / di luar anggaran).
+--   full = aura lengkap; lite = cahaya + satu emitter + lapisan siluet (`lite` di Data/Auras); none = tanpa aura (terlalu jauh / di luar anggaran).
 
 local AuraLod = {}
 
