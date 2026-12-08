@@ -102,6 +102,8 @@ local REASONS: { [string]: string } = {
 local Sfx = require(script.Parent.Sfx)
 local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
+local UiScaleMath =
+	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiScaleMath"))
 local UiScale = require(script.Parent.UiScale)
 local Theme = UiKit.Theme
 local TEXT, MUTED = UiKit.TEXT, UiKit.MUTED
@@ -133,17 +135,28 @@ function GardenUi.start()
 	)
 	UiScale.attach(gui) -- ponsel: perkecil seluruh antarmuka agar panel muat
 
-	-- Kartu kiri atas (M16): chip Spirit Stone + petunjuk bibit. Bibit terpilih terlihat di hotbar;
-	-- Harvest all di samping hotbar (CultivationHud); Bag di kolom menu kanan.
-	local stats = UiKit.card(gui, {
+	-- Kanan kartu kultivasi (M24): chip Spirit Stone + petunjuk bibit di bawahnya. Bibit terpilih terlihat di hotbar;
+	-- Harvest all di baris aksi (CultivationHud); Bag di kisi menu kanan.
+	local H = UiScaleMath.Hud
+	local stats = UiKit.create("Frame", {
 		Name = "Stats",
-		Position = UDim2.fromOffset(16, 16),
-		Size = UDim2.fromOffset(250, 80),
-	})
-	local stonesLabel = UiKit.chip(stats, "◆", Theme.gold, UDim2.fromOffset(8, 8))
+		Position = UDim2.new(0.5, UiScaleMath.chipX(), 0, H.margin),
+		Size = UDim2.fromOffset(H.chipWidth, H.chipHeight + 22),
+		BackgroundTransparency = 1,
+	}, gui)
+	local stonesLabel = UiKit.chip(stats, "◆", Theme.gold, UDim2.fromOffset(0, 0))
 	stonesLabel.Text = "..."
-	local seedLabel =
-		label(stats, "", UDim2.fromOffset(14, 50), UDim2.new(1, -28, 0, 18), 12, MUTED, false)
+	local seedLabel = label(
+		stats,
+		"",
+		UDim2.fromOffset(0, H.chipHeight + 4),
+		UDim2.new(1, 0, 0, 16),
+		11,
+		MUTED,
+		false
+	)
+	seedLabel.TextStrokeTransparency = 0.6
+	local lastStones: number? = nil
 	local bagButton = UiKit.menuButton(gui, "Bag", "B", 1, Theme.primary)
 	GardenUi.bagButton = bagButton -- dipakai TutorialMarkers (M15)
 
@@ -299,7 +312,15 @@ function GardenUi.start()
 						Theme.success,
 						not qiFull,
 						function()
-							Remotes.event("EatHerb"):FireServer(key, count)
+							UiKit.confirm(
+								gui,
+								"Eat all?",
+								`Eat all {count} of this herb for Qi. This cannot be undone.`,
+								"Eat all",
+								function()
+									Remotes.event("EatHerb"):FireServer(key, count)
+								end
+							)
 						end
 					)
 				end
@@ -355,7 +376,15 @@ function GardenUi.start()
 				Theme.warn,
 				true,
 				function()
-					Remotes.event("SellItems"):FireServer("all", nil)
+					UiKit.confirm(
+						gui,
+						"Sell everything?",
+						"Sell every herb in your bag for Spirit Stones. This cannot be undone.",
+						"Sell everything",
+						function()
+							Remotes.event("SellItems"):FireServer("all", nil)
+						end
+					)
 				end
 			)
 		end
@@ -587,13 +616,17 @@ function GardenUi.start()
 		if data == nil then
 			return
 		end
-		stonesLabel.Text = `{NumberFormat.compact(data.spiritStones)} Spirit Stones`
+		stonesLabel.Text = NumberFormat.compact(data.spiritStones)
+		if lastStones ~= nil and lastStones ~= data.spiritStones then
+			UiKit.pop(stonesLabel) -- angka mata uang berdenyut saat berubah
+		end
+		lastStones = data.spiritStones
 		local selected = GardenState.selectedSeed
 		if selected then
-			seedLabel.Text = `Planting: {Herbs.get(selected).name} (hotbar 1-0 to switch)`
+			seedLabel.Text = `Planting: {Herbs.get(selected).name}`
 		else
 			seedLabel.Text = if GardenState.seedCount() > 0
-				then "Pick a seed in the hotbar (1-0)"
+				then "Pick a seed in the hotbar"
 				else "No seeds - visit the Seed Shop"
 		end
 	end

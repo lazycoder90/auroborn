@@ -17,6 +17,7 @@ local Auras = require(Shared:WaitForChild("Data"):WaitForChild("Auras"))
 local Config = require(Shared:WaitForChild("Config"))
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local UiScale = require(script.Parent.UiScale)
 
 local BreakthroughScene = {}
 
@@ -110,6 +111,7 @@ local function screenGui(): ScreenGui
 		gui.IgnoreGuiInset = true
 		gui.DisplayOrder = 50
 		gui.Parent = localPlayer:WaitForChild("PlayerGui")
+		UiScale.attach(gui) -- banner ikut skala layar (M24)
 		bannerGui = gui
 	end
 	return bannerGui :: ScreenGui

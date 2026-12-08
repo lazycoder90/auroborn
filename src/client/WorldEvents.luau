@@ -20,6 +20,8 @@ local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local SpiritVein = require(Shared:WaitForChild("Data"):WaitForChild("SpiritVein"))
 
 local UiKit = require(script.Parent.UiKit)
+local UiScaleMath =
+	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiScaleMath"))
 local UiScale = require(script.Parent.UiScale)
 local Theme = UiKit.Theme
 local WorldEvents = {}
@@ -36,8 +38,8 @@ function WorldEvents.start()
 
 	local banner = Instance.new("TextLabel")
 	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Position = UDim2.new(0.5, 0, 0, 206) -- di bawah kartu kultivasi (8+96) dan toast (112-202), M16
-	banner.Size = UDim2.fromOffset(460, 50)
+	banner.Position = UDim2.new(0.5, 0, 0, UiScaleMath.bannerY()) -- di bawah antrean toast (M24)
+	banner.Size = UDim2.fromOffset(UiScaleMath.Hud.toastWidth, UiScaleMath.Hud.bannerHeight)
 	banner.BackgroundColor3 = Theme.bg
 	banner.BackgroundTransparency = 0.25
 	banner.Font = Enum.Font.GothamBold

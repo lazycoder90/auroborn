@@ -5155,10 +5155,36 @@ do
 	print("")
 	print("UiScale")
 	local USM = shared("UiScaleMath")
+	-- Harus ada begitu modul dimuat, sebelum fungsi apa pun dipanggil (audit M24: sempat tersarang di menuWidth
+	-- sehingga Hotbar gagal di require dan klien tidak pernah mulai). Blok ini pemakai pertama modul di berkas uji.
 	check(
-		USM.scaleFor(1920, 1080) == 1 and USM.scaleFor(900, 620) == 1,
-		"layar desain/besar: skala 1"
+		type(USM.Hud) == "table"
+			and type(USM.toastY) == "function"
+			and type(USM.hotbarWidth) == "function"
+			and type(USM.floatBottom) == "function",
+		"UiScaleMath.Hud dan pembantu tata letak ada saat modul dimuat"
 	)
+	check(
+		USM.scaleFor(1920, 1080) == USM.MaxScale
+			and USM.scaleFor(900, 620) == 1
+			and approx(USM.scaleFor(1366, 768), 768 / USM.UpscaleHeight, 1e-9)
+			and USM.scaleFor(1100, 700) == 1
+			and USM.MaxScale > 1
+			and USM.MaxScale <= 1.6,
+		"layar desain: skala 1; membesar hanya bila panel tertinggi tetap muat, sampai MaxScale"
+	)
+	-- Panel tertinggi (Elder 560, di tengah 0,45 tinggi) + inset bilah atas 58 px harus muat saat diperbesar.
+	do
+		local fits = true
+		for _, vp in { { 1280, 720 }, { 1366, 768 }, { 1600, 900 }, { 1920, 1080 }, { 2560, 1440 } } do
+			local usable = (vp[2] - 58) / USM.scaleFor(vp[1], vp[2])
+			if usable * 0.45 - 560 / 2 < 0 then
+				fits = false
+				print(`        panel 560 terpotong di {vp[1]}x{vp[2]} (tinggi pakai {usable})`)
+			end
+		end
+		check(fits, "skala naik tidak memotong panel tertinggi di monitor umum")
+	end
 	check(
 		approx(USM.scaleFor(800, 360), 360 / 620, 1e-9),
 		"ponsel landscape 800x360: skala mengikuti tinggi"
@@ -7825,12 +7851,57 @@ print("M19 layar muat, layar pendek, gamepad")
 do
 	local USM = shared("UiScaleMath")
 	check(USM.menuFit(900, 10) == 1, "menuFit: layar tinggi tidak mengecilkan kolom")
-	local short = USM.menuFit(400, 10)
+	local short = USM.menuFit(300, 10)
 	check(
 		short < 1 and short >= USM.MenuMinFit,
 		"menuFit: layar pendek mengecilkan, tidak di bawah batas"
 	)
-	local content = 10 * USM.MenuButtonSize + 9 * USM.MenuGap
+	-- M24: kisi dua kolom. 10 tombol = 5 baris; 9 tombol tetap 5 baris; 1 tombol = 1 baris.
+	check(
+		USM.MenuColumns == 2
+			and USM.menuRows(10) == 5
+			and USM.menuRows(9) == 5
+			and USM.menuRows(1) == 1
+			and USM.menuRows(0) == 0
+			and USM.menuHeight(0) == 0
+			and USM.menuWidth() == 2 * USM.MenuButtonSize + USM.MenuGap,
+		"kisi menu: baris dan ukuran dihitung dari 2 kolom"
+	)
+	local content = 5 * USM.MenuButtonSize + 4 * USM.MenuGap
+	check(USM.menuHeight(10) == content, "kisi menu: tinggi 10 tombol = 5 baris")
+	-- M24: tata letak HUD tidak saling tumpang pada ukuran desain.
+	do
+		local H = USM.Hud
+		local W, Hh = USM.DesignWidth, USM.DesignHeight
+		check(
+			USM.trackerY() >= H.margin + H.cardHeight
+				and USM.toastY() >= USM.trackerY() + H.trackerHeight
+				and USM.bannerY() >= USM.toastY() + H.toastHeight,
+			"HUD atas tengah bertumpuk tanpa tumpang: kartu, pelacak, toast, banner"
+		)
+		check(
+			USM.chipX() >= H.cardWidth / 2 and W / 2 + USM.chipX() + H.chipWidth <= W - H.margin,
+			"HUD: chip mata uang di kanan kartu dan masih di dalam layar desain"
+		)
+		check(
+			USM.actionRowBottom() >= H.bottom + H.slot
+				and USM.floatBottom() >= USM.actionRowBottom() + H.actionHeight,
+			"HUD: hotbar < baris aksi < teks melayang (dari bawah)"
+		)
+		check(
+			USM.bannerY() + H.bannerHeight <= Hh - USM.floatBottom() - 60,
+			"HUD: banner fenomena tidak turun ke area teks melayang"
+		)
+		check(
+			USM.hotbarWidth(10) == 10 * H.slot + 9 * H.slotGap
+				and USM.hotbarWidth(10) <= W - 2 * (H.margin + USM.menuWidth()),
+			"HUD: hotbar 10 slot muat di antara kisi menu pada lebar desain"
+		)
+		check(
+			(Hh - USM.menuHeight(10)) / 2 >= H.margin + H.chipHeight + 24 + H.gap,
+			"HUD: kisi menu (tengah kanan) tidak menutupi chip mata uang"
+		)
+	end
 	check(
 		USM.menuFit(content + USM.MenuMargin, 10) == 1 and USM.menuFit(100, 10) == USM.MenuMinFit,
 		"menuFit: pas dan batas bawah"

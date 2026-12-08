@@ -261,7 +261,7 @@ function HatchUi.start()
 					and altarPart
 					and (root.Position - altarPart.Position).Magnitude > 40
 				then
-					frame.Visible = false -- menjauh dari altar: tutup (server menolak aksi dari jauh)
+					UiKit.hide(frame) -- menjauh dari altar: tutup (server menolak aksi dari jauh)
 				end
 				local now = workspace:GetServerTimeNow()
 				local flip = false

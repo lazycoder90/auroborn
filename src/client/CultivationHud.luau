@@ -1,31 +1,32 @@
 --!strict
--- HUD kultivasi (M16): kartu atas tengah (tingkat, level, bar Qi, pil, bonus meditasi) dan tombol
--- Meditate (M) + Harvest all (R) di kiri hotbar. Terobosan dipicu lewat Pil Terobosan di hotbar
--- (keputusan pemilik), bukan tombol tersendiri.
+-- HUD kultivasi (M24): kartu atas tengah (medali tier, level, bar Qi, status, bonus meditasi) dan baris
+-- aksi Harvest all (R) + Meditate (M) di atas hotbar. Terobosan dipicu lewat Pil Terobosan di hotbar
+-- (keputusan pemilik), bukan tombol tersendiri. Angka tata letak dari UiScaleMath.Hud.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
+local Auras = require(Shared:WaitForChild("Data"):WaitForChild("Auras"))
 local PeakData = require(Shared:WaitForChild("Data"):WaitForChild("Peak"))
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local UiKit = require(script.Parent.UiKit)
 local Theme = UiKit.Theme
 local UiScale = require(script.Parent.UiScale)
+local UiScaleMath = require(Shared:WaitForChild("UiScaleMath"))
+local Space = UiKit.Space
 
 local CultivationHud = {}
 
 -- Diisi start(); dipakai Juice (kilat bar), M15.
 CultivationHud.barFill = nil :: Frame?
 
--- Tata letak bawah tengah: hotbar 10 x 52 + 9 x 6 = 574 lebar; tombol di kiri/kanannya.
-CultivationHud.BottomMargin = 16
-CultivationHud.SideGap = 258 -- setengah lebar hotbar (10 x 46 + 9 x 4 = 496) + 10
+-- Baris aksi di atas hotbar (M24): diisi start(); FlightController menaruh tombol terbangnya di sini.
+CultivationHud.actionRow = nil :: Frame?
 
 local localPlayer = Players.LocalPlayer
 local create = UiKit.create
@@ -52,61 +53,87 @@ function CultivationHud.start()
 	}, localPlayer:WaitForChild("PlayerGui"))
 	UiScale.attach(gui)
 
-	-- Kartu kultivasi di atas tengah.
-	local card = create("Frame", {
+	-- Kartu kultivasi di atas tengah (M24): medali tier + nama tier, level, bar Qi, status, bonus.
+	local H = UiScaleMath.Hud
+	local card = UiKit.card(gui, {
 		Name = "CultivationCard",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromOffset(380, 96),
-		BackgroundColor3 = UiKit.PANEL_BG,
-		BackgroundTransparency = 0.2,
-	}, gui)
-	create("UICorner", { CornerRadius = UDim.new(0, 12) }, card)
-	create("UIStroke", { Color = UiKit.PANEL_STROKE, Thickness = 1.5 }, card)
+		Position = UDim2.new(0.5, 0, 0, H.margin),
+		Size = UDim2.fromOffset(H.cardWidth, H.cardHeight),
+	})
+	local medal = create("Frame", {
+		Name = "Medal",
+		Position = UDim2.fromOffset(Space.sm, Space.sm),
+		Size = UDim2.fromOffset(56, 56),
+		BackgroundColor3 = Theme.card,
+		BorderSizePixel = 0,
+	}, card)
+	create("UICorner", { CornerRadius = UDim.new(1, 0) }, medal)
+	local medalStroke = create("UIStroke", { Color = Theme.accent, Thickness = 2 }, medal)
+	local medalIcon: GuiObject? = nil
+	local medalTier = 0
+	local levelChip = create("TextLabel", {
+		Name = "Level",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromOffset(Space.sm + 28, 68),
+		Size = UDim2.fromOffset(60, 18),
+		BackgroundColor3 = Theme.slot,
+		Font = UiKit.Font.title,
+		TextSize = 11,
+		TextColor3 = Theme.text,
+		Text = "",
+	}, card)
+	create("UICorner", { CornerRadius = UDim.new(1, 0) }, levelChip)
 
+	local textX = Space.sm + 56 + Space.md
 	local title = create("TextLabel", {
-		Position = UDim2.fromOffset(14, 8),
-		Size = UDim2.new(1, -28, 0, 22),
+		Position = UDim2.fromOffset(textX, 6),
+		Size = UDim2.new(1, -textX - Space.sm, 0, 22),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
-		TextSize = 18,
+		Font = UiKit.Font.title,
+		TextSize = 17,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = UiKit.TEXT,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextColor3 = Theme.text,
 		Text = "Loading...",
 	}, card)
-
-	local barBack = create("Frame", {
-		Position = UDim2.fromOffset(14, 34),
-		Size = UDim2.new(1, -28, 0, 14),
-		BackgroundColor3 = Theme.track,
-	}, card)
-	create("UICorner", { CornerRadius = UDim.new(0, 7) }, barBack)
-	local barFill = create("Frame", {
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Theme.primaryActive,
-	}, barBack)
-	create("UICorner", { CornerRadius = UDim.new(0, 7) }, barFill)
-	CultivationHud.barFill = barFill
-
+	local bar = UiKit.progressBar(card, {
+		Position = UDim2.fromOffset(textX, 32),
+		Size = UDim2.new(1, -textX - Space.md, 0, 14),
+	}, Theme.primaryActive)
+	CultivationHud.barFill = bar.fill
 	local qiText = create("TextLabel", {
-		Position = UDim2.fromOffset(14, 50),
-		Size = UDim2.new(1, -28, 0, 18),
+		Position = UDim2.fromOffset(textX, 32),
+		Size = UDim2.new(1, -textX - Space.md, 0, 14),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.Gotham,
-		TextSize = 13,
+		Font = UiKit.Font.title,
+		TextSize = 10,
+		TextColor3 = Theme.text,
+		TextStrokeTransparency = 0.6,
+		Text = "",
+		ZIndex = 3,
+	}, card)
+	local statusText = create("TextLabel", {
+		Position = UDim2.fromOffset(textX, 50),
+		Size = UDim2.new(1, -textX - Space.sm, 0, 16),
+		BackgroundTransparency = 1,
+		Font = UiKit.Font.body,
+		TextSize = 12,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = UiKit.MUTED,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextColor3 = Theme.muted,
 		Text = "",
 	}, card)
 
-	-- Baris bonus/peringatan meditasi (resonansi, Puncak, batas harian) di dalam kartu.
+	-- Baris bonus/peringatan meditasi (resonansi, Puncak, berkah, batas harian) di dalam kartu.
 	local bonusLabel = create("TextLabel", {
-		Position = UDim2.fromOffset(14, 70),
-		Size = UDim2.new(1, -28, 0, 18),
+		Position = UDim2.fromOffset(textX, 70),
+		Size = UDim2.new(1, -textX - Space.sm, 0, 18),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
-		TextSize = 12,
+		Font = UiKit.Font.title,
+		TextSize = 11,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		TextColor3 = Theme.infoText,
 		Text = "",
 	}, card)
@@ -114,72 +141,64 @@ function CultivationHud.start()
 		local parts = {}
 		local resonating = localPlayer:GetAttribute("Resonating")
 		if type(resonating) == "number" then
-			table.insert(parts, `Resonance x{Config.ResonanceMultiplier} ({resonating} nearby)`)
+			table.insert(parts, `Resonance x{Config.ResonanceMultiplier} ({resonating})`)
 		end
 		if localPlayer:GetAttribute("OnPeak") == true then
-			table.insert(parts, `Mountain Peak x{PeakData.QiMultiplier}`)
+			table.insert(parts, `Peak x{PeakData.QiMultiplier}`)
+		end
+		if localPlayer:GetAttribute("Blessed") == true then
+			table.insert(parts, "Blessed +25%")
+		elseif localPlayer:GetAttribute("Blessing") == true then
+			table.insert(parts, "Blessing a novice: +Merit")
 		end
 		if localPlayer:GetAttribute("MeditateReduced") == true then
-			table.insert(parts, "Tired: reduced Qi until 00:00 UTC")
+			table.insert(parts, 1, "Tired until 00:00 UTC") -- peringatan di depan: tidak terpotong
 			bonusLabel.TextColor3 = Theme.warnText
 		else
 			bonusLabel.TextColor3 = Theme.infoText
 		end
-		bonusLabel.Text = if #parts > 0 then table.concat(parts, "   ") else "Meditate (M) for Qi"
+		bonusLabel.Text = if #parts > 0
+			then table.concat(parts, "  ")
+			else UiKit.keyHint("Meditate", "M") .. " for Qi"
 	end
-	localPlayer:GetAttributeChangedSignal("Resonating"):Connect(refreshBonus)
-	localPlayer:GetAttributeChangedSignal("OnPeak"):Connect(refreshBonus)
-	localPlayer:GetAttributeChangedSignal("MeditateReduced"):Connect(refreshBonus)
+	for _, attribute in { "Resonating", "OnPeak", "MeditateReduced", "Blessed", "Blessing" } do
+		localPlayer:GetAttributeChangedSignal(attribute):Connect(refreshBonus)
+	end
 	refreshBonus()
 
-	-- Tombol di kiri hotbar: Meditate dan Harvest all (bertumpuk).
-	local meditateButton = create("TextButton", {
-		Name = "Meditate",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(0.5, -CultivationHud.SideGap, 1, -CultivationHud.BottomMargin),
-		Size = UDim2.fromOffset(124, 52),
-		BackgroundColor3 = Theme.primary,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		TextColor3 = Color3.new(1, 1, 1),
-		Text = "Meditate (M)",
-	}, gui)
-	create("UICorner", { CornerRadius = UDim.new(0, 10) }, meditateButton)
-	local harvestButton = create("TextButton", {
-		Name = "HarvestAll",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(0.5, -CultivationHud.SideGap, 1, -CultivationHud.BottomMargin - 60),
-		Size = UDim2.fromOffset(110, 52),
-		BackgroundColor3 = Theme.success,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		TextColor3 = Color3.new(1, 1, 1),
-		Text = "Harvest all (R)",
-	}, gui)
-	create("UICorner", { CornerRadius = UDim.new(0, 10) }, harvestButton)
-
-	local blessedLabel = create("TextLabel", {
+	-- Baris aksi di tengah bawah, tepat di atas hotbar: aman dari thumbstick dan tombol lompat di layar sentuh.
+	local actionRow = create("Frame", {
+		Name = "ActionRow",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -190),
-		Size = UDim2.fromOffset(380, 20),
+		Position = UDim2.new(0.5, 0, 1, -UiScaleMath.actionRowBottom()),
+		Size = UDim2.fromOffset(UiScaleMath.hotbarWidth(10), H.actionHeight),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 13,
-		TextColor3 = Theme.warnText,
-		TextStrokeTransparency = 0.6,
-		Text = "",
-		Visible = false,
 	}, gui)
-	local function updateBlessing()
-		local blessed = localPlayer:GetAttribute("Blessed") == true
-		local blessing = localPlayer:GetAttribute("Blessing") == true
-		blessedLabel.Visible = blessed or blessing
-		blessedLabel.Text = if blessed
-			then "Blessed by a senior: +25% meditation Qi"
-			else "Blessing a nearby novice: earning Merit"
-	end
-	localPlayer:GetAttributeChangedSignal("Blessed"):Connect(updateBlessing)
-	localPlayer:GetAttributeChangedSignal("Blessing"):Connect(updateBlessing)
+	create("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, Space.sm),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, actionRow)
+	CultivationHud.actionRow = actionRow
+	local meditateButton, meditateLabel = UiKit.actionButton(
+		actionRow,
+		"Meditate",
+		"meditate",
+		UiKit.keyHint("Meditate", "M"),
+		Theme.primary,
+		2,
+		H.actionHeight
+	)
+	local harvestButton = UiKit.actionButton(
+		actionRow,
+		"HarvestAll",
+		"harvest",
+		UiKit.keyHint("Harvest all", "R"),
+		Theme.success,
+		1,
+		H.actionHeight
+	)
 
 	local current: Snapshot? = nil
 
@@ -188,20 +207,31 @@ function CultivationHud.start()
 		if s == nil then
 			return
 		end
-		local tierName = Realms.getTier(s.tier).name
-		title.Text = `{tierName}  -  Level {s.level}/{Realms.LevelsPerTier}`
-		-- Bar Qi bergerak halus (M15); turun (ganti level/tingkat) langsung tanpa tween agar tidak "mundur".
-		local target = UDim2.fromScale(math.clamp(s.qi / s.cost, 0, 1), 1)
-		if target.X.Scale < barFill.Size.X.Scale then
-			barFill.Size = target
-		else
-			TweenService
-				:Create(barFill, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Size = target })
-				:Play()
+		title.Text = Realms.getTier(s.tier).name
+		levelChip.Text = `Lv {s.level}/{Realms.LevelsPerTier}`
+		if s.tier ~= medalTier then
+			-- Medali berganti saat naik tier: lambang tier berwarna cahaya aura tier itu.
+			medalTier = s.tier
+			if medalIcon then
+				medalIcon:Destroy()
+			end
+			local aura = Auras.Tiers[s.tier]
+			local light = aura and aura.light
+			local color = if light
+				then Color3.fromRGB(light.color[1], light.color[2], light.color[3])
+				else Theme.muted
+			medalStroke.Color = color
+			medalIcon = UiKit.icon(medal, `tier_{s.tier}`, tostring(s.tier), 44, color, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+			})
+			UiKit.pop(medal)
 		end
+		bar.set(s.qi / s.cost)
 
 		local now = workspace:GetServerTimeNow()
 		local status = `Breakthrough Pills: {s.pills}`
+		local urgent = false
 		if s.maxTier then
 			status = "Peak reached"
 		elseif s.ready then
@@ -210,16 +240,19 @@ function CultivationHud.start()
 			elseif now < s.restUntil then
 				status = `Resting {duration(s.restUntil - now)}`
 			elseif s.pills > 0 then
-				status = "Use your Breakthrough Pill (hotbar)!"
+				status = "Use your Breakthrough Pill!"
+				urgent = true
 			else
 				status = "Qi full: brew a Breakthrough Pill"
+				urgent = true
 			end
 		end
-		qiText.Text =
-			`Qi {NumberFormat.compact(s.qi, 2)} / {NumberFormat.compact(s.cost, 2)}    {status}`
+		qiText.Text = `{NumberFormat.compact(s.qi, 2)} / {NumberFormat.compact(s.cost, 2)}`
+		statusText.Text = status
+		statusText.TextColor3 = if urgent then Theme.gold else Theme.muted
 
 		local meditating = localPlayer:GetAttribute("Meditating") == true
-		meditateButton.Text = if meditating then "Stop (M)" else "Meditate (M)"
+		meditateLabel.Text = UiKit.keyHint(if meditating then "Stop" else "Meditate", "M")
 		meditateButton.BackgroundColor3 = if meditating then Theme.primaryActive else Theme.primary
 	end
 

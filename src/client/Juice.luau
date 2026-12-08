@@ -18,6 +18,7 @@ local CultivationHud = require(script.Parent.CultivationHud)
 local Prefs = require(script.Parent.Prefs)
 local Sfx = require(script.Parent.Sfx)
 local UiScale = require(script.Parent.UiScale)
+local UiScaleMath = require(Shared:WaitForChild("UiScaleMath"))
 
 local Juice = {}
 
@@ -83,11 +84,12 @@ function Juice.start()
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 	UiScale.attach(gui)
 
-	-- Teks melayang di atas bar HUD (HUD di bawah tengah layar).
+	-- Teks melayang di atas baris aksi HUD (bawah tengah layar).
+	local floatFrom = UiScaleMath.floatBottom()
 	local function float(text: string, color: Color3)
 		local label = Instance.new("TextLabel")
 		label.AnchorPoint = Vector2.new(0.5, 1)
-		label.Position = UDim2.new(0.5, 0, 1, -150)
+		label.Position = UDim2.new(0.5, 0, 1, -floatFrom)
 		label.Size = UDim2.fromOffset(200, 24)
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.GothamBold
@@ -98,7 +100,7 @@ function Juice.start()
 		label.Parent = gui
 		TweenService
 			:Create(label, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = UDim2.new(0.5, 0, 1, -210),
+				Position = UDim2.new(0.5, 0, 1, -floatFrom - 60),
 				TextTransparency = 1,
 				TextStrokeTransparency = 1,
 			})
