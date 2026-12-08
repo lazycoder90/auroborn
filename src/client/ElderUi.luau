@@ -273,7 +273,7 @@ function ElderUi.start()
 		kingRow.Size = UDim2.new(1, -8, 0, 44)
 		label(
 			kingRow,
-			"Confirm the pending monthly winner (auto-confirms after 48h).",
+			"Confirm the pending weekly winner (auto-confirms after 48h).",
 			UDim2.fromOffset(16, 2),
 			UDim2.new(1, -150, 0, 18),
 			12,

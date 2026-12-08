@@ -3709,52 +3709,52 @@ do
 		local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
 		return ((era * 146097 + doe - 719468) * 86400) + (h or 0) * 3600
 	end
-	-- Kunci periode dari tanggal nyata (verifikasi silang dengan tanggal yang diketahui)
+	-- M27: periode = minggu ISO UTC. Tanggal acuan diketahui dari kalender (bukan dari rumus yang diuji).
 	check(
-		KM.periodKey(0) == "1970_01" and KM.periodKey(86400 * 31) == "1970_02",
-		"periodKey: awal epoch dan pergantian bulan"
+		KM.periodKey(0) == "1970_W01" and KM.periodStartsAt(0) == ts(1969, 12, 29, 0),
+		"periodKey: 1 Jan 1970 (Kamis) = minggu 1, mulai Senin 29 Des 1969"
 	)
 	check(
-		KM.periodKey(ts(2026, 11, 29, 23)) == "2026_11"
-			and KM.periodKey(ts(2026, 12, 1, 0)) == "2026_12",
-		"periodKey: 29 Nov dan 1 Des 2026"
+		KM.periodKey(ts(2026, 12, 8, 12)) == "2026_W50"
+			and KM.periodStartsAt(ts(2026, 12, 8, 12)) == ts(2026, 12, 7, 0)
+			and KM.periodEndsAt(ts(2026, 12, 8, 12)) == ts(2026, 12, 14, 0),
+		"periodKey: Selasa 8 Des 2026 = minggu 50 (Senin 7 - Senin 14 Des)"
 	)
 	check(
-		KM.periodKey(ts(2026, 11, 30, 23) + 3599) == "2026_11"
-			and KM.periodKey(ts(2026, 12, 1, 0) - 1) == "2026_11",
-		"periodKey: detik terakhir November"
+		KM.periodKey(ts(2026, 12, 13, 23) + 3599) == "2026_W50"
+			and KM.periodKey(ts(2026, 12, 14, 0)) == "2026_W51",
+		"periodKey: berganti tepat Senin 00:00 UTC"
 	)
 	check(
-		KM.periodKey(ts(2028, 2, 29, 12)) == "2028_02"
-			and KM.periodKey(ts(2028, 3, 1, 0)) == "2028_03",
-		"periodKey: tahun kabisat (29 Feb 2028)"
+		KM.periodKey(ts(2027, 1, 1, 12)) == "2026_W53"
+			and KM.periodKey(ts(2027, 1, 3, 23)) == "2026_W53"
+			and KM.periodKey(ts(2027, 1, 4, 0)) == "2027_W01",
+		"periodKey: 1-3 Jan 2027 masih minggu 53 tahun 2026"
 	)
 	check(
-		KM.periodKey(ts(2100, 2, 28, 12)) == "2100_02"
-			and KM.periodKey(ts(2100, 3, 1, 0)) == "2100_03",
-		"periodKey: 2100 bukan kabisat"
+		KM.periodKey(ts(2024, 12, 30, 0)) == "2025_W01"
+			and KM.periodKey(ts(2024, 12, 29, 23)) == "2024_W52",
+		"periodKey: Senin 30 Des 2024 sudah minggu 1 tahun 2025"
 	)
 	check(
-		KM.previousKey(ts(2026, 1, 5)) == "2025_12"
-			and KM.previousKey(ts(2026, 11, 29)) == "2026_10",
-		"previousKey: batas tahun dan bulan biasa"
+		KM.periodKey(ts(2021, 1, 3, 12)) == "2020_W53"
+			and KM.periodKey(ts(2021, 1, 4, 0)) == "2021_W01",
+		"periodKey: 2020 punya 53 minggu"
 	)
 	check(
-		KM.periodEndsAt(ts(2026, 11, 29)) == ts(2026, 12, 1, 0)
-			and KM.periodEndsAt(ts(2026, 12, 15)) == ts(2027, 1, 1, 0),
-		"periodEndsAt: awal bulan berikutnya (termasuk Des -> Jan)"
-	)
-	check(
-		KM.periodEndsAt(ts(2028, 2, 10)) == ts(2028, 3, 1, 0),
-		"periodEndsAt: Februari kabisat 29 hari"
+		KM.previousKey(ts(2026, 12, 8)) == "2026_W49"
+			and KM.previousKey(ts(2027, 1, 5)) == "2026_W53"
+			and KM.previousKey(ts(2026, 1, 1)) == "2025_W52",
+		"previousKey: minggu biasa dan batas tahun"
 	)
 	for _, probe in
-		{ ts(2026, 3, 31, 23), ts(2026, 7, 31, 12), ts(2027, 1, 1, 0), ts(2024, 12, 31, 23) }
+		{ ts(2026, 3, 1, 0), ts(2026, 12, 31, 23), ts(2027, 1, 1, 0), ts(2028, 2, 29, 5) }
 	do
 		check(
 			KM.periodKey(KM.periodEndsAt(probe)) ~= KM.periodKey(probe)
-				and KM.periodKey(KM.periodEndsAt(probe) - 1) == KM.periodKey(probe),
-			"periodEndsAt tepat di batas periode"
+				and KM.periodKey(KM.periodEndsAt(probe) - 1) == KM.periodKey(probe)
+				and KM.periodEndsAt(probe) - KM.periodStartsAt(probe) == 7 * 86400,
+			"periodEndsAt tepat di batas periode, panjang 7 hari"
 		)
 	end
 	-- Periode pendek untuk uji
@@ -3769,8 +3769,9 @@ do
 		"periode pendek: sebelumnya dan akhir"
 	)
 	check(
-		KM.periodLabel("2026_11") == "Nov 2026"
-			and KM.periodLabel("2026_12") == "Dec 2026"
+		KM.periodLabel("2026_W50") == "Week 50, 2026"
+			and KM.periodLabel("2027_W01") == "Week 1, 2027"
+			and KM.periodLabel("2026_11") == "Nov 2026" -- arsip bulanan lama tetap terbaca
 			and KM.periodLabel("T5") == "T5",
 		"label periode"
 	)
@@ -3778,17 +3779,17 @@ do
 	-- Periode terlewat (disusul) dan awal periode
 	local pk = KM.previousKeys(ts(2026, 3, 10), nil, 4)
 	check(
-		table.concat(pk, ",") == "2025_11,2025_12,2026_01,2026_02",
-		"previousKeys: 4 bulan terakhir dari yang tertua (lintas tahun)"
+		table.concat(pk, ",") == "2026_W07,2026_W08,2026_W09,2026_W10",
+		"previousKeys: 4 minggu terakhir dari yang tertua (10 Mar 2026 = minggu 11)"
 	)
 	check(
-		table.concat(KM.previousKeys(ts(2026, 12, 31, 23), nil, 3), ",")
-			== "2026_09,2026_10,2026_11",
-		"previousKeys: dari akhir Desember"
+		table.concat(KM.previousKeys(ts(2027, 1, 12, 23), nil, 3), ",")
+			== "2026_W52,2026_W53,2027_W01",
+		"previousKeys: melintasi tahun dengan minggu 53"
 	)
 	check(
-		table.concat(KM.previousKeys(ts(2028, 3, 31, 23), nil, 2), ",") == "2028_01,2028_02",
-		"previousKeys: melewati Februari kabisat"
+		table.concat(KM.previousKeys(ts(2028, 3, 8, 23), nil, 2), ",") == "2028_W08,2028_W09",
+		"previousKeys: melewati 29 Feb 2028"
 	)
 	check(
 		table.concat(KM.previousKeys(1300, 600, 3), ",") == "T-1,T0,T1"
@@ -3796,7 +3797,7 @@ do
 		"previousKeys: periode pendek"
 	)
 	check(
-		KM.periodStartsAt(ts(2026, 11, 29, 5)) == ts(2026, 11, 1, 0)
+		KM.periodStartsAt(ts(2026, 11, 29, 5)) == ts(2026, 11, 23, 0)
 			and KM.periodStartsAt(1300, 600) == 1200,
 		"periodStartsAt"
 	)

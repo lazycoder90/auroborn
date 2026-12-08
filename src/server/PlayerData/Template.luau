@@ -84,7 +84,7 @@ export type Data = {
 	-- Statistik
 	stats: {
 		qiGainedTotal: number,
-		qiGainedMonth: number,
+		qiGainedMonth: number, -- Qi aktivitas periode King berjalan (mingguan sejak M27; nama lama dipertahankan agar profil tidak perlu migrasi)
 		monthKey: string, -- "YYYY_MM" (UTC) bulan yang sedang dihitung di qiGainedMonth
 	},
 }

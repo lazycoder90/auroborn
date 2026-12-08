@@ -1,5 +1,5 @@
 --!strict
--- Logika murni gelar King bulanan (tanpa layanan Roblox, teruji di Lune): kunci periode, peringkat, penentuan pemenang,
+-- Logika murni gelar King mingguan (bulanan sebelum M27) (tanpa layanan Roblox, teruji di Lune): kunci periode, peringkat, penentuan pemenang,
 -- diskualifikasi, konfirmasi, dan hadiah. Penyimpanan lintas-server ada di server/KingStore.
 
 local KingData = require(script.Parent.Data.King)
@@ -42,13 +42,28 @@ local function civilFromDays(z: number): (number, number, number)
 	return (if m <= 2 then y + 1 else y), m, d
 end
 
--- Kunci periode: bulan UTC "YYYY_MM"; atau "T<n>" bila `periodSeconds` diberikan (pemendekan untuk uji).
+-- Periode King = minggu ISO-8601 UTC (M27, keputusan pemilik: King ditentukan tiap minggu). Minggu mulai Senin
+-- 00:00 UTC; tahun-minggu adalah tahun hari Kamis minggu itu (jadi 1 Jan bisa masuk minggu 52/53 tahun lalu).
+-- 1970-01-01 (hari 0) adalah Kamis, sehingga indeks hari Senin=0 adalah (hari + 3) mod 7.
+local function weekStartDay(now: number): number
+	local day = math.floor(now / 86400)
+	return day - (day + 3) % 7
+end
+
+local function weekKeyOfStart(startDay: number): string
+	local thursday = startDay + 3
+	local year = civilFromDays(thursday)
+	local week = math.floor((thursday - daysFromCivil(year, 1, 1)) / 7) + 1
+	return string.format("%04d_W%02d", year, week)
+end
+
+-- Kunci periode: minggu ISO UTC "YYYY_Wnn"; atau "T<n>" bila `periodSeconds` diberikan (pemendekan untuk uji).
+-- Kunci bulanan lama "YYYY_MM" (sebelum M27) hanya tersisa di riwayat dan tetap bisa diberi label.
 function KingMath.periodKey(now: number, periodSeconds: number?): string
 	if periodSeconds then
 		return `T{math.floor(now / periodSeconds)}`
 	end
-	local year, month = civilFromDays(math.floor(now / 86400))
-	return string.format("%04d_%02d", year, month)
+	return weekKeyOfStart(weekStartDay(now))
 end
 
 -- Kunci periode sebelumnya.
@@ -56,12 +71,7 @@ function KingMath.previousKey(now: number, periodSeconds: number?): string
 	if periodSeconds then
 		return `T{math.floor(now / periodSeconds) - 1}`
 	end
-	local year, month = civilFromDays(math.floor(now / 86400))
-	month -= 1
-	if month == 0 then
-		month, year = 12, year - 1
-	end
-	return string.format("%04d_%02d", year, month)
+	return weekKeyOfStart(weekStartDay(now) - 7)
 end
 
 -- Kunci `n` periode terakhir sebelum sekarang, dari yang TERTUA ke yang terbaru (untuk menyusul periode yang terlewat).
@@ -71,12 +81,8 @@ function KingMath.previousKeys(now: number, periodSeconds: number?, n: number): 
 	for _ = 1, n do
 		local key = KingMath.previousKey(cursor, periodSeconds)
 		table.insert(keys, 1, key)
-		-- mundur ke dalam periode sebelumnya
-		cursor = if periodSeconds
-			then (math.floor(cursor / periodSeconds) - 1) * periodSeconds
-			else KingMath.periodEndsAt(cursor, nil)
-				- 1
-				- 40 * 86400 -- pasti di bulan sebelumnya (maks 31 hari)
+		-- mundur tepat satu periode
+		cursor = KingMath.periodStartsAt(cursor, periodSeconds) - 1
 	end
 	return keys
 end
@@ -86,8 +92,7 @@ function KingMath.periodStartsAt(now: number, periodSeconds: number?): number
 	if periodSeconds then
 		return math.floor(now / periodSeconds) * periodSeconds
 	end
-	local year, month = civilFromDays(math.floor(now / 86400))
-	return daysFromCivil(year, month, 1) * 86400
+	return weekStartDay(now) * 86400
 end
 
 -- Waktu (detik epoch) periode saat ini berakhir.
@@ -95,16 +100,15 @@ function KingMath.periodEndsAt(now: number, periodSeconds: number?): number
 	if periodSeconds then
 		return (math.floor(now / periodSeconds) + 1) * periodSeconds
 	end
-	local year, month = civilFromDays(math.floor(now / 86400))
-	month += 1
-	if month == 13 then
-		month, year = 1, year + 1
-	end
-	return daysFromCivil(year, month, 1) * 86400
+	return (weekStartDay(now) + 7) * 86400
 end
 
--- Nama bulan untuk tampilan ("Nov 2026"); kunci uji "T<n>" ditampilkan apa adanya.
+-- Label tampilan: minggu "Week 50, 2026"; kunci bulanan lama "Nov 2026"; kunci uji "T<n>" apa adanya.
 function KingMath.periodLabel(key: string): string
+	local weekYear, week = string.match(key, "^(%d%d%d%d)_W(%d%d)$")
+	if weekYear and week then
+		return `Week {tonumber(week)}, {weekYear}`
+	end
 	local year, month = string.match(key, "^(%d%d%d%d)_(%d%d)$")
 	if year == nil or month == nil then
 		return key
