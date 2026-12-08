@@ -8,14 +8,14 @@ local WorldTheme = {
 	-- Senja abadi (M23): matahari rendah keemasan dengan langit ungu, supaya aura dan lentera menonjol
 	-- tanpa menggelapkan aset peta. Diubah dari siang cerah; ditinjau pemilik setelah jadi.
 	Lighting = {
-		-- Matahari ~16 derajat di atas cakrawala (lintang 0): cukup rendah untuk rona senja, cukup tinggi
-		-- agar tanah dan petak masih terkena cahaya langsung dan bayangan tidak menutupi peta (audit M23).
-		clockTime = 16.9,
+		-- Matahari ~7 derajat di atas cakrawala (lintang 0). Disetel di Studio 2026-12-08: pada 16.9 langit
+		-- masih biru siang; baru di sekitar 17.5 dengan kabut merah muda langit menjadi ungu senja.
+		clockTime = 17.5,
 		geographicLatitude = 0,
-		brightness = 2.1,
-		ambient = { 104, 96, 128 },
-		outdoorAmbient = { 128, 116, 146 },
-		colorShiftTop = { 255, 196, 148 },
+		brightness = 1.8,
+		ambient = { 92, 80, 132 },
+		outdoorAmbient = { 116, 96, 146 },
+		colorShiftTop = { 255, 180, 130 },
 		environmentDiffuseScale = 0.7,
 		environmentSpecularScale = 0.6,
 		globalShadows = true,
@@ -25,24 +25,26 @@ local WorldTheme = {
 		celestialBodiesShown = true,
 	},
 	Atmosphere = {
-		density = 0.28,
-		offset = 0.15,
-		color = { 255, 196, 160 },
-		decay = { 128, 92, 160 },
-		glare = 0.3,
-		haze = 1.1,
+		-- Kabut merah muda (bukan jingga): jingga bercampur biru kotak langit bawaan menjadi abu-abu kusam.
+		density = 0.38,
+		offset = 0,
+		color = { 240, 140, 190 },
+		decay = { 110, 70, 170 },
+		glare = 0.4,
+		haze = 1.9,
 	},
-	-- Bloom lebih peka dari siang (ambang < 1) agar Neon dan partikel aura berpendar.
+	-- Ambang di atas 1: hanya Neon/partikel yang berpendar. Pada 0.85 avatar berbaju putih ikut memutih
+	-- (uji Studio 2026-12-08).
 	Bloom = {
-		intensity = 0.6,
-		size = 28,
-		threshold = 0.85,
+		intensity = 0.45,
+		size = 24,
+		threshold = 1.15,
 	},
 	ColorCorrection = {
-		brightness = 0,
-		saturation = 0.15,
-		contrast = 0.1,
-		tintColor = { 255, 242, 234 },
+		brightness = -0.03,
+		saturation = 0.22,
+		contrast = 0.14,
+		tintColor = { 255, 222, 214 },
 	},
 	Lamp = {
 		postColor = { 96, 86, 78 },
@@ -51,8 +53,8 @@ local WorldTheme = {
 		lightBrightness = 1.4,
 	},
 	-- Terrain tanah: helai rumput dimatikan (tinjauan pemilik M16: petak tidak terlihat di balik rumput
-	-- lebat). Sejak M23 hamparan memakai LeafyGrass (lihat WorldLayout.ground): hanya material Grass yang
-	-- bisa menumbuhkan helai, jadi tanah tetap bersih walau place menyimpan Decoration = true.
+	-- lebat). Hamparan memakai Grass (LeafyGrass dicoba di M23: bintik daun cokelat, ditolak di Studio),
+	-- jadi place HARUS menyimpan Decoration = false; World memberi peringatan di konsol bila tidak.
 	-- grassColor mewarnai material hamparan itu.
 	Terrain = {
 		decoration = false,

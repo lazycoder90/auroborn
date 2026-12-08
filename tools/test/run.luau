@@ -5384,10 +5384,10 @@ do
 
 	-- Senja abadi (M23): matahari rendah tetapi belum terbenam, cukup terang untuk membaca aset peta.
 	check(
-		WT.Lighting.clockTime >= 16.5
-			and WT.Lighting.clockTime <= 17.4
+		WT.Lighting.clockTime >= 17
+			and WT.Lighting.clockTime <= 17.7
 			and WT.Lighting.geographicLatitude == 0,
-		`senja: matahari 9-22 derajat di atas cakrawala pada lintang 0 ({WT.Lighting.clockTime})`
+		`senja: matahari 4-15 derajat di atas cakrawala pada lintang 0 ({WT.Lighting.clockTime})`
 	)
 	check(
 		WT.Lighting.brightness >= 1.5 and WT.Lighting.brightness <= 2.6,
@@ -5415,7 +5415,7 @@ do
 		"matahari senja ditampilkan"
 	)
 	check(
-		WT.Atmosphere.density <= 0.35 and WT.Atmosphere.haze <= 1.6,
+		WT.Atmosphere.density <= 0.42 and WT.Atmosphere.haze <= 2.1,
 		`atmosfer senja tidak menutupi peta (density={WT.Atmosphere.density}, haze={WT.Atmosphere.haze})`
 	)
 	check(
@@ -5428,9 +5428,9 @@ do
 		WT.Bloom.intensity >= 0.3
 			and WT.Bloom.intensity <= 1
 			and WT.Bloom.size > 0
-			and WT.Bloom.threshold >= 0.7
-			and WT.Bloom.threshold < 1,
-		"Bloom senja: Neon/aura berpendar (ambang < 1) tanpa memutihkan layar"
+			and WT.Bloom.threshold >= 1
+			and WT.Bloom.threshold <= 1.5,
+		"Bloom senja: hanya Neon/aura berpendar (ambang 1-1.5), permukaan putih biasa tidak memutih"
 	)
 	check(
 		WT.ColorCorrection.brightness >= -0.05
@@ -5453,8 +5453,8 @@ do
 		WT.Terrain.decoration == false and validRgb(WT.Terrain.grassColor),
 		"Terrain: helai rumput dimatikan dan warna Grass valid (petak harus terlihat)"
 	)
-	-- M23: hanya material Terrain Grass yang menumbuhkan helai rumput. Tak satu pun operasi Terrain boleh
-	-- memakainya, sehingga tanah bersih walau place menyimpan Decoration = true.
+	-- Tanah = Grass (tekstur rumput; LeafyGrass ditolak di Studio karena bintik daun). Helai 3D dicegah oleh
+	-- Decoration = false di tema + Rojo project (diuji di bawah), jadi keduanya harus tetap berpasangan.
 	do
 		local WLg = shared("Data/WorldLayout")
 		local grassOps = 0
@@ -5464,8 +5464,8 @@ do
 			end
 		end
 		check(
-			WLg.ground.material == "LeafyGrass" and grassOps == 0,
-			`tanah LeafyGrass dan tidak ada operasi Terrain Grass ({grassOps})`
+			WLg.ground.material == "Grass" and grassOps > 0 and WT.Terrain.decoration == false,
+			`tanah Grass tanpa helai: Decoration tema harus false ({grassOps} operasi Grass)`
 		)
 	end
 	-- Script tidak boleh menulis Terrain.Decoration (uji Studio M16.7: galatnya menghentikan World.start
@@ -7876,9 +7876,9 @@ do
 		local W, Hh = USM.DesignWidth, USM.DesignHeight
 		check(
 			USM.trackerY() >= H.margin + H.cardHeight
-				and USM.toastY() >= USM.trackerY() + H.trackerHeight
-				and USM.bannerY() >= USM.toastY() + H.toastHeight,
-			"HUD atas tengah bertumpuk tanpa tumpang: kartu, pelacak, toast, banner"
+				and USM.bannerY() >= USM.trackerY() + H.trackerHeight
+				and USM.toastY() >= USM.bannerY() + H.bannerHeight,
+			"HUD atas tengah bertumpuk tanpa tumpang: kartu, pelacak, banner, toast"
 		)
 		check(
 			USM.chipX() >= H.cardWidth / 2 and W / 2 + USM.chipX() + H.chipWidth <= W - H.margin,
@@ -7890,8 +7890,8 @@ do
 			"HUD: hotbar < baris aksi < teks melayang (dari bawah)"
 		)
 		check(
-			USM.bannerY() + H.bannerHeight <= Hh - USM.floatBottom() - 60,
-			"HUD: banner fenomena tidak turun ke area teks melayang"
+			USM.toastY() + H.toastHeight <= Hh - USM.floatBottom() - 60 and USM.bannerY() <= Hh / 3,
+			"HUD: toast tidak turun ke area teks melayang, banner tetap di sepertiga atas"
 		)
 		check(
 			USM.hotbarWidth(10) == 10 * H.slot + 9 * H.slotGap

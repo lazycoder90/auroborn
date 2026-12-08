@@ -96,21 +96,23 @@ function UiScaleMath.trackerY(): number
 	return H.margin + H.cardHeight + H.gap
 end
 
--- Y antrean toast (di bawah pelacak) dan banner fenomena di bawahnya.
-function UiScaleMath.toastY(): number
+-- Y banner fenomena (tepat di bawah pelacak). Banner menetap bermenit-menit, jadi ia yang dekat kartu;
+-- toast yang sekilas boleh lebih ke tengah (uji Studio M24: banner di bawah toast menutupi karakter).
+function UiScaleMath.bannerY(): number
 	local H = UiScaleMath.Hud
 	return UiScaleMath.trackerY() + H.trackerHeight + H.gap
+end
+
+-- Y antrean toast, di bawah banner.
+function UiScaleMath.toastY(): number
+	local H = UiScaleMath.Hud
+	return UiScaleMath.bannerY() + H.bannerHeight + H.gap
 end
 
 -- X chip mata uang relatif tengah layar (tepat di kanan kartu kultivasi).
 function UiScaleMath.chipX(): number
 	local H = UiScaleMath.Hud
 	return H.cardWidth / 2 + H.gap
-end
-
-function UiScaleMath.bannerY(): number
-	local H = UiScaleMath.Hud
-	return UiScaleMath.toastY() + H.toastHeight + H.gap
 end
 
 -- Jarak tepi bawah baris aksi dari bawah layar (di atas hotbar).

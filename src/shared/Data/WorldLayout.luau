@@ -29,8 +29,9 @@ local WorldLayout = {
 	surfaceY = 0,
 	terrainTopY = -0.5,
 
-	-- LeafyGrass, bukan Grass: tekstur rumput tanpa helai 3D (M23, permintaan pemilik).
-	ground = { halfSize = 700, depth = 16, material = "LeafyGrass" },
+	-- Grass dengan `Terrain.Decoration = false` di place: tekstur rumput tanpa helai 3D (permintaan pemilik).
+	-- LeafyGrass (M23) ditolak setelah dilihat di Studio: penuh bintik daun cokelat-merah.
+	ground = { halfSize = 700, depth = 16, material = "Grass" },
 
 	hub = { radius = 35 },
 

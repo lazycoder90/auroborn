@@ -38,7 +38,7 @@ function WorldEvents.start()
 
 	local banner = Instance.new("TextLabel")
 	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Position = UDim2.new(0.5, 0, 0, UiScaleMath.bannerY()) -- di bawah antrean toast (M24)
+	banner.Position = UDim2.new(0.5, 0, 0, UiScaleMath.bannerY()) -- di bawah pelacak, di atas antrean toast
 	banner.Size = UDim2.fromOffset(UiScaleMath.Hud.toastWidth, UiScaleMath.Hud.bannerHeight)
 	banner.BackgroundColor3 = Theme.bg
 	banner.BackgroundTransparency = 0.25
