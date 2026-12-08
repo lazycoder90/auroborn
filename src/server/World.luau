@@ -163,7 +163,7 @@ function World.buildProp(prop: Props.Prop, cframe: CFrame, parent: Instance): Pa
 	return main :: Part
 end
 
--- Lentera tiang: ornamen tiang + bola kaca lentera (tanpa sorot lampu berlebih di siang hari).
+-- Lentera tiang: tiang + bola kaca; menyala (Neon + PointLight) bila tema mengaktifkan lampu.
 local function lamp(parent: Instance, position: Vector3)
 	block(
 		"LampPost",
@@ -179,7 +179,9 @@ local function lamp(parent: Instance, position: Vector3)
 		Size = Vector3.new(2, 2, 2),
 		CFrame = CFrame.new(position + Vector3.new(0, 8.6, 0)),
 		Color = rgb(WorldTheme.Lamp.bulbColor),
-		Material = Enum.Material.SmoothPlastic,
+		Material = if WorldTheme.Lamp.lightEnabled
+			then Enum.Material.Neon
+			else Enum.Material.SmoothPlastic,
 		Anchored = true,
 		CanCollide = false,
 	}, parent)
@@ -194,6 +196,7 @@ end
 
 local function setupLighting()
 	local lightCfg = WorldTheme.Lighting
+	Lighting.GeographicLatitude = lightCfg.geographicLatitude
 	Lighting.ClockTime = lightCfg.clockTime
 	Lighting.Brightness = lightCfg.brightness
 	Lighting.Ambient = rgb(lightCfg.ambient)
@@ -267,7 +270,17 @@ local function buildTerrain()
 			"[World] Terrain.Decoration tidak bisa diubah dari Script: setel di Studio / Rojo project"
 		)
 	end
+	-- Warna hijau rata untuk material hamparan (LeafyGrass sejak M23) dan Grass (dipakai bila tata letak
+	-- suatu saat menaruh Grass lagi).
 	terrain:SetMaterialColor(Enum.Material.Grass, rgb(WorldTheme.Terrain.grassColor))
+	local groundMaterial = MATERIALS[WorldLayout.ground.material]
+	if
+		groundMaterial
+		and groundMaterial ~= Enum.Material.Air
+		and groundMaterial ~= Enum.Material.Water
+	then
+		terrain:SetMaterialColor(groundMaterial, rgb(WorldTheme.Terrain.grassColor))
+	end
 
 	for _, op in WorldMath.terrainOps(WorldLayout) do
 		local material = MATERIALS[op.material]

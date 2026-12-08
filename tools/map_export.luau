@@ -186,7 +186,11 @@ return function(shared, readSource: (string) -> string)
 		layer = "dasar",
 		name = "Tanah Lembah",
 		desc = "Dataran rumput Terrain seluas peta; semua hal lain berdiri di atasnya.",
-		instance = "Workspace.Terrain (blok Grass, kedalaman " .. L.ground.depth .. ")",
+		instance = "Workspace.Terrain (blok "
+			.. L.ground.material
+			.. ", kedalaman "
+			.. L.ground.depth
+			.. ")",
 		source = "WorldLayout.ground",
 		lock = "Ukuran tanah: ubah di WorldLayout.ground.halfSize (belum disediakan di playground).",
 		shape = { t = "poly", pts = rectPts(0, 0, L.ground.halfSize * 2, L.ground.halfSize * 2, 0) },

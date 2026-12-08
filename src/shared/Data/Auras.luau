@@ -1,12 +1,14 @@
 --!strict
 -- Definisi aura per tingkat kultivasi. Hanya data: AuraController (klien) merakit efeknya.
 -- Warna = {r, g, b} 0-255; vektor = {x, y, z}; rentang = {min, max} atau {awal, akhir}.
--- Tekstur bawaan Roblox dipakai sebagai pengganti sementara sampai tekstur buatan sendiri (Krita) siap.
+-- Tekstur diambil dari slot `Data/Assets` (bawaan Roblox sampai tekstur buatan sendiri diunggah).
+
+local Assets = require(script.Parent.Assets)
 
 local Auras = {}
 
-local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local SPARKLE = Assets.texture("spark")
+local SMOKE = Assets.texture("mist")
 
 export type Light = { color: { number }, brightness: number, range: number }
 

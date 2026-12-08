@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Assets = require(Shared:WaitForChild("Data"):WaitForChild("Assets"))
 local Auras = require(Shared:WaitForChild("Data"):WaitForChild("Auras"))
 local Config = require(Shared:WaitForChild("Config"))
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
@@ -25,8 +26,8 @@ local colorCorrection: ColorCorrectionEffect? = nil
 local bannerGui: ScreenGui? = nil
 local sceneToken = 0 -- membatalkan petir yang masih terjadwal bila adegan sudah selesai
 
-local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local SPARKLE = Assets.texture("spark")
+local SMOKE = Assets.texture("mist")
 local RUNE_COUNT = 8
 local RING_RADIUS = 3.6
 local FOV_NORMAL = 70

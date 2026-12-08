@@ -29,7 +29,8 @@ local WorldLayout = {
 	surfaceY = 0,
 	terrainTopY = -0.5,
 
-	ground = { halfSize = 700, depth = 16, material = "Grass" },
+	-- LeafyGrass, bukan Grass: tekstur rumput tanpa helai 3D (M23, permintaan pemilik).
+	ground = { halfSize = 700, depth = 16, material = "LeafyGrass" },
 
 	hub = { radius = 35 },
 
@@ -140,7 +141,8 @@ local WorldLayout = {
 		zones = {
 			{ kind = "tree", count = 120, rMin = 140, rMax = 330, minSpacing = 7 },
 			{ kind = "rock", count = 60, rMin = 130, rMax = 360, minSpacing = 5 },
-			{ kind = "flower", count = 80, rMin = 84, rMax = 100, minSpacing = 2 },
+			-- Bunga dikurangi (M23: 80 -> 36) dan dijarangkan agar tidak menutupi aset.
+			{ kind = "flower", count = 36, rMin = 84, rMax = 100, minSpacing = 4 },
 		} :: { DecorZone },
 		reserveMargin = 4,
 		bannersPerBridge = 2,

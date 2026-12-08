@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Assets = require(Shared:WaitForChild("Data"):WaitForChild("Assets"))
 local JuiceMath = require(Shared:WaitForChild("JuiceMath"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -45,7 +46,7 @@ local function burst(position: Vector3, color: Color3, count: number)
 	holder.Position = position
 	holder.Parent = workspace
 	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Texture = Assets.texture("spark")
 	emitter.Color = ColorSequence.new(color)
 	emitter.Lifetime = NumberRange.new(0.5, 1)
 	emitter.Speed = NumberRange.new(6, 14)

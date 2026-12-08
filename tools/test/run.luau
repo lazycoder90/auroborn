@@ -487,6 +487,85 @@ check(
 	`tidak ada tekstur partikel berekstensi .dna (ditemukan di: {table.concat(legacyTextures, ", ")})`
 )
 
+------------------------------------------------------------------ Slot aset gambar (M23)
+print("Slot aset gambar")
+do
+	local AssetsD = shared("Data/Assets")
+	local function validId(id: string): boolean
+		return id == "" or string.match(id, "^rbxassetid://%d+$") ~= nil
+	end
+	local texCount, texOk = 0, true
+	for name, slot in AssetsD.Textures do
+		texCount += 1
+		if
+			not validId(slot.id)
+			or not fs.isFile(`assets/textures/{slot.file}`)
+			or (slot.fallback ~= "" and string.sub(slot.fallback, 1, 11) ~= "rbxasset://")
+		then
+			texOk = false
+			print(`        tekstur '{name}' tidak valid atau berkasnya tidak ada`)
+		end
+	end
+	check(texCount >= 16 and texOk, `tekstur: {texCount} slot, id valid, berkas PNG ada`)
+	local iconCount, iconOk = 0, true
+	for name, slot in AssetsD.Icons do
+		iconCount += 1
+		if not validId(slot.id) or not fs.isFile(`assets/textures/{slot.file}`) then
+			iconOk = false
+			print(`        ikon '{name}' tidak valid atau berkasnya tidak ada`)
+		end
+	end
+	check(iconCount >= 33 and iconOk, `ikon: {iconCount} slot, id valid, berkas PNG ada`)
+	-- Setiap PNG di assets/textures punya slot (tidak ada gambar yatim) dan pembuatnya menyebut namanya.
+	local gen = fs.readFile("tools/textures/gen.py")
+	local orphan = {}
+	for _, dir in { "particles", "icons" } do
+		local known = if dir == "particles" then AssetsD.Textures else AssetsD.Icons
+		for _, file in fs.readDir(`assets/textures/{dir}`) do
+			local name = string.gsub(file, "%.png$", "")
+			local inGen = string.find(gen, `"{name}"`, 1, true) ~= nil
+				or (
+					string.match(name, "^tier_%d$") ~= nil
+					and string.find(gen, "tier_", 1, true) ~= nil
+				)
+			if known[name] == nil or known[name].file ~= `{dir}/{file}` or not inGen then
+				table.insert(orphan, `{dir}/{file}`)
+			end
+		end
+	end
+	check(#orphan == 0, `tiap PNG punya slot dan pembuat ({table.concat(orphan, ", ")})`)
+	-- Slot buatan uji, supaya uji tetap berlaku setelah pemilik mengisi id slot asli.
+	AssetsD.Textures._uji_kosong = { file = "x", id = "", fallback = "rbxasset://cadangan" }
+	AssetsD.Textures._uji_isi =
+		{ file = "x", id = "rbxassetid://7", fallback = "rbxasset://cadangan" }
+	AssetsD.Icons._uji_isi = { file = "x", id = "rbxassetid://9" }
+	check(
+		AssetsD.texture("_uji_kosong") == "rbxasset://cadangan"
+			and AssetsD.texture("_uji_isi") == "rbxassetid://7"
+			and AssetsD.icon("_uji_isi") == "rbxassetid://9",
+		"id kosong memakai cadangan; id terisi dipakai"
+	)
+	AssetsD.Textures._uji_kosong = nil
+	AssetsD.Textures._uji_isi = nil
+	AssetsD.Icons._uji_isi = nil
+	check(
+		not pcall(AssetsD.texture, "tidak_ada") and not pcall(AssetsD.icon, "tidak_ada"),
+		"nama slot tak dikenal ditolak"
+	)
+	-- Tekstur bawaan hanya boleh ditulis di Data/Assets; modul lain memakai Assets.texture.
+	local literal = {}
+	for path in files do
+		if
+			string.sub(path, -5) == ".luau" and not string.find(path, "Data/Assets.luau", 1, true)
+		then
+			if string.find(fs.readFile(path), "rbxasset://textures/particles/", 1, true) then
+				table.insert(literal, path)
+			end
+		end
+	end
+	check(#literal == 0, `tekstur partikel hanya lewat Data/Assets ({table.concat(literal, ", ")})`)
+end
+
 ------------------------------------------------------------------ Rahasia tidak di modul shared
 print("Rahasia")
 -- Isi ReplicatedStorage terbaca semua klien. Daftar admin hanya boleh ada di src/server.
@@ -5276,51 +5355,68 @@ do
 		return (c[1] + c[2] + c[3]) / 3
 	end
 
+	-- Senja abadi (M23): matahari rendah tetapi belum terbenam, cukup terang untuk membaca aset peta.
 	check(
-		WT.Lighting.clockTime >= 9 and WT.Lighting.clockTime <= 16,
-		`waktu dunia siang cerah ({WT.Lighting.clockTime})`
-	)
-	check(WT.Lighting.brightness >= 2, `kecerahan matahari siang >= 2 ({WT.Lighting.brightness})`)
-	check(
-		validRgb(WT.Lighting.ambient) and meanRgb(WT.Lighting.ambient) >= 120,
-		"ambient siang terang dan valid"
+		WT.Lighting.clockTime >= 16.5
+			and WT.Lighting.clockTime <= 17.4
+			and WT.Lighting.geographicLatitude == 0,
+		`senja: matahari 9-22 derajat di atas cakrawala pada lintang 0 ({WT.Lighting.clockTime})`
 	)
 	check(
-		validRgb(WT.Lighting.outdoorAmbient) and meanRgb(WT.Lighting.outdoorAmbient) >= 140,
-		"outdoorAmbient siang terang dan valid"
+		WT.Lighting.brightness >= 1.5 and WT.Lighting.brightness <= 2.6,
+		`kecerahan senja 1,5-2,6 ({WT.Lighting.brightness})`
 	)
-	check(validRgb(WT.Lighting.colorShiftTop), "colorShiftTop valid")
+	check(
+		validRgb(WT.Lighting.ambient)
+			and meanRgb(WT.Lighting.ambient) >= 90
+			and meanRgb(WT.Lighting.ambient) <= 130,
+		"ambient senja: tidak gelap gulita, tidak seterang siang"
+	)
+	check(
+		validRgb(WT.Lighting.outdoorAmbient)
+			and meanRgb(WT.Lighting.outdoorAmbient) >= 110
+			and meanRgb(WT.Lighting.outdoorAmbient) <= 150,
+		"outdoorAmbient senja dalam rentang terbaca"
+	)
+	check(
+		validRgb(WT.Lighting.colorShiftTop)
+			and WT.Lighting.colorShiftTop[1] > WT.Lighting.colorShiftTop[3],
+		"colorShiftTop hangat (merah > biru)"
+	)
 	check(
 		WT.Sky.sunAngularSize > 0 and WT.Sky.celestialBodiesShown == true,
-		"matahari langit siang ditampilkan"
+		"matahari senja ditampilkan"
 	)
 	check(
-		WT.Atmosphere.density <= 0.25 and WT.Atmosphere.haze <= 0.6,
-		`atmosfer siang bebas kabut pekat (density={WT.Atmosphere.density}, haze={WT.Atmosphere.haze})`
+		WT.Atmosphere.density <= 0.35 and WT.Atmosphere.haze <= 1.6,
+		`atmosfer senja tidak menutupi peta (density={WT.Atmosphere.density}, haze={WT.Atmosphere.haze})`
 	)
 	check(
 		validRgb(WT.Atmosphere.color)
-			and meanRgb(WT.Atmosphere.color) >= 160
 			and validRgb(WT.Atmosphere.decay)
-			and meanRgb(WT.Atmosphere.decay) >= 140,
-		"warna atmosfer siang terang dan valid"
+			and WT.Atmosphere.color[1] > WT.Atmosphere.color[3],
+		"warna atmosfer senja hangat dan valid"
 	)
 	check(
-		WT.Bloom.intensity >= 0
-			and WT.Bloom.intensity <= 0.5
+		WT.Bloom.intensity >= 0.3
+			and WT.Bloom.intensity <= 1
 			and WT.Bloom.size > 0
-			and WT.Bloom.threshold >= 0.9,
-		"pengaturan Bloom siang tidak menyilaukan"
+			and WT.Bloom.threshold >= 0.7
+			and WT.Bloom.threshold < 1,
+		"Bloom senja: Neon/aura berpendar (ambang < 1) tanpa memutihkan layar"
 	)
 	check(
-		WT.ColorCorrection.brightness >= 0
+		WT.ColorCorrection.brightness >= -0.05
+			and WT.ColorCorrection.brightness <= 0.05
 			and validRgb(WT.ColorCorrection.tintColor)
 			and meanRgb(WT.ColorCorrection.tintColor) >= 220,
-		"ColorCorrection siang terang dan valid"
+		"ColorCorrection senja netral dan valid"
 	)
 	check(
-		WT.Lamp.lightEnabled == false and WT.Lamp.lightBrightness == 0,
-		"sorot lampu jalan dimatikan di siang hari"
+		WT.Lamp.lightEnabled == true
+			and WT.Lamp.lightBrightness > 0
+			and WT.Lamp.lightBrightness <= 3,
+		"lentera menyala di senja"
 	)
 	check(validRgb(WT.Lamp.postColor) and validRgb(WT.Lamp.bulbColor), "warna lentera valid")
 	for key, rgb in WT.Palette do
@@ -5330,6 +5426,21 @@ do
 		WT.Terrain.decoration == false and validRgb(WT.Terrain.grassColor),
 		"Terrain: helai rumput dimatikan dan warna Grass valid (petak harus terlihat)"
 	)
+	-- M23: hanya material Terrain Grass yang menumbuhkan helai rumput. Tak satu pun operasi Terrain boleh
+	-- memakainya, sehingga tanah bersih walau place menyimpan Decoration = true.
+	do
+		local WLg = shared("Data/WorldLayout")
+		local grassOps = 0
+		for _, op in shared("WorldMath").terrainOps(WLg) do
+			if op.material == "Grass" then
+				grassOps += 1
+			end
+		end
+		check(
+			WLg.ground.material == "LeafyGrass" and grassOps == 0,
+			`tanah LeafyGrass dan tidak ada operasi Terrain Grass ({grassOps})`
+		)
+	end
 	-- Script tidak boleh menulis Terrain.Decoration (uji Studio M16.7: galatnya menghentikan World.start
 	-- setelah Baseplate dihapus, pemain jatuh terus). Nilainya harus datang dari Rojo project.
 	local project = require("@lune/serde").decode("json", fs.readFile("default.project.json"))

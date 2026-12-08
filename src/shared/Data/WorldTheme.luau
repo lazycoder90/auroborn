@@ -1,51 +1,59 @@
 --!strict
--- Konfigurasi pencahayaan siang cerah, air, dan palet warna permukaan dunia utama.
+-- Konfigurasi pencahayaan senja abadi, air, dan palet warna permukaan dunia utama.
 -- Disimpan sebagai angka/tabel murni (tanpa tipe Roblox) agar dapat diperiksa oleh pengujian Lune.
 
 export type Rgb = { number }
 
 local WorldTheme = {
+	-- Senja abadi (M23): matahari rendah keemasan dengan langit ungu, supaya aura dan lentera menonjol
+	-- tanpa menggelapkan aset peta. Diubah dari siang cerah; ditinjau pemilik setelah jadi.
 	Lighting = {
-		clockTime = 13.5, -- matahari siang cerah dengan sudut bayangan alami
-		brightness = 2.4,
-		ambient = { 138, 148, 162 },
-		outdoorAmbient = { 156, 170, 188 },
-		colorShiftTop = { 255, 248, 232 },
-		environmentDiffuseScale = 0.85,
-		environmentSpecularScale = 0.8,
+		-- Matahari ~16 derajat di atas cakrawala (lintang 0): cukup rendah untuk rona senja, cukup tinggi
+		-- agar tanah dan petak masih terkena cahaya langsung dan bayangan tidak menutupi peta (audit M23).
+		clockTime = 16.9,
+		geographicLatitude = 0,
+		brightness = 2.1,
+		ambient = { 104, 96, 128 },
+		outdoorAmbient = { 128, 116, 146 },
+		colorShiftTop = { 255, 196, 148 },
+		environmentDiffuseScale = 0.7,
+		environmentSpecularScale = 0.6,
 		globalShadows = true,
 	},
 	Sky = {
-		sunAngularSize = 14,
+		sunAngularSize = 18,
 		celestialBodiesShown = true,
 	},
 	Atmosphere = {
-		density = 0.2,
-		offset = 0.1,
-		color = { 198, 226, 255 },
-		decay = { 165, 205, 245 },
-		glare = 0.15,
-		haze = 0.35,
+		density = 0.28,
+		offset = 0.15,
+		color = { 255, 196, 160 },
+		decay = { 128, 92, 160 },
+		glare = 0.3,
+		haze = 1.1,
 	},
+	-- Bloom lebih peka dari siang (ambang < 1) agar Neon dan partikel aura berpendar.
 	Bloom = {
-		intensity = 0.25,
-		size = 20,
-		threshold = 1.1,
+		intensity = 0.6,
+		size = 28,
+		threshold = 0.85,
 	},
 	ColorCorrection = {
-		brightness = 0.03,
-		saturation = 0.1,
-		contrast = 0.06,
-		tintColor = { 255, 252, 245 },
+		brightness = 0,
+		saturation = 0.15,
+		contrast = 0.1,
+		tintColor = { 255, 242, 234 },
 	},
 	Lamp = {
 		postColor = { 96, 86, 78 },
-		bulbColor = { 255, 244, 214 },
-		lightEnabled = false, -- siang hari: lentera menjadi ornamen tanpa cahaya berlebih
-		lightBrightness = 0,
+		bulbColor = { 255, 214, 150 },
+		lightEnabled = true, -- senja: lentera menyala
+		lightBrightness = 1.4,
 	},
 	-- Terrain tanah: helai rumput dimatikan (tinjauan pemilik M16: petak tidak terlihat di balik rumput
-	-- lebat) dan warna material Grass dibuat hijau rata menyerupai lantai rumput.
+	-- lebat). Sejak M23 hamparan memakai LeafyGrass (lihat WorldLayout.ground): hanya material Grass yang
+	-- bisa menumbuhkan helai, jadi tanah tetap bersih walau place menyimpan Decoration = true.
+	-- grassColor mewarnai material hamparan itu.
 	Terrain = {
 		decoration = false,
 		grassColor = { 104, 168, 86 },

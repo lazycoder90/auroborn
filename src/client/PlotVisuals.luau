@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Data = Shared:WaitForChild("Data")
+local Assets = require(Data:WaitForChild("Assets"))
 local Config = require(Shared:WaitForChild("Config"))
 local GardenMath = require(Shared:WaitForChild("GardenMath"))
 local Herbs = require(Data:WaitForChild("Herbs"))
@@ -174,7 +175,7 @@ local function buildPlant(
 			-- Kilau hanya pada tanaman bermutasi (hemat partikel; 6 petak x 8 pulau).
 			local sparkle = Instance.new("ParticleEmitter")
 			sparkle.Name = "Sparkle"
-			sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			sparkle.Texture = Assets.texture("spark")
 			sparkle.Color = ColorSequence.new(glow)
 			sparkle.LightEmission = 1
 			sparkle.Rate = 4

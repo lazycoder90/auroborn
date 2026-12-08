@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Assets = require(ReplicatedStorage.Shared.Data.Assets)
 local Props = require(ReplicatedStorage.Shared.Data.Props)
 local WorldTheme = require(ReplicatedStorage.Shared.Data.WorldTheme)
 local World = require(script.Parent.World)
@@ -278,7 +279,7 @@ function KingPlaza.celebrate()
 	end
 	local attachment = make("Attachment", { Position = Vector3.new(0, 4, 0) }, base)
 	local emitter = make("ParticleEmitter", {
-		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Texture = Assets.texture("spark"),
 		Color = ColorSequence.new(Color3.fromRGB(255, 220, 110), Color3.fromRGB(255, 250, 210)),
 		Rate = 0,
 		Lifetime = NumberRange.new(1.5, 3),
