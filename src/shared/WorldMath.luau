@@ -4,6 +4,7 @@
 -- `server/World` mengubah hasilnya menjadi Vector3/CFrame/Terrain.
 
 local SeededRandom = require(script.Parent.Util.SeededRandom)
+local NestData = require(script.Parent.Data.Nest)
 local WorldLayout = require(script.Parent.Data.WorldLayout)
 
 local WorldMath = {}
@@ -204,15 +205,8 @@ end
 
 ------------------------------------------------------------------ hutan liar dan jalur
 
-function WorldMath.groveCenter(L: Layout, grove: WorldLayout.Grove): Vec2
-	return WorldMath.ringPoint(L.groves.radius, grove.angleDeg)
-end
-
--- Rumah penjaga: di sisi gundukan yang menghadap hub (offset 8, seperti World.luau lama).
-function WorldMath.nestHome(L: Layout, grove: WorldLayout.Grove): Vec2
-	local c = WorldMath.groveCenter(L, grove)
-	local a = math.rad(grove.angleDeg)
-	return { x = c.x - math.sin(a) * 8, z = c.z - math.cos(a) * 8 }
+function WorldMath.groveCenter(_L: Layout, grove: WorldLayout.Grove): Vec2
+	return { x = grove.x, z = grove.z }
 end
 
 function WorldMath.pointInGrove(
@@ -226,26 +220,22 @@ function WorldMath.pointInGrove(
 	return math.abs(p.x - c.x) <= half and math.abs(p.z - c.z) <= half
 end
 
--- Titik awal jalur: tepi luar bingkai pulau asal, di sisi yang menghadap hutan liar.
-local function pathStart(L: Layout, grove: WorldLayout.Grove): Vec2
-	local c = WorldMath.islandCenter(L, grove.islandIndex)
-	local g = WorldMath.groveCenter(L, grove)
-	local a = math.rad(WorldMath.islandAngleDeg(L, grove.islandIndex))
-	local ox, oz = math.sin(a), math.cos(a)
-	local sx, sz = oz, -ox -- sumbu samping pulau
-	local half = L.islands.size / 2 + 1 + L.paths.startGap
-	-- Keluar dari sisi luar (radial) pulau, digeser ke samping ke arah hutan liar, dibatasi lebar pulau.
-	local sideToward = (g.x - c.x) * sx + (g.z - c.z) * sz
-	local side = math.clamp(sideToward, -(half - 6), half - 6)
-	return { x = c.x + ox * half + sx * side, z = c.z + oz * half + sz * side }
-end
-
 -- Titik akhir jalur: tepi alas hutan liar yang menghadap titik awal.
 local function pathEnd(L: Layout, grove: WorldLayout.Grove, start: Vec2): Vec2
 	local g = WorldMath.groveCenter(L, grove)
 	local d = dist(g, start)
 	local half = L.groves.padSize / 2
 	return { x = g.x + (start.x - g.x) / d * half, z = g.z + (start.z - g.z) / d * half }
+end
+
+-- Titik awal jalur: awal jejak (sarang pertama) atau tepi alas sarang sebelumnya yang menghadap sarang ini.
+local function pathStart(L: Layout, grove: WorldLayout.Grove): Vec2
+	local index = table.find(L.groves.list, grove)
+	assert(index, "grove bukan anggota L.groves.list")
+	if index == 1 then
+		return L.groves.trailStart
+	end
+	return pathEnd(L, L.groves.list[index - 1], WorldMath.groveCenter(L, grove))
 end
 
 -- Jalur berkelok: awal -> belokan 1 (+offset) -> belokan 2 (-offset) -> akhir.
@@ -339,6 +329,53 @@ function WorldMath.pathLanterns(L: Layout, grove: WorldLayout.Grove): { Vec2 }
 		end
 	end
 	return out
+end
+
+-- Rumah penjaga: 8 stud dari gundukan, 55 derajat di samping arah datangnya jalur. Sudut itu menjaga jarak
+-- ujung jalur ke rumah ~10,7 stud, sama seperti tata letak cincin lama (jalur dari pulau, rumah menghadap hub).
+local HOME_OFFSET = 8
+local HOME_SIDE_DEG = 55
+function WorldMath.nestHome(L: Layout, grove: WorldLayout.Grove): Vec2
+	local c = WorldMath.groveCenter(L, grove)
+	local e = pathEnd(L, grove, pathStart(L, grove))
+	local d = dist(c, e)
+	local ux, uz = (e.x - c.x) / d, (e.z - c.z) / d
+	local a = math.rad(HOME_SIDE_DEG) * grove.bendSign
+	local rx, rz = ux * math.cos(a) - uz * math.sin(a), ux * math.sin(a) + uz * math.cos(a)
+	return { x = c.x + rx * HOME_OFFSET, z = c.z + rz * HOME_OFFSET }
+end
+
+-- Kelegaan sebuah titik di alas sarang: jarak ke tepi jalur masuk, jalur keluar (ke sarang berikutnya), dan ke
+-- lingkaran patroli penjaga (0,6 x PatrolRadius mengitari rumah, lihat server/Nest.luau).
+function WorldMath.nestPropClearance(L: Layout, grove: WorldLayout.Grove, p: Vec2): number
+	local index = table.find(L.groves.list, grove)
+	assert(index, "grove bukan anggota L.groves.list")
+	local patrol = NestData.Guardian.PatrolRadius * 0.6
+	local best = math.abs(dist(p, WorldMath.nestHome(L, grove)) - patrol)
+	for _, g in { grove, L.groves.list[index + 1] } do
+		for _, seg in WorldMath.pathSegments(L, g) do
+			best = math.min(best, distToSegment(p, seg.from, seg.to) - L.paths.width / 2)
+		end
+	end
+	return best
+end
+
+-- Lampu dan totem sarang: 3 dari 8 titik tepi alas (4 sudut + 4 tengah sisi, offset 10). Totem di titik
+-- terlega, lampu di dua berikutnya.
+local NEST_PROP_OFFSET = 10
+function WorldMath.nestProps(L: Layout, grove: WorldLayout.Grove): { totem: Vec2, lamps: { Vec2 } }
+	local c = WorldMath.groveCenter(L, grove)
+	local corners = {}
+	local spots =
+		{ { 1, 1 }, { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+	for _, sign in spots do
+		local p = { x = c.x + sign[1] * NEST_PROP_OFFSET, z = c.z + sign[2] * NEST_PROP_OFFSET }
+		table.insert(corners, { p = p, clearance = WorldMath.nestPropClearance(L, grove, p) })
+	end
+	table.sort(corners, function(a, b)
+		return a.clearance > b.clearance
+	end)
+	return { totem = corners[1].p, lamps = { corners[2].p, corners[3].p } }
 end
 
 function WorldMath.pointOnAnyPath(L: Layout, p: Vec2, margin: number): boolean

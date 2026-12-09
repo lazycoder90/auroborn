@@ -14,6 +14,8 @@ return function(shared, readSource: (string) -> string)
 	local Training = shared("Data/Training")
 	local TrainingMath = shared("TrainingMath")
 	local Beasts = shared("Data/Beasts")
+	local NestData = shared("Data/Nest")
+	local GuardianMath = shared("GuardianMath")
 	local SecretRealms = shared("Data/SecretRealms")
 	local Config = shared("Config")
 
@@ -29,6 +31,7 @@ return function(shared, readSource: (string) -> string)
 		WorldLayout = "src/shared/Data/WorldLayout.luau",
 		SpiritVein = "src/shared/Data/SpiritVein.luau",
 		Training = "src/shared/Data/Training.luau",
+		Nest = "src/shared/Data/Nest.luau",
 	}
 	local WORLD = "src/server/World.luau"
 	local KING = "src/server/KingPlaza.luau"
@@ -88,7 +91,10 @@ return function(shared, readSource: (string) -> string)
 		{ min = L.hub.radius + 2 }
 	)
 	local pMoatOut = P("WorldLayout", "moat.outerRadius", L.moat.outerRadius, "Sungai: radius luar")
-	local pGroveR = P("WorldLayout", "groves.radius", L.groves.radius, "Radius cincin hutan sarang")
+	local pTrailX =
+		P("WorldLayout", "groves.trailStart.x", L.groves.trailStart.x, "Awal Jejak Binatang X")
+	local pTrailZ =
+		P("WorldLayout", "groves.trailStart.z", L.groves.trailStart.z, "Awal Jejak Binatang Z")
 	local pPad = P("WorldLayout", "groves.padSize", L.groves.padSize, "Sisi alas sarang")
 	local pBend =
 		P("WorldLayout", "paths.bendOffset", L.paths.bendOffset, "Simpangan belokan jalur")
@@ -132,14 +138,22 @@ return function(shared, readSource: (string) -> string)
 		"Sudut start lintasan",
 		{ unit = "derajat" }
 	)
-	local groveAngle = {}
+	-- Sarang: posisi bebas (x, z) per sarang + jarak kejar penjaganya (umum atau override per sarang).
+	local groveX, groveZ, groveChase = {}, {}, {}
 	for i, g in L.groves.list do
-		groveAngle[i] = P(
-			"WorldLayout",
-			`groves.list[{i}].angleDeg`,
-			g.angleDeg,
-			`Sudut hutan {g.beastId}`,
-			{ unit = "derajat", step = 0.5 }
+		groveX[i] = P("WorldLayout", `groves.list[{i}].x`, g.x, `Hutan {g.beastId} X`)
+		groveZ[i] = P("WorldLayout", `groves.list[{i}].z`, g.z, `Hutan {g.beastId} Z`)
+		local key = if NestData.GuardianOverrides[g.beastId]
+			then `GuardianOverrides.{g.beastId}.GiveUpDistance`
+			else "Guardian.GiveUpDistance"
+		groveChase[i] = P(
+			"Nest",
+			key,
+			GuardianMath.giveUpDistance(g.beastId),
+			if NestData.GuardianOverrides[g.beastId]
+				then `Jarak kejar penjaga {g.beastId}`
+				else `Jarak kejar penjaga umum (dipakai {g.beastId})`,
+			{ min = 20 }
 		)
 	end
 	local zoneParam = {}
@@ -634,11 +648,23 @@ return function(shared, readSource: (string) -> string)
 	end
 
 	-- Hutan sarang (4)
-	local nestDeps =
-		{ "WorldLayout.groves", "WorldLayout.paths", "WorldLayout.islands", "WorldLayout.hub" }
-	local polarGrove = function(i, rAdd)
-		return { polar = { r = { p = pGroveR, add = rAdd }, a = { p = groveAngle[i] } } }
+	local nestDeps = { "WorldLayout.groves", "WorldLayout.paths" }
+	local groveAnchor = function(i)
+		return { xy = { x = { p = groveX[i] }, z = { p = groveZ[i] } } }
 	end
+	local trailAnchor = { xy = { x = { p = pTrailX }, z = { p = pTrailZ } } }
+	add({
+		id = "trail_start",
+		layer = "hutan",
+		name = "Awal Jejak Binatang",
+		desc = "Titik berangkat jalur ke sarang pertama (di sisi Gate Shrine). Sarang berikutnya disambung dari sarang sebelumnya.",
+		instance = "Workspace.Terrain (awal jalur Cobblestone)",
+		source = "WorldLayout.groves.trailStart",
+		params = { pTrailX, pTrailZ },
+		shape = { t = "circle", x = L.groves.trailStart.x, z = L.groves.trailStart.z, r = 4 },
+		anchor = trailAnchor,
+		drag = { xy = { x = pTrailX, z = pTrailZ } },
+	})
 	local function beastName(id)
 		for _, b in Beasts.List do
 			if b.id == id then
@@ -647,24 +673,24 @@ return function(shared, readSource: (string) -> string)
 		end
 		return id
 	end
-	expect(WORLD, "lamp(model, center + Vector3.new(10, 0, 10))")
-	expect(WORLD, "CFrame.new(center.X - 10, 4.5, center.Z + 10)")
+	expect(WORLD, "WorldMath.nestProps(WorldLayout, grove)")
 	for i, g in L.groves.list do
 		local c = WorldMath.groveCenter(L, g)
 		local home = WorldMath.nestHome(L, g)
+		local props = WorldMath.nestProps(L, g)
 		local bn = beastName(g.beastId)
 		local gid = g.beastId
 		add({
 			id = `grove_{gid}`,
 			layer = "hutan",
 			name = `Hutan {bn}`,
-			desc = `Alas hutan liar tempat sarang {bn} (pulau asal {g.islandIndex}). Pemain mencuri telur di sini; penjaga berpatroli.`,
+			desc = `Alas hutan liar tempat sarang {bn} (buka di tingkat {Beasts.ById[gid].unlockTier}). Pemain mencuri telur di sini; penjaga berpatroli.`,
 			instance = `Workspace.World.Nest_{gid}.NestBase`,
 			source = `WorldLayout.groves.list[{i}]`,
-			params = { groveAngle[i], pGroveR, pPad },
+			params = { groveX[i], groveZ[i], groveChase[i], pPad },
 			shape = { t = "poly", pts = rectPts(c.x, c.z, L.groves.padSize, L.groves.padSize, 0) },
-			anchor = polarGrove(i, 0),
-			drag = { polar = { a = groveAngle[i] } },
+			anchor = groveAnchor(i),
+			drag = { xy = { x = groveX[i], z = groveZ[i] } },
 			deps = { "WorldLayout.groves.padSize" },
 		})
 		add({
@@ -674,9 +700,8 @@ return function(shared, readSource: (string) -> string)
 			desc = "Gundukan berisi telur (sumber Qi kedua). Prompt curi telur ada di sini.",
 			instance = `Workspace.World.Nest_{gid}.NestMound_{gid} (Kind=Nest)`,
 			source = "server/World.luau buildNest",
-			params = { groveAngle[i], pGroveR },
 			shape = { t = "poly", pts = rectPts(c.x, c.z, 7, 7, 0) },
-			anchor = polarGrove(i, 0),
+			anchor = groveAnchor(i),
 			lock = "Mengikuti hutan: seret alas hutan.",
 		})
 		add({
@@ -685,10 +710,10 @@ return function(shared, readSource: (string) -> string)
 			name = `Rumah Penjaga {bn}`,
 			desc = "Titik tinggal induk penjaga (rig binatang skala besar); menyerang pencuri, bergantian terjaga dan tidur.",
 			instance = `Workspace.World.Nest_{gid}.GuardianRig / Guardian_{gid}`,
-			source = "WorldMath.nestHome (8 stud dari gundukan ke arah hub)",
-			params = { groveAngle[i], pGroveR },
+			source = "WorldMath.nestHome (8 stud dari gundukan, 55 derajat di samping arah datang jalur)",
 			shape = { t = "circle", x = home.x, z = home.z, r = 2.5 },
-			anchor = polarGrove(i, -8),
+			anchor = groveAnchor(i),
+			deps = nestDeps,
 			lock = "Mengikuti hutan: seret alas hutan.",
 		})
 		add({
@@ -697,26 +722,45 @@ return function(shared, readSource: (string) -> string)
 			name = `Totem {bn}`,
 			desc = "Tiang penanda hutan liar, berwarna sesuai binatang.",
 			instance = `Workspace.World.Nest_{gid}.Totem`,
-			source = "server/World.luau buildNest",
+			source = "WorldMath.nestProps (sudut alas terlega dari jalur dan patroli)",
 			lock = "Mengikuti hutan: seret alas hutan.",
-			shape = { t = "circle", x = c.x - 10, z = c.z + 10, r = 1 },
-			anchor = polarGrove(i, 0),
-			anchorOff = { -10, 10 },
+			shape = { t = "circle", x = props.totem.x, z = props.totem.z, r = 1 },
+			anchor = groveAnchor(i),
+			deps = nestDeps,
 		})
 		add({
 			id = `path_{gid}`,
 			layer = "hutan",
 			name = `Jalur ke Sarang {bn}`,
-			desc = `Jalur berkelok dari pulau {g.islandIndex} ke hutan; panjang {math.floor(
+			desc = `Jalur berkelok dari {if i == 1 then "awal jejak" else "sarang sebelumnya"} ke hutan; panjang {math.floor(
 				WorldMath.polylineLength(WorldMath.nestPath(L, g)) + 0.5
 			)} stud. Penjaga menyerah bila pencuri terlalu jauh dari sarang.`,
 			instance = "Workspace.Terrain (Cobblestone) + bukit Rock + lentera",
 			source = "WorldMath.nestPath / pathSegments",
-			params = { pBend, pPathW, groveAngle[i], pGroveR },
+			params = { pBend, pPathW },
+			link = {
+				from = if i == 1 then trailAnchor else groveAnchor(i - 1),
+				to = groveAnchor(i),
+				sub = L.groves.padSize / 2 * (if i == 1 then 1 else 2),
+			},
 			shape = { t = "line", pts = pts(WorldMath.nestPath(L, g)), w = L.paths.width },
 			wb = { p = pPathW },
 			deps = nestDeps,
-			lock = "Turunan: berubah saat sudut/radius hutan diubah; tidak diseret langsung.",
+			lock = "Turunan: dihitung ulang saat posisi sarang diterapkan; tidak diseret langsung.",
+		})
+		local chase = GuardianMath.giveUpDistance(gid)
+		add({
+			id = `chase_{gid}`,
+			layer = "hutan",
+			name = `Jarak Kejar Penjaga {bn}`,
+			desc = "Penjaga berhenti mengejar pencuri di luar lingkaran ini (diukur dari gundukan). Uji meminta 0,35 sampai 0,8 x panjang jalur masuk dan naik per tingkat.",
+			instance = "(tak terlihat di permainan)",
+			source = "Data/Nest Guardian.GiveUpDistance / GuardianOverrides",
+			params = { groveChase[i] },
+			shape = { t = "ring", x = c.x, z = c.z, r0 = chase - 1.5, r1 = chase },
+			rb = { r1 = { p = groveChase[i] }, r0 = { p = groveChase[i], add = -1.5 } },
+			anchor = groveAnchor(i),
+			lock = "Mengikuti hutan: seret alas hutan. Ubah jarak lewat angkanya.",
 		})
 		local hills = {}
 		for _, h in WorldMath.hillsAlongPath(L, g) do

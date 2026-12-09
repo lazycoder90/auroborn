@@ -11,8 +11,8 @@ export type Vec2 = { x: number, z: number }
 
 export type Grove = {
 	beastId: string,
-	angleDeg: number, -- sudut pusat hutan liar
-	islandIndex: number, -- pulau asal jalur
+	x: number, -- pusat hutan liar
+	z: number,
 	bendSign: number, -- arah belokan pertama (+1 / -1)
 	color: { number }, -- warna gundukan sarang
 }
@@ -108,36 +108,37 @@ local WorldLayout = {
 	-- Tori (M21): skala menurut Props torii (tiang 3,6 x skala dari pusat); agung = awal jalan peziarah.
 	torii = { scale = 2.2, grandScale = 3.2, postHalfSpan = 3.6 },
 
-	-- Hutan liar: sarang dipindah keluar cincin pulau, dicapai lewat jalur berkelok dari pulau asal.
+	-- Hutan liar ("Jejak Binatang"): sarang berderet ke arah gunung utara di sisi barat poros, urut tingkat buka;
+	-- makin tinggi tingkatnya makin jauh. Jalur berantai: trailStart -> sarang 1 -> sarang 2 -> ...
 	groves = {
-		radius = 215,
 		padSize = 26,
+		trailStart = { x = -21, z = -200 } :: Vec2, -- sisi barat Gate Shrine
 		list = {
 			{
 				beastId = "spirit_chicken",
-				angleDeg = 45,
-				islandIndex = 1,
-				bendSign = 1,
+				x = -205,
+				z = -300,
+				bendSign = -1,
 				color = { 110, 150, 80 },
 			},
 			{
-				beastId = "spirit_crane",
-				angleDeg = 135,
-				islandIndex = 3,
-				bendSign = -1,
-				color = { 110, 170, 160 },
-			},
-			{
 				beastId = "spirit_wolf",
-				angleDeg = 225,
-				islandIndex = 5,
-				bendSign = 1,
+				x = -380,
+				z = -365,
+				bendSign = -1,
 				color = { 110, 120, 150 },
 			},
 			{
+				beastId = "spirit_crane",
+				x = -420,
+				z = -545,
+				bendSign = 1,
+				color = { 110, 170, 160 },
+			},
+			{
 				beastId = "young_dragon",
-				angleDeg = 315,
-				islandIndex = 7,
+				x = -245,
+				z = -655,
 				bendSign = -1,
 				color = { 170, 80, 80 },
 			},
@@ -146,8 +147,8 @@ local WorldLayout = {
 
 	paths = {
 		width = 6,
-		minLength = 60,
-		maxLength = 90,
+		minLength = 165,
+		maxLength = 230,
 		bendOffset = 14, -- simpangan tegak lurus tiap belokan (2 belokan, berlawanan arah)
 		startGap = 1, -- jarak titik awal dari tepi luar bingkai pulau
 		material = "Cobblestone",

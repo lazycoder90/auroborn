@@ -53,6 +53,8 @@ input[type=search], input[type=number] { font: inherit; width: 100%; padding: 5p
 #svg .it.sel { stroke: var(--gold) !important; stroke-width: 3px !important; }
 #svg .it.stale { stroke-dasharray: 5 4; opacity: .35; }
 #svg .it.changed { stroke: var(--gold); stroke-width: 2px; }
+#svg .link { stroke: #ffd166; stroke-width: 2px; stroke-dasharray: 8 5; vector-effect: non-scaling-stroke; pointer-events: none; }
+#svg .linktext { fill: #ffd166; stroke: none; pointer-events: none; }
 #svg .ghost { fill: none; stroke: var(--muted); stroke-dasharray: 3 3; stroke-width: 1px; vector-effect: non-scaling-stroke; pointer-events: none; opacity: .7; }
 #svg .grid line { stroke: var(--line); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 #svg .grid text { fill: var(--muted); font: 10px var(--mono); }
@@ -177,6 +179,14 @@ function render() {
     if (!layerOn[it.layer]) continue;
     const cs = current(it);
     draw(gMap, it, cs, false);
+    // Jalur usang: garis lurus sementara antara dua jangkarnya + panjang lurus (tepi ke tepi).
+    if (cs.stale && it.link) {
+      const a = anchorOf(it.link.from, cur), b = anchorOf(it.link.to, cur);
+      mk("line", { class: "link", x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, gGhost);
+      const len = Math.max(0, Math.hypot(b[0] - a[0], b[1] - a[1]) - (it.link.sub || 0));
+      const t = mk("text", { class: "linktext", x: (a[0] + b[0]) / 2 + 6, y: (a[1] + b[1]) / 2, "font-size": 12 / view.s }, gGhost);
+      t.textContent = `${len.toFixed(0)} stud lurus`;
+    }
   }
   // Bayangan posisi awal bagi item yang sudah digeser.
   for (const it of M.items) {

@@ -5929,8 +5929,12 @@ do
 	check(not overlap, "tidak ada pulau yang tumpang tindih")
 
 	-- Hutan liar dan jalur berkelok.
-	local longest = 0
+	local BeastsD = shared("Data/Beasts")
+	local GMw = shared("GuardianMath")
 	local grovesSeen = {}
+	local prevGrove = nil
+	-- Tata letak lama (cincin r215): pusat sarang ~95,6 stud dari pusat pulau terdekat. Yang baru harus lebih jauh.
+	local OLD_ISLAND_DISTANCE = 95.6
 	for _, grove in L.groves.list do
 		grovesSeen[grove.beastId] = true
 		local gc = WM.groveCenter(L, grove)
@@ -5950,17 +5954,64 @@ do
 				`hutan {grove.beastId} bebas pulau {i}`
 			)
 		end
+		for i = 1, L.islands.count do
+			check(
+				WM.distance(gc, WM.islandCenter(L, i)) > OLD_ISLAND_DISTANCE + 10,
+				`hutan {grove.beastId} lebih jauh dari pulau {i} daripada tata letak lama`
+			)
+		end
+		if prevGrove then
+			local pc = WM.groveCenter(L, prevGrove)
+			local o = { x = 0, z = 0 }
+			check(
+				BeastsD.ById[grove.beastId].unlockTier > BeastsD.ById[prevGrove.beastId].unlockTier,
+				`hutan {grove.beastId} tingkat buka lebih tinggi dari {prevGrove.beastId}`
+			)
+			check(
+				WM.distance(gc, o) > WM.distance(pc, o) and gc.z < pc.z,
+				`hutan {grove.beastId} lebih jauh dari pusat dan lebih ke utara daripada {prevGrove.beastId}`
+			)
+			check(
+				GMw.giveUpDistance(grove.beastId) > GMw.giveUpDistance(prevGrove.beastId),
+				`penjaga {grove.beastId} mengejar lebih jauh daripada {prevGrove.beastId}`
+			)
+		end
 		local path = WM.nestPath(L, grove)
 		local len = WM.polylineLength(path)
-		longest = math.max(longest, len)
+		-- Ruas panjang (>= 150): penjaga hanya mengejar bagian awalnya, tidak sampai sarang sebelumnya.
+		check(
+			GMw.giveUpDistance(grove.beastId) >= 0.35 * len
+				and GMw.giveUpDistance(grove.beastId) <= 0.8 * len,
+			`penjaga {grove.beastId} menyerah di 0,35..0,8 x ruas masuknya ({string.format(
+				"%.1f",
+				len
+			)})`
+		)
 		check(
 			len >= L.paths.minLength and len <= L.paths.maxLength,
 			`jalur {grove.beastId} panjang {string.format("%.1f", len)} dalam [{L.paths.minLength}, {L.paths.maxLength}]`
 		)
-		check(
-			WM.pointInIsland(L, grove.islandIndex, path[1], 3),
-			`awal jalur {grove.beastId} menempel pulau {grove.islandIndex}`
-		)
+		if prevGrove then
+			local pc = WM.groveCenter(L, prevGrove)
+			check(
+				approx(WM.distance(path[1], pc), L.groves.padSize / 2, 0.01)
+					and approx(
+						WM.distance(path[1], gc),
+						WM.distance(pc, gc) - L.groves.padSize / 2,
+						0.01
+					),
+				`awal jalur {grove.beastId} di tepi alas {prevGrove.beastId} yang menghadap sarang ini`
+			)
+		else
+			check(
+				path[1].x == L.groves.trailStart.x and path[1].z == L.groves.trailStart.z,
+				`awal jalur {grove.beastId} di awal jejak`
+			)
+			check(
+				WM.pointOnRoad(L, path[1], 14) or WM.pointInShrine(L, path[1], 6),
+				"awal jejak menempel jalan peziarah / kuil"
+			)
+		end
 		check(
 			WM.distance(path[#path], gc) <= L.groves.padSize / 2 + 0.01,
 			`akhir jalur {grove.beastId} di tepi alas hutan`
@@ -5970,12 +6021,32 @@ do
 				not WM.pointInMoat(L, p, 0) and not WM.pointInHollow(L, p, 0),
 				`titik {k} jalur {grove.beastId} bebas sungai/lubang`
 			)
-			if k > 1 then
+			check(not WM.pointInAnyIsland(L, p, 0), `titik {k} jalur {grove.beastId} bebas pulau`)
+			check(
+				not WM.pointInMountain(L, p, L.paths.width),
+				`titik {k} jalur {grove.beastId} bebas gunung`
+			)
+		end
+		for _, seg in WM.pathSegments(L, grove) do
+			for _, shrine in WM.shrines(L) do
 				check(
-					not WM.pointInAnyIsland(L, p, 0),
-					`titik {k} jalur {grove.beastId} bebas pulau`
+					WM.distanceToSegment({ x = shrine.x, z = shrine.z }, seg.from, seg.to)
+						>= L.pilgrimRoad.shrinePadRadius + L.paths.width / 2,
+					`jalur {grove.beastId} tidak menembus kuil {shrine.id}`
 				)
 			end
+			for i = 1, L.islands.count do
+				check(
+					WM.distanceToSegment(WM.islandCenter(L, i), seg.from, seg.to)
+						>= L.islands.size * 0.7072 + L.paths.width / 2,
+					`jalur {grove.beastId} tidak menembus pulau {i}`
+				)
+			end
+			check(
+				WM.distanceToSegment(L.hollow.center, seg.from, seg.to)
+					>= L.hollow.wallOuterRadius + L.paths.width / 2,
+				`jalur {grove.beastId} tidak menembus dinding lubang Realm`
+			)
 		end
 		for _, hill in WM.hillsAlongPath(L, grove) do
 			local minD = math.huge
@@ -5993,6 +6064,17 @@ do
 				not WM.pointInAnyIsland(L, { x = hill.x, z = hill.z }, hill.radius),
 				`bukit {grove.beastId} bebas pulau`
 			)
+			local hp = { x = hill.x, z = hill.z }
+			check(
+				WM.distance(hp, L.hollow.center) >= L.hollow.wallOuterRadius + hill.radius
+					and not WM.pointInMountain(L, hp, hill.radius),
+				`bukit {grove.beastId} bebas dinding lubang Realm dan gunung`
+			)
+			check(
+				not WM.pointOnRoad(L, hp, hill.radius) and not WM.pointInShrine(L, hp, hill.radius),
+				`bukit {grove.beastId} bebas jalan peziarah dan kuil`
+			)
+			check(WM.insideGround(L, hp, hill.radius), `bukit {grove.beastId} di dalam tanah`)
 		end
 		check(
 			#WM.pathLanterns(L, grove) == L.paths.lanterns,
@@ -6003,13 +6085,37 @@ do
 			WM.distance(path[#path], home) + 2 <= Cfg.NestInteractDistance,
 			`ujung jalur {grove.beastId} dalam jangkauan ambil telur`
 		)
+		check(
+			approx(WM.distance(path[#path], home), 10.66, 0.05),
+			`rumah penjaga {grove.beastId} ~10,7 stud dari ujung jalur (setara tata letak lama)`
+		)
+		local props = WM.nestProps(L, grove)
+		for k, p in { props.totem, props.lamps[1], props.lamps[2] } do
+			check(
+				WM.nestPropClearance(L, grove, p) >= 2 and WM.pointInGrove(L, grove, p, 0),
+				`lampu/totem {k} sarang {grove.beastId} di alas, lega dari jalur dan patroli`
+			)
+		end
+		check(
+			WM.insideGround(L, gc, NestD.Guardian.PatrolRadius + L.groves.padSize),
+			`sarang {grove.beastId} tidak mepet tepi tanah`
+		)
+		prevGrove = grove
 	end
 	for _, beastId in NestD.BeastIds do
 		check(grovesSeen[beastId], `setiap binatang sarang punya hutan liar ({beastId})`)
 	end
+	local pathOps, hillOps = 0, 0
+	for _, op in WM.terrainOps(L) do
+		if op.material == L.paths.material and op.sx == L.paths.width then
+			pathOps += 1
+		elseif op.kind == "ball" and op.material == L.paths.hill.material then
+			hillOps += 1
+		end
+	end
 	check(
-		NestD.Guardian.GiveUpDistance >= 0.8 * longest,
-		`penjaga menyerah >= 0,8 x jalur terpanjang ({string.format("%.1f", longest)})`
+		pathOps == 3 * #L.groves.list and hillOps == 2 * #L.groves.list,
+		`Terrain memuat semua ruas jalur ({pathOps}) dan bukit ({hillOps}) tiap sarang`
 	)
 
 	-- Lubang Realm mengelilingi zona realm; masuk hanya lewat teleport.
@@ -6723,7 +6829,7 @@ do
 	NestD.GuardianOverrides.spirit_chicken = { GiveUpDistance = 55 }
 	check(GM.giveUpDistance("spirit_chicken") == 55, "override GiveUpDistance dipakai")
 	check(
-		GM.giveUpDistance("spirit_wolf") == g.GiveUpDistance,
+		GM.giveUpDistance("spirit_wolf") == NestD.GuardianOverrides.spirit_wolf.GiveUpDistance,
 		"override tidak bocor ke sarang lain"
 	)
 	NestD.GuardianOverrides.spirit_chicken = nil

@@ -1117,13 +1117,15 @@ function buildNest(folder: Folder, grove: WorldLayout.Grove)
 	mound:SetAttribute("BeastId", beastId)
 	mound:SetAttribute("Eggs", 0)
 	mound:SetAttribute("RefillAt", 0)
-	lamp(model, center + Vector3.new(10, 0, 10))
-	lamp(model, center + Vector3.new(-10, 0, -10))
+	local props = WorldMath.nestProps(WorldLayout, grove)
+	for _, p in props.lamps do
+		lamp(model, Vector3.new(p.x, center.Y, p.z))
+	end
 	-- Tiang totem penanda hutan liar.
 	block(
 		"Totem",
 		Vector3.new(1.6, 9, 1.6),
-		CFrame.new(center.X - 10, 4.5, center.Z + 10),
+		CFrame.new(props.totem.x, 4.5, props.totem.z),
 		color:Lerp(Color3.fromRGB(60, 40, 30), 0.5),
 		Enum.Material.Wood,
 		model
