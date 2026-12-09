@@ -162,7 +162,9 @@ return function(shared, readSource: (string) -> string)
 			"WorldLayout",
 			`decor.zones[{i}].count`,
 			z.count,
-			`Jumlah dekor {z.kind}`,
+			if z.aroundGroves
+				then `Jumlah dekor {z.kind} per hutan sarang`
+				else `Jumlah dekor {z.kind}`,
 			{ unit = "buah" }
 		)
 	end
@@ -954,7 +956,15 @@ return function(shared, readSource: (string) -> string)
 			instance = "Workspace.World.Decor",
 			source = zoneIdx and `WorldMath.decorations (zona {kind}) + decor.seed`
 				or "WorldMath.fixedDecorations",
-			params = zoneIdx and { pSeed, zoneParam[zoneIdx] } or nil,
+			params = if zoneIdx
+				then (function()
+					local ps2 = { pSeed }
+					for _, zi in zoneIdx do
+						table.insert(ps2, zoneParam[zi])
+					end
+					return ps2
+				end)()
+				else nil,
 			shape = { t = "dots", pts = ps, r = k[3] },
 			deps = {
 				"WorldLayout.decor",
@@ -970,8 +980,17 @@ return function(shared, readSource: (string) -> string)
 				or "Turunan: ikut jembatan/jalur.",
 		})
 	end
+	-- Satu item per jenis; zona sejenis (sabuk pohon + pohon sekitar sarang) berbagi item, angkanya digabung.
+	local kindZones, kindOrder = {}, {}
 	for i, z in L.decor.zones do
-		decorGroup(z.kind, decos, i)
+		if not kindZones[z.kind] then
+			kindZones[z.kind] = {}
+			table.insert(kindOrder, z.kind)
+		end
+		table.insert(kindZones[z.kind], i)
+	end
+	for _, kind in kindOrder do
+		decorGroup(kind, decos, kindZones[kind])
 	end
 	for _, kind in { "torii", "banner", "lantern" } do
 		decorGroup(kind, fixed, nil)

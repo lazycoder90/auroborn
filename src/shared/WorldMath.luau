@@ -887,14 +887,31 @@ end
 function WorldMath.decorations(L: Layout): { Deco }
 	local rng = SeededRandom.new(L.decor.seed)
 	local out: { Deco } = {}
+	-- Jarak antar-dekorasi sejenis dijaga lintas zona (zona sekitar sarang bisa bersinggungan dengan sabuk pohon).
+	local placedByKind: { [string]: { Vec2 } } = {}
+	local origin = { x = 0, z = 0 }
+	local jobs: { { zone: WorldLayout.DecorZone, center: Vec2 } } = {}
 	for _, zone in L.decor.zones do
-		local placed: { Vec2 } = {}
+		if zone.aroundGroves then
+			for _, grove in L.groves.list do
+				table.insert(jobs, { zone = zone, center = WorldMath.groveCenter(L, grove) })
+			end
+		else
+			table.insert(jobs, { zone = zone, center = origin })
+		end
+	end
+	for _, job in jobs do
+		local zone, center = job.zone, job.center
+		placedByKind[zone.kind] = placedByKind[zone.kind] or {}
+		local placed = placedByKind[zone.kind]
+		local count = 0
 		local attempts = 0
-		while #placed < zone.count and attempts < zone.count * 60 do
+		while count < zone.count and attempts < zone.count * 60 do
 			attempts += 1
 			local r = lerp(zone.rMin, zone.rMax, rng())
 			local a = rng() * 360
-			local p = WorldMath.ringPoint(r, a)
+			local ring = WorldMath.ringPoint(r, a)
+			local p = { x = center.x + ring.x, z = center.z + ring.z }
 			if
 				WorldMath.isReserved(L, p, L.decor.reserveMargin)
 				or not WorldMath.insideGround(L, p, 10)
@@ -912,6 +929,7 @@ function WorldMath.decorations(L: Layout): { Deco }
 				continue
 			end
 			table.insert(placed, p)
+			count += 1
 			table.insert(out, {
 				kind = zone.kind,
 				x = p.x,

@@ -6096,9 +6096,10 @@ do
 				`lampu/totem {k} sarang {grove.beastId} di alas, lega dari jalur dan patroli`
 			)
 		end
+		-- Pencuri yang lari menjauhi penjaga tidak boleh sampai ke tepi dunia sebelum penjaga menyerah.
 		check(
-			WM.insideGround(L, gc, NestD.Guardian.PatrolRadius + L.groves.padSize),
-			`sarang {grove.beastId} tidak mepet tepi tanah`
+			WM.insideGround(L, gc, GMw.giveUpDistance(grove.beastId) + 10),
+			`lingkaran kejar {grove.beastId} di dalam tanah (sisa >= 10 stud)`
 		)
 		prevGrove = grove
 	end
@@ -6204,8 +6205,11 @@ do
 	check(same, "dekorasi deterministik (seed sama = identik)")
 	local counts = {}
 	local reservedHit, spacingHit = false, false
+	local expected = {}
 	for _, zone in L.decor.zones do
 		counts[zone.kind] = 0
+		expected[zone.kind] = (expected[zone.kind] or 0)
+			+ zone.count * (if zone.aroundGroves then #L.groves.list else 1)
 	end
 	for i, d in decos do
 		counts[d.kind] += 1
@@ -6215,10 +6219,12 @@ do
 		for j = i + 1, #decos do
 			local e = decos[j]
 			if e.kind == d.kind then
-				local zoneMin = 0
+				-- Penempatan memeriksa titik baru terhadap semua dekorasi sejenis dengan jarak zonanya sendiri,
+				-- jadi jarak terkecil yang dijamin = minSpacing terkecil di antara zona sejenis.
+				local zoneMin = math.huge
 				for _, zone in L.decor.zones do
 					if zone.kind == d.kind then
-						zoneMin = zone.minSpacing
+						zoneMin = math.min(zoneMin, zone.minSpacing)
 					end
 				end
 				if WM.distance({ x = d.x, z = d.z }, { x = e.x, z = e.z }) < zoneMin then
@@ -6227,8 +6233,19 @@ do
 			end
 		end
 	end
-	for _, zone in L.decor.zones do
-		check(counts[zone.kind] == zone.count, `dekorasi {zone.kind} = {zone.count}`)
+	for kind, n in expected do
+		check(counts[kind] == n, `dekorasi {kind} = {n}`)
+	end
+	-- Hutan liar: setiap sarang dikelilingi pohon (dulu 0 pohon dalam 60 stud di tiga sarang terjauh).
+	for _, grove in L.groves.list do
+		local gc = WM.groveCenter(L, grove)
+		local trees = 0
+		for _, d in decos do
+			if d.kind == "tree" and WM.distance({ x = d.x, z = d.z }, gc) <= 60 then
+				trees += 1
+			end
+		end
+		check(trees >= 12, `hutan {grove.beastId} dikelilingi pohon ({trees} dalam 60 stud)`)
 	end
 	check(
 		not reservedHit,

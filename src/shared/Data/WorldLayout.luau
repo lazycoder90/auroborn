@@ -38,6 +38,8 @@ export type DecorZone = {
 	rMin: number,
 	rMax: number,
 	minSpacing: number,
+	-- true: rMin/rMax diukur dari pusat tiap hutan sarang, dan count berlaku per sarang (bukan dari pusat hub).
+	aroundGroves: boolean?,
 }
 
 local WorldLayout = {
@@ -130,15 +132,15 @@ local WorldLayout = {
 			},
 			{
 				beastId = "spirit_crane",
-				x = -420,
-				z = -545,
+				x = -385,
+				z = -550,
 				bendSign = 1,
 				color = { 110, 170, 160 },
 			},
 			{
 				beastId = "young_dragon",
-				x = -245,
-				z = -655,
+				x = -565,
+				z = -565,
 				bendSign = -1,
 				color = { 170, 80, 80 },
 			},
@@ -238,6 +240,15 @@ local WorldLayout = {
 			{ kind = "rock", count = 60, rMin = 130, rMax = 360, minSpacing = 5 },
 			-- Bunga dikurangi (M23: 80 -> 36) dan dijarangkan agar tidak menutupi aset; radius mengikuti HUB 2x (M21).
 			{ kind = "flower", count = 36, rMin = 118, rMax = 140, minSpacing = 4 },
+			-- Hutan liar: pohon mengelilingi tiap sarang (sarang jauh di luar sabuk pohon r140-330).
+			{
+				kind = "tree",
+				count = 16,
+				rMin = 22,
+				rMax = 60,
+				minSpacing = 8,
+				aroundGroves = true,
+			},
 		} :: { DecorZone },
 		reserveMargin = 4,
 		bannersPerBridge = 2,
