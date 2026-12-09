@@ -54,9 +54,7 @@ Nest.Guardian = {
 -- Penyesuaian per sarang (kunci = beastId, nilai = subset kunci Guardian). Kosong = semua memakai Nest.Guardian.
 Nest.GuardianOverrides = {} :: { [string]: { GiveUpDistance: number? } }
 
-Nest.HatchSlotsBase = 1
-Nest.HatchSlotsExtra = 2 -- mulai tingkat ExtraSlotTier
-Nest.HatchExtraSlotTier = 4
+Nest.HatchSlotsMax = 5 -- altar level 5 (4 slot) + bonus game pass; kapasitas nyata dari Data/Upgrades
 Nest.MaxEggs = 12 -- telur di tas
 Nest.MaxBeasts = 12 -- binatang yang dimiliki
 Nest.BeastTickSeconds = 5 -- Qi binatang diberikan tiap interval ini

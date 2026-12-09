@@ -6,6 +6,7 @@ local AlbumMath = require(script.Parent.AlbumMath)
 local EggMath = require(script.Parent.EggMath)
 local Nest = require(script.Parent.Data.Nest)
 local ProductMath = require(script.Parent.ProductMath)
+local UpgradeMath = require(script.Parent.UpgradeMath)
 
 local EggActions = {}
 
@@ -24,6 +25,7 @@ export type Incubation = {
 export type Data = {
 	album: AlbumMath.State?, -- album koleksi (M15)
 	tier: number,
+	upgrades: { [string]: number }?,
 	monetization: ProductMath.State?,
 	eggs: { Egg },
 	beasts: { BeastItem },
@@ -79,7 +81,10 @@ function EggActions.place(
 	if
 		slot < 1
 		or slot
-			> EggMath.hatchSlots(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
+			> EggMath.hatchSlots(
+				UpgradeMath.level(data, "altar"),
+				ProductMath.hasPass(data.monetization, "ExtraSlots")
+			)
 	then
 		return false, "bad_slot"
 	end
@@ -117,7 +122,7 @@ function EggActions.collect(data: Data, slot: number, now: number): (BeastItem?,
 			if slot >= 1
 					and slot
 						<= EggMath.hatchSlots(
-							data.tier,
+							UpgradeMath.level(data, "altar"),
 							ProductMath.hasPass(data.monetization, "ExtraSlots")
 						)
 				then "empty"

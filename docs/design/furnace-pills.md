@@ -6,7 +6,7 @@
 `panen herbal` -> `tungku (E di pulau sendiri)` -> `seduh (timer server)` -> `ambil` -> `pakai pil` -> Qi -> level -> `Pil Terobosan` -> terobosan. Di Mortal (belum ada tungku) herbal boleh dimakan mentah; terobosan pertama memakai pil awal gratis (M2).
 
 ## Aturan (semua diputuskan server; klien hanya mengirim niat)
-- **Slot**: 0 di tingkat 1, 1 di tingkat 2-3, 2 mulai tingkat 4 (`FurnaceMath.slotCapacity`); game pass "Extra Slots" memberi 2 sejak tingkat 2.
+- **Slot** (M22): 0 di tingkat 1; sejak tingkat 2 menurut level upgrade tungku (`Data/Upgrades`, `FurnaceMath.slotCapacity(tier, level, pass)`): 1/2/2/3/3 untuk level 1-5, pass +1. Level 3 membuka **seduh borongan** (3 herbal sejenis per slot, level 5: 5, waktu x jumlah sehingga tidak ada Qi baru), level 5 menambah kecepatan seduh 20%. `FurnaceBrew(slot, kind, itemKey?, count?)`, `count` nil = 1.
 - **Pil Qi**: `floor(herb.pillQi x size.valueMult x mutasi.valueMult)`; waktu seduh `floor(growSeconds x 0,6 x size.timeMult / kecepatan)`. Kunci kanonik `qi|N`. Menyeduh mengonsumsi 1 herbal.
 - **Makan mentah**: `floor(nilai pil x 0,5)`, hanya tingkat 1 (`RawHerbMaxTier`); tingkat lain `not_allowed`.
 - **Pil Terobosan** (kunci `breakthrough`, maks 1): resep menurut tingkat ASAL: {2: uncommon x3 / 120 dtk, 3: rare x3 / 300 dtk, 4: epic x3 / 900 dtk, 5: legendary x3 / 2700 dtk, 6: legendary x5 / 5400 dtk, 7: mythic x3 / 14400 dtk} (`Data/Furnace.BreakthroughRecipes`; jumlah 3 kecuali tingkat 6 = 5). Cek dulu semua syarat, baru konsumsi (herbal termurah lebih dulu). Tidak bisa diseduh bila sudah memegang (`already_have`) atau sedang menyeduh satu (`already_brewing`).
@@ -20,7 +20,7 @@
 ### Kasus tepi
 | Kasus | Penanganan |
 |---|---|
-| Tungku belum terbuka (tingkat 1) / slot di atas kapasitas | `locked` / `bad_slot`; slot bukan bilangan bulat atau di luar 1..2 `bad_request` |
+| Tungku belum terbuka (tingkat 1) / slot di atas kapasitas | `locked` / `bad_slot`; slot bukan bilangan bulat atau di luar 1..4 `bad_request`; `count` di atas batas level `bad_count` |
 | Slot terisi | `occupied` |
 | Herbal tidak dimiliki / kunci cacat bertipe string / `itemKey` bukan string pada seduh Qi | `no_herb` / `no_herb` (atau `bad_item`) / `bad_request` |
 | Resep tidak ada / herbal tak cukup | `no_recipe` / `not_enough_herbs` |

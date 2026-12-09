@@ -65,7 +65,7 @@ Realms.Tiers = {
 		breakthroughChance = 0.7,
 		failCooldownSeconds = 1800,
 		minGapSeconds = 0,
-		unlocks = "Extra plots and hatch slots",
+		unlocks = "Garden, furnace and altar upgrades (level 3+)",
 	},
 	{
 		id = 5,

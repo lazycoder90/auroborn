@@ -7,6 +7,7 @@ local Nest = require(script.Parent.Data.Nest)
 local Rarities = require(script.Parent.Data.Rarities)
 local Realms = require(script.Parent.Data.Realms)
 local Sizes = require(script.Parent.Data.Sizes)
+local Upgrades = require(script.Parent.Data.Upgrades)
 local WeightedRandom = require(script.Parent.Util.WeightedRandom)
 
 local EggMath = {}
@@ -70,11 +71,14 @@ function EggMath.nestUnlocked(beastId: string, tier: number): boolean
 	return beast ~= nil and Nest.RarityWeights[beastId] ~= nil and tier >= beast.unlockTier
 end
 
--- Jumlah slot altar tetas menurut tingkat.
-function EggMath.hatchSlots(tier: number, extraSlots: boolean?): number
-	return if tier >= Nest.HatchExtraSlotTier or extraSlots == true
-		then Nest.HatchSlotsExtra
-		else Nest.HatchSlotsBase
+-- Jumlah slot altar tetas menurut level upgrade altar (M22) + bonus game pass.
+function EggMath.hatchSlots(altarLevel: number, extraSlots: boolean?): number
+	local levels = Upgrades.get("altar").levels
+	local slots = levels[math.clamp(math.floor(altarLevel), 1, #levels)].capacity
+	if extraSlots == true then
+		slots += Upgrades.PassBonus.altar
+	end
+	return math.min(slots, Nest.HatchSlotsMax)
 end
 
 -- Lama tetas (detik, bulat >= 1): baseHatchSeconds x size.timeMult / kecepatan.

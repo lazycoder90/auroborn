@@ -21,6 +21,7 @@ local InventorySanitize = require(ReplicatedStorage.Shared.InventorySanitize)
 local Policy = require(script.Parent.Policy)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local TableUtil = require(ReplicatedStorage.Shared.Util.TableUtil)
+local UpgradeMath = require(ReplicatedStorage.Shared.UpgradeMath)
 local Template = require(script.Template)
 
 export type Data = Template.Data
@@ -69,7 +70,12 @@ end
 
 -- Migrasi bertahap: tambahkan `if data.dataVersion < N then ... end` saat bentuk data berubah.
 local function migrate(data: Data)
-	-- Versi 1 adalah versi awal; belum ada migrasi.
+	-- v1 -> v2 (M22): level upgrade stasiun. Profil lama diberi level setara kapasitas lama (tier >= 4: 6 petak, 2 slot
+	-- tungku, 2 slot tetas) supaya tidak ada yang kehilangan slot. `reconcile` sudah mengisi {1,1,1}; di sini ditimpa
+	-- hanya bila profil memang v1 (idempoten: menjalankan dua kali = hasil sama).
+	if data.dataVersion < 2 then
+		data.upgrades = UpgradeMath.legacyLevels(data.tier) :: any
+	end
 	-- Jangan menurunkan versi bila data ditulis server yang lebih baru (rollback).
 	data.dataVersion = math.max(data.dataVersion, CURRENT_VERSION)
 end

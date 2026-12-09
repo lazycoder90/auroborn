@@ -675,7 +675,7 @@ local function makeTrail(rig: Rig, layer: any, root: BasePart)
 end
 
 -- Diisi setelah queueRebuild didefinisikan (buildRig dan queueRebuild saling memanggil).
-local queueRebuildRef: (Player) -> () = function() end
+local queueRebuildRef: (Player) -> () = function(_: Player) end
 
 local function buildRig(player: Player)
 	destroyRig(player)

@@ -17,6 +17,7 @@ local Config = require(Shared.Config)
 local EggActions = require(Shared.EggActions)
 local EggMath = require(Shared.EggMath)
 local NestData = require(Shared.Data.Nest)
+local UpgradeMath = require(Shared.UpgradeMath)
 local Remotes = require(Shared.Remotes)
 local Cultivation = require(script.Parent.Cultivation)
 local Limiter = require(script.Parent.Limiter)
@@ -48,7 +49,10 @@ local function sync(player: Player, data: PlayerData.Data)
 	World.syncAltar(
 		player,
 		data.hatchery,
-		EggMath.hatchSlots(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
+		EggMath.hatchSlots(
+			UpgradeMath.level(data, "altar"),
+			ProductMath.hasPass(data.monetization, "ExtraSlots")
+		)
 	)
 	player:SetAttribute("BeastQiPerSecond", EggActions.totalQiPerSecond(data))
 	syncCompanion(player, data)
@@ -100,7 +104,7 @@ local function onPlace(player: Player, eggIndex: unknown, slot: unknown)
 		eggIndex :: number,
 		slot :: number,
 		os.time(),
-		ProductMath.timerSpeed(data.monetization)
+		ProductMath.timerSpeed(data.monetization) * UpgradeMath.speed(data, "altar")
 	)
 	if not ok then
 		return fail(reason or "denied")
@@ -118,11 +122,7 @@ local function onCollect(player: Player, slot: unknown)
 	local function fail(reason: string)
 		notify(player, { action = "hatch_collect", ok = false, reason = reason })
 	end
-	if
-		not isInteger(slot)
-		or (slot :: number) < 0
-		or (slot :: number) > NestData.HatchSlotsExtra
-	then
+	if not isInteger(slot) or (slot :: number) < 0 or (slot :: number) > NestData.HatchSlotsMax then
 		return fail("bad_request")
 	end
 	local data = PlayerData.get(player)
@@ -137,7 +137,7 @@ local function onCollect(player: Player, slot: unknown)
 	local last: EggActions.BeastItem? = nil
 	local first, lastSlot = slot :: number, slot :: number
 	if slot == 0 then
-		first, lastSlot = 1, NestData.HatchSlotsExtra
+		first, lastSlot = 1, NestData.HatchSlotsMax
 	end
 	for s = first, lastSlot do
 		local beast, reason = EggActions.collect(data, s, now)

@@ -6,6 +6,7 @@ local Config = require(script.Parent.Config)
 local Herbs = require(script.Parent.Data.Herbs)
 local Mutations = require(script.Parent.Data.Mutations)
 local Sizes = require(script.Parent.Data.Sizes)
+local Upgrades = require(script.Parent.Data.Upgrades)
 local WeightedRandom = require(script.Parent.Util.WeightedRandom)
 
 local GardenMath = {}
@@ -18,11 +19,12 @@ export type Plot = {
 	mutationId: string?,
 }
 
--- Jumlah petak yang terbuka pada tingkat kultivasi tertentu.
-function GardenMath.plotCapacity(tier: number, extraSlots: boolean?): number
-	local capacity = Config.StartingPlots
-	if tier >= Config.ExtraPlotsTier or extraSlots == true then
-		capacity += Config.ExtraPlots
+-- Jumlah petak terbuka menurut level upgrade petak (M22, Data/Upgrades) + bonus game pass Extra Slots.
+function GardenMath.plotCapacity(gardenLevel: number, extraSlots: boolean?): number
+	local levels = Upgrades.get("garden").levels
+	local capacity = levels[math.clamp(math.floor(gardenLevel), 1, #levels)].capacity
+	if extraSlots == true then
+		capacity += Upgrades.PassBonus.garden
 	end
 	return math.min(capacity, Config.PlotsPerIsland)
 end
