@@ -84,7 +84,7 @@ function Juice.start()
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 	UiScale.attach(gui)
 
-	-- Teks melayang di atas baris aksi HUD (bawah tengah layar).
+	-- Teks melayang di atas hotbar (bawah tengah layar).
 	local floatFrom = UiScaleMath.floatBottom()
 	local function float(text: string, color: Color3)
 		local label = Instance.new("TextLabel")

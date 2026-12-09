@@ -125,7 +125,7 @@ function Toast.start()
 	local frame = UiKit.create("Frame", {
 		Name = "Toasts",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, UiScaleMath.toastY()), -- atas tengah, di bawah garis kartu (M24)
+		Position = UDim2.new(0.5, 0, 0, UiScaleMath.toastY()), -- atas tengah
 		Size = UDim2.fromOffset(UiScaleMath.Hud.toastWidth, UiScaleMath.Hud.toastHeight),
 		BackgroundTransparency = 1,
 	}, gui)

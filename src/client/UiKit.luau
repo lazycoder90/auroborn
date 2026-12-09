@@ -820,7 +820,8 @@ local function menuColumn(gui: ScreenGui): Frame
 			end
 		end
 		column.Size = UDim2.fromOffset(UiScaleMath.menuWidth(), UiScaleMath.menuHeight(count))
-		fit.Scale = UiScaleMath.menuFit(gui.AbsoluteSize.Y / outer, count)
+		fit.Scale =
+			UiScaleMath.menuFit(UiScaleMath.menuAvailable(gui.AbsoluteSize.Y / outer), count)
 	end
 	column.ChildAdded:Connect(function(child)
 		if child:IsA("GuiButton") then

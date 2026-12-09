@@ -135,13 +135,13 @@ function GardenUi.start()
 	)
 	UiScale.attach(gui) -- ponsel: perkecil seluruh antarmuka agar panel muat
 
-	-- Kanan kartu kultivasi (M24): chip Spirit Stone + petunjuk bibit di bawahnya. Bibit terpilih terlihat di hotbar;
+	-- Di bawah kartu kultivasi, kolom kiri: chip Spirit Stone + petunjuk bibit di bawahnya. Bibit terpilih terlihat di hotbar;
 	-- Harvest all di baris aksi (CultivationHud); Bag di kisi menu kanan.
 	local H = UiScaleMath.Hud
 	local stats = UiKit.create("Frame", {
 		Name = "Stats",
-		Position = UDim2.new(0.5, UiScaleMath.chipX(), 0, H.margin),
-		Size = UDim2.fromOffset(H.chipWidth, H.chipHeight + 22),
+		Position = UDim2.new(0, H.margin, H.leftTopScale, UiScaleMath.leftY("chip")),
+		Size = UDim2.fromOffset(H.chipWidth, H.chipBlockHeight),
 		BackgroundTransparency = 1,
 	}, gui)
 	local stonesLabel = UiKit.chip(stats, "◆", Theme.gold, UDim2.fromOffset(0, 0))

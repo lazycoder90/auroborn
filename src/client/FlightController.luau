@@ -213,7 +213,7 @@ function FlightController.start()
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 	UiScale.attach(gui)
 
-	-- Tombol terbang di baris aksi HUD (M24), di kanan Meditate; Up/Down hanya di layar sentuh saat terbang.
+	-- Tombol terbang di baris aksi HUD (M24), di bawah Meditate; Up/Down hanya di layar sentuh saat terbang.
 	local row: Instance = CultivationHud.actionRow or gui
 	local height = UiScaleMath.Hud.actionHeight
 	local flyButton, flyLabel =

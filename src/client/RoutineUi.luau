@@ -34,11 +34,15 @@ function RoutineUi.start()
 	local lastSignature = ""
 	local progressLabels: { { label: TextLabel, mission: Missions.Mission, set: string } } = {}
 
-	-- Pelacak tujuan tutorial (di bawah panel statistik).
+	-- Pelacak tujuan tutorial (kolom kiri, di bawah chip mata uang).
 	local trackerCard = UiKit.card(gui, {
 		Name = "TutorialTracker",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, UiScaleMath.trackerY()),
+		Position = UDim2.new(
+			0,
+			UiScaleMath.Hud.margin,
+			UiScaleMath.Hud.leftTopScale,
+			UiScaleMath.leftY("tracker")
+		),
 		Size = UDim2.fromOffset(UiScaleMath.Hud.cardWidth, UiScaleMath.Hud.trackerHeight),
 		BackgroundColor3 = UiKit.Theme.accent,
 		BackgroundTransparency = 0.6,

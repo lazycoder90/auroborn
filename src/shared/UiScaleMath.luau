@@ -64,10 +64,11 @@ function UiScaleMath.menuFit(availableHeight: number, count: number): number
 	)
 end
 
--- Tata letak HUD (M24), satuan desain. Atas tengah: kartu kultivasi, chip mata uang di kanannya, pelacak lalu
--- toast di bawahnya (kiri atas = jendela chat Roblox, kanan atas = daftar pemain: keduanya menutupi PlayerGui).
--- Bawah tengah, dari bawah ke atas: hotbar, baris aksi (Meditate/Harvest/Fly), teks melayang. Baris aksi di
--- tengah supaya tidak menabrak thumbstick (kiri bawah) dan tombol lompat (kanan bawah) di layar sentuh.
+-- Tata letak HUD, satuan desain (M24; disusun ulang setelah review pemilik 2026-12-09: tengah layar hanya notifikasi).
+-- Kiri: kolom status (kartu kultivasi, chip mata uang, pelacak, banner fenomena) mulai di `leftTopScale` tinggi
+-- layar, yaitu di bawah jendela chat Roblox (kiri atas) dan di atas thumbstick sentuh (kiri bawah).
+-- Kanan: kisi menu di tengah kanan, tumpukan aksi (Harvest/Meditate/Fly) di kanan bawah; di layar sentuh tumpukan
+-- digeser ke kiri tombol lompat. Tengah: antrean toast (atas) dan teks melayang di atas hotbar (bawah).
 UiScaleMath.Hud = {
 	margin = 12,
 	gap = 8,
@@ -75,14 +76,18 @@ UiScaleMath.Hud = {
 	cardHeight = 96,
 	chipWidth = 190,
 	chipHeight = 34,
+	chipBlockHeight = 56, -- chip + baris petunjuk bibit di bawahnya
 	trackerHeight = 58,
 	slot = 46,
 	slotGap = 4,
 	bottom = 16,
 	actionHeight = 48,
+	actionSlots = 3, -- Harvest all, Meditate, Fly: ruang yang dicadangkan di bawah kisi menu
 	toastWidth = 420,
 	toastHeight = 90,
-	bannerHeight = 50,
+	bannerHeight = 64,
+	leftTopScale = 0.32,
+	touchJumpReserve = 180, -- PIKSEL LAYAR (bukan satuan desain): lebar area tombol lompat Roblox di kanan bawah
 }
 
 function UiScaleMath.hotbarWidth(slots: number): number
@@ -90,41 +95,77 @@ function UiScaleMath.hotbarWidth(slots: number): number
 	return slots * H.slot + math.max(0, slots - 1) * H.slotGap
 end
 
--- Y pelacak (tutorial/misi) di bawah kartu kultivasi.
-function UiScaleMath.trackerY(): number
+-- Urutan kolom kiri dari atas. Offset Y tiap bagian relatif terhadap garis `leftTopScale`.
+UiScaleMath.LeftOrder = { "card", "chip", "tracker", "banner" }
+
+local function leftHeight(slot: string): number
 	local H = UiScaleMath.Hud
-	return H.margin + H.cardHeight + H.gap
+	if slot == "card" then
+		return H.cardHeight
+	elseif slot == "chip" then
+		return H.chipBlockHeight
+	elseif slot == "tracker" then
+		return H.trackerHeight
+	elseif slot == "banner" then
+		return H.bannerHeight
+	end
+	error(`[UiScaleMath] bagian kolom kiri '{slot}' tidak dikenal`)
+end
+UiScaleMath.leftHeight = leftHeight
+
+function UiScaleMath.leftY(slot: string): number
+	local y = 0
+	for _, name in UiScaleMath.LeftOrder do
+		if name == slot then
+			return y
+		end
+		y += leftHeight(name) + UiScaleMath.Hud.gap
+	end
+	error(`[UiScaleMath] bagian kolom kiri '{slot}' tidak dikenal`)
 end
 
--- Y banner fenomena (tepat di bawah pelacak). Banner menetap bermenit-menit, jadi ia yang dekat kartu;
--- toast yang sekilas boleh lebih ke tengah (uji Studio M24: banner di bawah toast menutupi karakter).
-function UiScaleMath.bannerY(): number
-	local H = UiScaleMath.Hud
-	return UiScaleMath.trackerY() + H.trackerHeight + H.gap
-end
-
--- Y antrean toast, di bawah banner.
+-- Y antrean toast: atas tengah, satu-satunya penghuni tetap di tengah layar.
 function UiScaleMath.toastY(): number
-	local H = UiScaleMath.Hud
-	return UiScaleMath.bannerY() + H.bannerHeight + H.gap
+	return UiScaleMath.Hud.margin
 end
 
--- X chip mata uang relatif tengah layar (tepat di kanan kartu kultivasi).
-function UiScaleMath.chipX(): number
+-- Tinggi tumpukan aksi vertikal untuk `count` tombol.
+function UiScaleMath.actionStackHeight(count: number): number
 	local H = UiScaleMath.Hud
-	return H.cardWidth / 2 + H.gap
+	if count <= 0 then
+		return 0
+	end
+	return count * H.actionHeight + (count - 1) * H.gap
 end
 
--- Jarak tepi bawah baris aksi dari bawah layar (di atas hotbar).
-function UiScaleMath.actionRowBottom(): number
+-- Jarak tepi kanan tumpukan aksi dari kanan layar (satuan desain). Di layar sentuh memberi ruang tombol lompat,
+-- yang ukurannya piksel layar: dibagi skala UI supaya ruangnya tidak ikut mengecil (audit).
+function UiScaleMath.actionRight(touch: boolean, scale: number): number
 	local H = UiScaleMath.Hud
-	return H.bottom + H.slot + H.gap
+	if not touch then
+		return H.margin
+	end
+	local s = if scale == scale and scale > 0 then scale else 1
+	return H.margin + H.touchJumpReserve / s
 end
 
--- Jarak awal teks melayang (+Qi) dari bawah layar (di atas baris aksi).
+-- Jarak tepi bawah tumpukan aksi dari bawah layar. Di layar sentuh tumpukan bergeser ke kiri dan bisa berada di
+-- atas hotbar, jadi dinaikkan melewatinya (audit: menabrak slot hotbar terakhir di tablet/potret).
+function UiScaleMath.actionBottom(touch: boolean): number
+	local H = UiScaleMath.Hud
+	return if touch then H.bottom + H.slot + H.gap else H.bottom
+end
+
+-- Tinggi yang boleh dipakai kisi menu (terpusat vertikal) supaya tidak menabrak tumpukan aksi di bawahnya.
+function UiScaleMath.menuAvailable(height: number): number
+	local H = UiScaleMath.Hud
+	return height - 2 * (H.bottom + UiScaleMath.actionStackHeight(H.actionSlots) + H.gap)
+end
+
+-- Jarak awal teks melayang (+Qi) dari bawah layar (di atas hotbar).
 function UiScaleMath.floatBottom(): number
 	local H = UiScaleMath.Hud
-	return UiScaleMath.actionRowBottom() + H.actionHeight + H.gap
+	return H.bottom + H.slot + H.gap
 end
 
 return UiScaleMath

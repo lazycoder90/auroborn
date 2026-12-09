@@ -41,6 +41,7 @@ Assets.Textures = {
 	feather = { file = "particles/feather.png", id = "rbxassetid://74939002795535", fallback = "" },
 	bolt = { file = "particles/bolt.png", id = "rbxassetid://117767859736070", fallback = "" },
 	beam = { file = "particles/beam.png", id = "rbxassetid://110769179673764", fallback = "" },
+	chevron = { file = "particles/chevron.png", id = "rbxassetid://78160266528622", fallback = "" }, -- panah petunjuk tutorial
 	crack = { file = "particles/crack.png", id = "rbxassetid://86605498949325", fallback = "" },
 	rune_ring = {
 		file = "particles/rune_ring.png",

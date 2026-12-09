@@ -254,6 +254,14 @@ def _(u, v):
     return math.exp(-(v * v) * 5) * streak
 
 
+@particle("chevron")
+def _(u, v):
+    # Panah petunjuk putus-putus (Beam, TextureMode Static): satu chevron "^" per ubin, sisanya kosong.
+    # Sumbu tegak gambar berjalan sepanjang Beam (uji Studio), jadi ujung chevron menunjuk ke atas gambar.
+    d = abs(-v - (0.4 - 0.75 * abs(u))) - 0.2
+    return fill(max(d, abs(u) - 0.72), 2.0 / 256) * 0.95
+
+
 @particle("crack")
 def _(u, v):
     r = math.hypot(u, v)

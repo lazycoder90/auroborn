@@ -53,12 +53,11 @@ function CultivationHud.start()
 	}, localPlayer:WaitForChild("PlayerGui"))
 	UiScale.attach(gui)
 
-	-- Kartu kultivasi di atas tengah (M24): medali tier + nama tier, level, bar Qi, status, bonus.
+	-- Kartu kultivasi di puncak kolom kiri (M24, dipindah dari tengah setelah review): medali tier + nama tier, level, bar Qi, status, bonus.
 	local H = UiScaleMath.Hud
 	local card = UiKit.card(gui, {
 		Name = "CultivationCard",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, H.margin),
+		Position = UDim2.new(0, H.margin, H.leftTopScale, UiScaleMath.leftY("card")),
 		Size = UDim2.fromOffset(H.cardWidth, H.cardHeight),
 	})
 	local medal = create("Frame", {
@@ -166,21 +165,39 @@ function CultivationHud.start()
 	end
 	refreshBonus()
 
-	-- Baris aksi di tengah bawah, tepat di atas hotbar: aman dari thumbstick dan tombol lompat di layar sentuh.
+	-- Tumpukan aksi di kanan bawah, di bawah kisi menu; di layar sentuh digeser ke kiri tombol lompat.
+	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local actionRow = create("Frame", {
 		Name = "ActionRow",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -UiScaleMath.actionRowBottom()),
-		Size = UDim2.fromOffset(UiScaleMath.hotbarWidth(10), H.actionHeight),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -H.margin, 1, -UiScaleMath.actionBottom(touch)),
+		Size = UDim2.fromOffset(0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
 		BackgroundTransparency = 1,
 	}, gui)
 	create("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		Padding = UDim.new(0, Space.sm),
+		FillDirection = Enum.FillDirection.Vertical,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		Padding = UDim.new(0, H.gap),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, actionRow)
 	CultivationHud.actionRow = actionRow
+	-- Ruang tombol lompat dihitung dari skala UI saat ini (berubah saat layar diputar / pengaturan skala).
+	local responsive = gui:FindFirstChild("ResponsiveScale")
+	local function placeActions()
+		local scale = if responsive and responsive:IsA("UIScale") then responsive.Scale else 1
+		actionRow.Position = UDim2.new(
+			1,
+			-UiScaleMath.actionRight(touch, scale),
+			1,
+			-UiScaleMath.actionBottom(touch)
+		)
+	end
+	if responsive and responsive:IsA("UIScale") then
+		responsive:GetPropertyChangedSignal("Scale"):Connect(placeActions)
+	end
+	placeActions()
 	local meditateButton, meditateLabel = UiKit.actionButton(
 		actionRow,
 		"Meditate",

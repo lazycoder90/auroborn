@@ -37,13 +37,15 @@ function WorldEvents.start()
 	UiScale.attach(gui)
 
 	local banner = Instance.new("TextLabel")
-	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Position = UDim2.new(0.5, 0, 0, UiScaleMath.bannerY()) -- di bawah pelacak, di atas antrean toast
-	banner.Size = UDim2.fromOffset(UiScaleMath.Hud.toastWidth, UiScaleMath.Hud.bannerHeight)
+	-- Dasar kolom kiri (review pemilik: tengah layar hanya untuk notifikasi sekilas).
+	local H = UiScaleMath.Hud
+	banner.Position = UDim2.new(0, H.margin, H.leftTopScale, UiScaleMath.leftY("banner"))
+	banner.Size = UDim2.fromOffset(H.cardWidth, H.bannerHeight)
+	banner.AutomaticSize = Enum.AutomaticSize.Y -- teks fenomena terpanjang butuh 4-5 baris di lebar kolom
 	banner.BackgroundColor3 = Theme.bg
 	banner.BackgroundTransparency = 0.25
 	banner.Font = Enum.Font.GothamBold
-	banner.TextSize = 16
+	banner.TextSize = 13
 	banner.TextColor3 = Theme.text
 	banner.TextWrapped = true
 	banner.Visible = false

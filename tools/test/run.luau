@@ -8503,33 +8503,65 @@ do
 	do
 		local H = USM.Hud
 		local W, Hh = USM.DesignWidth, USM.DesignHeight
+		-- Review pemilik 2026-12-09: tengah layar hanya notifikasi; status di kolom kiri, aksi di kanan bawah.
+		local y, stacked = 0, true
+		for _, slot in USM.LeftOrder do
+			stacked = stacked and USM.leftY(slot) == y
+			y += USM.leftHeight(slot) + H.gap
+		end
 		check(
-			USM.trackerY() >= H.margin + H.cardHeight
-				and USM.bannerY() >= USM.trackerY() + H.trackerHeight
-				and USM.toastY() >= USM.bannerY() + H.bannerHeight,
-			"HUD atas tengah bertumpuk tanpa tumpang: kartu, pelacak, banner, toast"
+			stacked and #USM.LeftOrder == 4 and USM.LeftOrder[1] == "card",
+			"HUD kiri: kartu, chip, pelacak, banner bertumpuk tanpa tumpang, kartu paling atas"
+		)
+		-- Pada lebar desain kolom kiri dan toast berbagi rentang X, jadi pemisahnya vertikal: wadah toast
+		-- (3 entri dalam toastHeight) selesai sebelum kolom kiri mulai.
+		check(
+			USM.toastY() + H.toastHeight + H.gap <= H.leftTopScale * Hh,
+			"HUD kiri: kolom status mulai di bawah wadah toast pada tinggi desain"
 		)
 		check(
-			USM.chipX() >= H.cardWidth / 2 and W / 2 + USM.chipX() + H.chipWidth <= W - H.margin,
-			"HUD: chip mata uang di kanan kartu dan masih di dalam layar desain"
+			H.leftTopScale >= 0.3 and H.leftTopScale * Hh + y - H.gap <= Hh - H.bottom,
+			"HUD kiri: mulai di sepertiga layar dan seluruh kolom muat pada tinggi desain (tinggi chat tidak diuji)"
 		)
 		check(
-			USM.actionRowBottom() >= H.bottom + H.slot
-				and USM.floatBottom() >= USM.actionRowBottom() + H.actionHeight,
-			"HUD: hotbar < baris aksi < teks melayang (dari bawah)"
+			USM.toastY() == H.margin and USM.toastY() + H.toastHeight <= Hh - USM.floatBottom() - 60,
+			"HUD tengah: toast di atas, tidak turun ke teks melayang di atas hotbar"
+		)
+		check(USM.floatBottom() >= H.bottom + H.slot, "HUD: teks melayang mulai di atas hotbar")
+		local stack = USM.actionStackHeight(H.actionSlots)
+		check(
+			stack == 3 * H.actionHeight + 2 * H.gap and USM.actionStackHeight(0) == 0,
+			"tumpukan aksi: tinggi 3 tombol + 2 celah"
 		)
 		check(
-			USM.toastY() + H.toastHeight <= Hh - USM.floatBottom() - 60 and USM.bannerY() <= Hh / 3,
-			"HUD: toast tidak turun ke area teks melayang, banner tetap di sepertiga atas"
+			USM.actionRight(false, 0.6) == H.margin
+				and USM.actionRight(true, 1) * 1 >= 170
+				and USM.actionRight(true, 0.5) * 0.5 >= 170
+				and USM.actionRight(true, 0 / 0) == USM.actionRight(true, 1),
+			"tumpukan aksi: tepi kanan; di sentuh >= 170 piksel layar untuk tombol lompat pada skala berapa pun"
+		)
+		-- Kisi menu terpusat vertikal: setelah menuFit, tepi bawahnya harus di atas tumpukan aksi.
+		for _, height in { Hh, 760, 560 } do
+			local fit = USM.menuFit(USM.menuAvailable(height), 10)
+			local menuBottom = height / 2 + USM.menuHeight(10) * fit / 2
+			check(
+				fit >= USM.MenuMinFit and menuBottom <= height - H.bottom - stack,
+				`kisi menu tidak menabrak tumpukan aksi pada tinggi {height}`
+			)
+		end
+		local hotbarRight = W / 2 + USM.hotbarWidth(10) / 2
+		check(
+			USM.actionBottom(false) == H.bottom and USM.actionBottom(true) >= H.bottom + H.slot,
+			"tumpukan aksi: di sentuh berada di atas hotbar (bisa bergeser ke atasnya)"
+		)
+		check(
+			hotbarRight <= W - USM.actionRight(false, 1) - 170,
+			"tumpukan aksi (lebar ~170) tidak menabrak hotbar pada lebar desain"
 		)
 		check(
 			USM.hotbarWidth(10) == 10 * H.slot + 9 * H.slotGap
 				and USM.hotbarWidth(10) <= W - 2 * (H.margin + USM.menuWidth()),
 			"HUD: hotbar 10 slot muat di antara kisi menu pada lebar desain"
-		)
-		check(
-			(Hh - USM.menuHeight(10)) / 2 >= H.margin + H.chipHeight + 24 + H.gap,
-			"HUD: kisi menu (tengah kanan) tidak menutupi chip mata uang"
 		)
 	end
 	check(
