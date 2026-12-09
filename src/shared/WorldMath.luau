@@ -70,21 +70,27 @@ function WorldMath.distance(a: Vec2, b: Vec2): number
 	return dist(a, b)
 end
 
------------------------------------------------------------------- pulau dan jembatan
+------------------------------------------------------------------ pulau gabungan dan halaman pemain
 
-function WorldMath.islandAngleDeg(L: Layout, index: number): number
-	return (index - 1) * L.islands.angleStepDeg + L.islands.angleOffsetDeg
-end
-
+-- Halaman ke-`index` (1..count) pada kisi: baris demi baris dari utara, kolom dari barat.
 function WorldMath.islandCenter(L: Layout, index: number): Vec2
-	return WorldMath.ringPoint(L.islands.ringRadius, WorldMath.islandAngleDeg(L, index))
+	local cols = #L.islands.columnsX
+	local col = (index - 1) % cols + 1
+	local row = (index - 1) // cols + 1
+	return { x = L.islands.columnsX[col], z = L.islands.rowsZ[row] }
 end
 
--- Koordinat lokal pulau: `out` sejajar arah radial (menjauhi hub, = +Z lokal Part Base), `side` tegak lurus.
+-- Arah hadap halaman (= -Z lokal Part Base, sisi spawn): menuju jalan tengah di streetZ.
+function WorldMath.islandForward(L: Layout, index: number): Vec2
+	local c = WorldMath.islandCenter(L, index)
+	return { x = 0, z = if L.islands.streetZ >= c.z then 1 else -1 }
+end
+
+-- Koordinat lokal halaman: `out` = +Z lokal Part Base (menjauhi jalan), `side` = +X lokal.
 local function islandLocal(L: Layout, index: number, p: Vec2): (number, number)
 	local c = WorldMath.islandCenter(L, index)
-	local a = math.rad(WorldMath.islandAngleDeg(L, index))
-	local ox, oz = math.sin(a), math.cos(a)
+	local f = WorldMath.islandForward(L, index)
+	local ox, oz = -f.x, -f.z
 	local dx, dz = p.x - c.x, p.z - c.z
 	local out = dx * ox + dz * oz
 	local side = dx * oz - dz * ox
@@ -106,38 +112,90 @@ function WorldMath.pointInAnyIsland(L: Layout, p: Vec2, margin: number): boolean
 	return false
 end
 
--- Keempat sudut bingkai pulau (ukuran size + 2 untuk Rim).
+-- Keempat sudut bingkai halaman (ukuran size + 2 untuk Rim).
 function WorldMath.islandCorners(L: Layout, index: number): { Vec2 }
 	local c = WorldMath.islandCenter(L, index)
-	local a = math.rad(WorldMath.islandAngleDeg(L, index))
-	local ox, oz = math.sin(a), math.cos(a)
 	local half = L.islands.size / 2 + 1
 	local corners = {}
 	for _, s in { -1, 1 } do
 		for _, o in { -1, 1 } do
-			table.insert(corners, {
-				x = c.x + s * half * oz + o * half * ox,
-				z = c.z - s * half * ox + o * half * oz,
-			})
+			table.insert(corners, { x = c.x + s * half, z = c.z + o * half })
 		end
 	end
 	return corners
 end
 
--- Jembatan: dari tepi hub ke tepi pulau (persis seperti World.luau lama).
-function WorldMath.bridgeSpan(
-	L: Layout,
-	index: number
-): { from: Vec2, to: Vec2, width: number, angleDeg: number }
-	local angle = WorldMath.islandAngleDeg(L, index)
-	local inner = L.hub.radius
-	local outer = L.islands.ringRadius - L.islands.size / 2
+function WorldMath.pointOnCommons(L: Layout, p: Vec2, margin: number): boolean
+	local c = L.islands.commons
+	return p.x >= c.minX - margin
+		and p.x <= c.maxX + margin
+		and p.z >= c.minZ - margin
+		and p.z <= c.maxZ + margin
+end
+
+function WorldMath.pointInLake(L: Layout, p: Vec2, margin: number): boolean
+	local k = L.lake
+	return p.x >= k.minX - margin
+		and p.x <= k.maxX + margin
+		and p.z >= k.minZ - margin
+		and p.z <= k.maxZ + margin
+end
+
+------------------------------------------------------------------ Tangga Agung
+
+export type StairStep = { z: number, y: number, run: number } -- z = pusat anak tangga, y = puncaknya
+export type StairLanding = { z0: number, z1: number, y: number }
+
+-- Anak tangga dari hub (atas) ke pulau (bawah); bordes tengah menyela tiap `stepsPerFlight` anak tangga.
+function WorldMath.stairSteps(L: Layout): { StairStep }
+	local s = L.grandStair
+	local out = {}
+	local z, y = s.startZ, L.surfaceY
+	for flight = 1, s.flights do
+		for _ = 1, s.stepsPerFlight do
+			y -= s.stepRise
+			table.insert(out, { z = z + s.stepRun / 2, y = y, run = s.stepRun })
+			z += s.stepRun
+		end
+		if flight < s.flights then
+			z += s.landingDepth
+		end
+	end
+	return out
+end
+
+-- Bordes: [1] = bordes atas di tepi hub, sisanya bordes tengah (di antara dua rangkaian anak tangga).
+function WorldMath.stairLandings(L: Layout): { StairLanding }
+	local s = L.grandStair
+	local out = { { z0 = s.topLandingZ, z1 = s.startZ, y = L.surfaceY } }
+	local flightRun = s.stepsPerFlight * s.stepRun
+	for flight = 1, s.flights - 1 do
+		local z0 = s.startZ + flight * flightRun + (flight - 1) * s.landingDepth
+		table.insert(out, {
+			z0 = z0,
+			z1 = z0 + s.landingDepth,
+			y = L.surfaceY - flight * s.stepsPerFlight * s.stepRise,
+		})
+	end
+	return out
+end
+
+-- Ujung bawah tangga (Z) dan tinggi dek yang dicapainya.
+function WorldMath.stairEnd(L: Layout): { z: number, y: number }
+	local s = L.grandStair
 	return {
-		from = WorldMath.ringPoint(inner, angle),
-		to = WorldMath.ringPoint(outer, angle),
-		width = L.islands.bridgeWidth,
-		angleDeg = angle,
+		z = s.startZ + s.flights * s.stepsPerFlight * s.stepRun + (s.flights - 1) * s.landingDepth,
+		y = L.surfaceY - s.flights * s.stepsPerFlight * s.stepRise,
 	}
+end
+
+-- Tapak tangga termasuk dinding samping.
+function WorldMath.pointOnStair(L: Layout, p: Vec2, margin: number): boolean
+	local s = L.grandStair
+	local half = s.width / 2 + s.wallThickness + margin
+	return math.abs(p.x) <= half
+		and p.z >= s.topLandingZ - margin
+		and p.z <= WorldMath.stairEnd(L).z + margin
 end
 
 -- Jarak titik ke ruas garis.
@@ -169,12 +227,10 @@ function WorldMath.pilgrimBridge(
 	}
 end
 
+-- Penyeberangan sungai cincin: jembatan utara dan Tangga Agung (tidak ada yang lain).
 function WorldMath.pointOnBridge(L: Layout, p: Vec2, margin: number): boolean
-	for index = 1, L.islands.count do
-		local span = WorldMath.bridgeSpan(L, index)
-		if distToSegment(p, span.from, span.to) <= span.width / 2 + margin then
-			return true
-		end
+	if WorldMath.pointOnStair(L, p, margin) then
+		return true
 	end
 	local north = WorldMath.pilgrimBridge(L)
 	return distToSegment(p, north.from, north.to) <= north.width / 2 + margin
@@ -187,16 +243,10 @@ function WorldMath.pointInMoat(L: Layout, p: Vec2, margin: number): boolean
 	return r >= L.moat.innerRadius - margin and r <= L.moat.outerRadius + margin
 end
 
--- Ramp keluar air: satu per jembatan (8 pulau + jembatan utara), di samping jembatan (offset sudut), naik ke arah hub.
+-- Ramp keluar air sungai cincin pada sudut `moat.rampAnglesDeg`, naik ke arah hub.
 function WorldMath.moatRamps(L: Layout): { Ramp }
 	local ramps = {}
-	local angles = {}
-	for index = 1, L.islands.count do
-		table.insert(angles, WorldMath.islandAngleDeg(L, index))
-	end
-	table.insert(angles, L.pilgrimRoad.angleDeg)
-	for _, bridgeAngle in angles do
-		local angle = bridgeAngle + L.moat.rampAngleOffsetDeg
+	for _, angle in L.moat.rampAnglesDeg do
 		local p = WorldMath.ringPoint(L.moat.rampMidRadius, angle)
 		table.insert(ramps, { x = p.x, z = p.z, angleDeg = angle })
 	end
@@ -639,7 +689,7 @@ function WorldMath.insideGround(L: Layout, p: Vec2, margin: number): boolean
 	return math.abs(p.x) <= h and math.abs(p.z) <= h
 end
 
--- Apakah titik dekat sesuatu yang bukan tempat dekorasi (hub, sungai, pulau, jembatan, hutan, jalur, lubang, gunung)?
+-- Apakah titik dekat sesuatu yang bukan tempat dekorasi (hub, sungai, danau pulau, tangga, jembatan, hutan, jalur, lubang, gunung)?
 function WorldMath.isReserved(L: Layout, p: Vec2, margin: number): boolean
 	if dist(p, { x = 0, z = 0 }) <= L.hub.radius + margin then
 		return true
@@ -647,7 +697,8 @@ function WorldMath.isReserved(L: Layout, p: Vec2, margin: number): boolean
 	if WorldMath.pointInMoat(L, p, margin) then
 		return true
 	end
-	if WorldMath.pointInAnyIsland(L, p, margin) or WorldMath.pointOnBridge(L, p, margin) then
+	-- Danau mencakup dek pulau gabungan dan semua halaman.
+	if WorldMath.pointInLake(L, p, margin) or WorldMath.pointOnBridge(L, p, margin) then
 		return true
 	end
 	for _, grove in L.groves.list do
@@ -743,6 +794,70 @@ function WorldMath.terrainOps(L: Layout): { TerrainOp }
 			rotDeg = ramp.angleDeg + 180, -- sisi tinggi (+Z lokal) menghadap hub
 		})
 	end
+
+	-- 2b. Danau pulau gabungan: gali (sampai di atas permukaan agar tak tersisa tutup), dasar pasir, air.
+	local k = L.lake
+	local lakeX, lakeZ = (k.minX + k.maxX) / 2, (k.minZ + k.maxZ) / 2
+	local lakeSx, lakeSz = k.maxX - k.minX, k.maxZ - k.minZ
+	local lakeTop = top + 6
+	push({
+		kind = "block",
+		material = "Air",
+		x = lakeX,
+		y = (k.floorY + lakeTop) / 2,
+		z = lakeZ,
+		sx = lakeSx,
+		sy = lakeTop - k.floorY,
+		sz = lakeSz,
+	})
+	push({
+		kind = "block",
+		material = k.floorMaterial,
+		x = lakeX,
+		y = k.floorY + 0.5,
+		z = lakeZ,
+		sx = lakeSx,
+		sy = 1,
+		sz = lakeSz,
+	})
+	push({
+		kind = "block",
+		material = "Water",
+		x = lakeX,
+		y = (k.floorY + 1 + k.waterTopY) / 2,
+		z = lakeZ,
+		sx = lakeSx,
+		sy = k.waterTopY - (k.floorY + 1),
+		sz = lakeSz,
+	})
+
+	-- 2c. Galian Tangga Agung: lorong udara dari tepi hub sampai danau (memotong pilar hub, sungai, tanggul).
+	-- Badan tangga (Part pejal, server/World) mengisi lorong ini.
+	local st = L.grandStair
+	local cutZ0, cutZ1 = L.hub.radius, k.minZ + 2
+	push({
+		kind = "block",
+		material = "Air",
+		x = 0,
+		y = (st.baseY + lakeTop) / 2,
+		z = (cutZ0 + cutZ1) / 2,
+		sx = st.width + 2 * st.wallThickness,
+		sy = lakeTop - st.baseY,
+		sz = cutZ1 - cutZ0,
+	})
+
+	-- Bordes atas bertumpu di lantai hub: kosongkan Terrain di atasnya saja (lantai hub dan pilarnya tetap), supaya
+	-- bordes dan kaki paifang tidak tertimbun dan tanah hub melandai ke bordes.
+	push({
+		kind = "block",
+		material = "Air",
+		x = 0,
+		y = (L.surfaceY + lakeTop) / 2,
+		z = (st.topLandingZ + cutZ0) / 2,
+		sx = st.width + 2 * st.wallThickness,
+		sy = lakeTop - L.surfaceY,
+		sz = cutZ0 - st.topLandingZ,
+	})
 
 	-- 3. Jalur hutan liar dan bukit.
 	for _, grove in L.groves.list do
@@ -942,33 +1057,11 @@ function WorldMath.decorations(L: Layout): { Deco }
 	return out
 end
 
--- Dekorasi tetap: torii di kedua ujung tiap jembatan (hub sisi hub, pulau di atas pulau; skala `L.torii.scale`),
--- spanduk di sepanjang jembatan, tori agung di jembatan utara, lentera jalur dan jalan peziarah.
+-- Dekorasi tetap: tori agung di jembatan utara, lentera jalur sarang dan jalan peziarah. (Hiasan Tangga Agung
+-- dibangun bersama tangganya di server/World.)
 function WorldMath.fixedDecorations(L: Layout): { Deco }
 	local out: { Deco } = {}
 	local toriiOffset = 2.5
-	for index = 1, L.islands.count do
-		local span = WorldMath.bridgeSpan(L, index)
-		local a = span.angleDeg
-		for _, r in
-			{
-				L.hub.radius - toriiOffset,
-				L.islands.ringRadius - L.islands.size / 2 + toriiOffset,
-			}
-		do
-			local p = WorldMath.ringPoint(r, a)
-			table.insert(
-				out,
-				{ kind = "torii", x = p.x, z = p.z, rotDeg = a, scale = L.torii.scale }
-			)
-		end
-		for k = 1, L.decor.bannersPerBridge do
-			local t = k / (L.decor.bannersPerBridge + 1)
-			local r = lerp(L.hub.radius, L.islands.ringRadius - L.islands.size / 2, t)
-			local p = WorldMath.ringPoint(r, a)
-			table.insert(out, { kind = "banner", x = p.x, z = p.z, rotDeg = a, scale = 1 })
-		end
-	end
 	local gp = WorldMath.ringPoint(L.hub.radius - toriiOffset, L.pilgrimRoad.angleDeg)
 	table.insert(out, {
 		kind = "torii",

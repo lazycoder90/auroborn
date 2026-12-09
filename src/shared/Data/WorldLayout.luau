@@ -5,7 +5,8 @@
 -- `server/World` mengubahnya menjadi Terrain dan Part.
 --
 -- Lapisan tinggi (Y): permukaan Terrain tanah = terrainTopY (sedikit di bawah 0); semua Part gameplay
--- (Base pulau, Hub, jembatan, petak) tetap berpuncak di surfaceY = 0, jadi tertanam ±0,5 stud tanpa celah.
+-- (Hub, jembatan utara) berpuncak di surfaceY = 0, jadi tertanam ±0,5 stud tanpa celah. Pulau gabungan di
+-- selatan lebih rendah (islands.deckY) dan seluruhnya dari Part; satu-satunya penghubung ke hub = Tangga Agung.
 
 export type Vec2 = { x: number, z: number }
 
@@ -48,7 +49,8 @@ local WorldLayout = {
 
 	-- Grass dengan `Terrain.Decoration = false` di place: tekstur rumput tanpa helai 3D (permintaan pemilik).
 	-- LeafyGrass (M23) ditolak setelah dilihat di Studio: penuh bintik daun cokelat-merah.
-	ground = { halfSize = 700, depth = 16, material = "Grass" },
+	-- depth 24: dasar danau pulau (lake.floorY) harus masih di dalam blok tanah.
+	ground = { halfSize = 700, depth = 24, material = "Grass" },
 
 	-- Hub (M21): inti r<35 tetap (kios, lapak, gazebo King, Vein, lintasan, gerbang Realm); cincin r35-70 = ruang event.
 	hub = {
@@ -59,24 +61,26 @@ local WorldLayout = {
 		stand = { x = 0, z = 14 },
 		gazebo = { x = 0, z = 0, radius = 9, postHeight = 12 },
 		spawn = { x = 0, z = 9 },
-		-- Panggung event dan lahan kosong bertanda; bangunan lain di poros tengah antar-jembatan (tanpa menutup jembatan).
-		eventStage = { prop = "EventStage", angleDeg = 0, radius = 54 } :: HubBuilding,
+		-- Panggung event dan lahan kosong bertanda. Poros selatan (0) = mulut Tangga Agung dan poros utara (180) =
+		-- jembatan peziarah harus tetap terbuka: panggung di timur (90).
+		eventStage = { prop = "EventStage", angleDeg = 90, radius = 54 } :: HubBuilding,
 		eventLots = {
 			size = 16,
 			radius = 57,
-			anglesDeg = { 45, 90, 135, 225, 270, 315 },
+			anglesDeg = { 45, 135, 225, 270, 315 },
 		},
 		buildings = {
 			{ prop = "FestivalStall", angleDeg = 45, radius = 40 },
 			{ prop = "FestivalStall", angleDeg = 135, radius = 40 },
 			{ prop = "FestivalStall", angleDeg = 225, radius = 40 },
 			{ prop = "FestivalStall", angleDeg = 315, radius = 40 },
-			{ prop = "NoticeBoard", angleDeg = 90, radius = 40 },
+			{ prop = "NoticeBoard", angleDeg = 67.5, radius = 40 },
 			{ prop = "NoticeBoard", angleDeg = 270, radius = 40 },
 		} :: { HubBuilding },
 	},
 
-	-- Sungai cincin antara hub dan pulau: hanya jembatan yang menyeberang. Pemain yang jatuh berenang ke ramp.
+	-- Sungai cincin mengelilingi hub: hanya jembatan utara dan Tangga Agung yang menyeberang. Pemain yang jatuh
+	-- berenang ke ramp.
 	moat = {
 		innerRadius = 76,
 		outerRadius = 116,
@@ -86,19 +90,28 @@ local WorldLayout = {
 		rampWidth = 10,
 		rampRun = 20, -- panjang radial ramp
 		rampBottomY = -10, -- ujung bawah ramp di bawah permukaan air
-		rampAngleOffsetDeg = 12, -- di samping jembatan, tidak di bawahnya
+		rampAnglesDeg = { 45, 135, 192, 225, 315 }, -- tidak di bawah jembatan utara (180) atau tangga (0)
 		rampMidRadius = 86,
 	},
 
-	-- angleOffsetDeg: cincin diputar 22,5 derajat supaya poros utara (180) kosong untuk jalan peziarah.
+	-- Pulau gabungan (selatan hub, +Z): satu dek besar `commons` setinggi deckY berisi 8 "halaman" pemain
+	-- (model Island_N, 56x56, isi lokal sama seperti pulau lama) dalam kisi kolom x baris. Sisi -Z lokal tiap
+	-- halaman (tempat spawn) menghadap jalan tengah timur-barat di streetZ.
 	islands = {
 		count = 8,
-		ringRadius = 150,
 		size = 56,
-		angleStepDeg = 45,
-		angleOffsetDeg = 22.5,
-		bridgeWidth = 12,
-		-- Bedeng tunggal (M21): pusat bedeng 4x4 pada koordinat lokal pulau (-Z menghadap hub); tahap kecil
+		deckY = -12, -- puncak Base halaman; harus = -(tinggi total Tangga Agung)
+		columnsX = { -100, -36, 36, 100 },
+		rowsZ = { 186, 258 },
+		streetZ = 222,
+		commons = { minX = -134, maxX = 134, minZ = 134, maxZ = 290, drop = 0.2, thickness = 6 },
+		streetLamps = {
+			{ x = -9, z = 150 },
+			{ x = 9, z = 150 },
+			{ x = -66, z = 216 },
+			{ x = 66, z = 216 },
+		} :: { Vec2 },
+		-- Bedeng tunggal (M21): pusat bedeng 4x4 pada koordinat lokal halaman (-Z menghadap jalan); tahap kecil
 		-- tumbuh dari sel pertama di depan-kiri sehingga slot tidak berpindah.
 		plotBedCenterZ = -2,
 		spawnZ = -22,
@@ -107,8 +120,46 @@ local WorldLayout = {
 		altar = { x = 21.5, z = 21.5, half = 3.5 },
 	},
 
-	-- Tori (M21): skala menurut Props torii (tiang 3,6 x skala dari pusat); agung = awal jalan peziarah.
-	torii = { scale = 2.2, grandScale = 3.2, postHalfSpan = 3.6 },
+	-- Danau di sekeliling pulau gabungan: cekungan Terrain lebih rendah dari sungai cincin; tanah di antara
+	-- keduanya (tanggul) tidak digali. `ramps` = WedgePart dari tepi dek turun ke air (jalan keluar perenang).
+	lake = {
+		minX = -160,
+		maxX = 160,
+		minZ = 126,
+		maxZ = 316,
+		floorY = -18, -- di dalam blok tanah dan di atas Flight.MinY
+		waterTopY = -14,
+		floorMaterial = "Sand",
+		rampWidth = 12,
+		rampRun = 12,
+		rampDepth = 5, -- ujung bawah ramp sekian stud di bawah dek (di bawah permukaan air)
+		ramps = { { x = -134, z = 222, dirX = -1 }, { x = 134, z = 222, dirX = 1 } },
+	},
+
+	-- Tangga Agung (gaya Tiongkok): satu-satunya jalan hub <-> pulau. Lurus di poros selatan (x = 0, arah +Z):
+	-- bordes atas di tepi hub -> anak tangga -> bordes tengah (paviliun) -> anak tangga -> dek pulau.
+	-- Badan tangga pejal sampai baseY (menutup galian Terrain `cut` dan memotong sungai cincin).
+	grandStair = {
+		width = 24,
+		topLandingZ = 64, -- bordes atas dari sini sampai startZ (paifang berdiri di atasnya)
+		startZ = 74,
+		stepRise = 0.5,
+		stepRun = 2,
+		stepsPerFlight = 12,
+		flights = 2,
+		landingDepth = 12,
+		baseY = -17,
+		wallThickness = 1.5,
+		wallHeight = 1.6,
+		lanternEvery = 4, -- tiang lentera tiap sekian anak tangga
+		-- Ruas tangga yang memotong tanggul (dari tepi luar sungai sampai danau): dinding penahan setinggi tanah +
+		-- penghalang tak terlihat di atasnya, supaya tanggul bukan jalan pintas masuk/keluar tangga.
+		damWallTopY = 2.5,
+		damBarrierHeight = 10,
+	},
+
+	-- Tori agung (M21) = awal jalan peziarah; tiang 3,6 x skala dari pusat.
+	torii = { grandScale = 3.2, postHalfSpan = 3.6 },
 
 	-- Hutan liar ("Jejak Binatang"): sarang berderet ke arah gunung utara di sisi barat poros, urut tingkat buka;
 	-- makin tinggi tingkatnya makin jauh. Jalur berantai: trailStart -> sarang 1 -> sarang 2 -> ...
@@ -231,7 +282,6 @@ local WorldLayout = {
 			rock = 1,
 			flower = 1,
 			torii = 4,
-			banner = 2,
 			lantern = 3,
 			pavilion = 9,
 		},
@@ -251,8 +301,7 @@ local WorldLayout = {
 			},
 		} :: { DecorZone },
 		reserveMargin = 4,
-		bannersPerBridge = 2,
-		pavilions = 2, -- gazebo hub + paviliun Puncak
+		pavilions = 4, -- gazebo hub + paviliun Puncak + 2 paviliun bordes Tangga Agung
 	},
 
 	materials = {

@@ -842,6 +842,234 @@ Props.Shrine = {
 	},
 } :: Prop
 
+-- Paifang Tangga Agung (gerbang 4 tiang, 3 atap; sumbu lintasan = z, lebar di x). Bukaan tengah 9, samping 5,5.
+local ROOF = P.pavilionRoof
+local STONE = P.pavilionFloor
+local function gatePost(name: string, x: number, height: number): { Part }
+	return {
+		{
+			name = name,
+			size = { 1.4, height, 1.4 },
+			offset = { x, height / 2, 0 },
+			color = P.torii,
+			material = "Wood",
+			collide = true,
+		},
+		{
+			name = name .. "Base",
+			size = { 2.4, 1.6, 2.4 },
+			offset = { x, 0.8, 0 },
+			color = STONE,
+			material = "Marble",
+			collide = true,
+		},
+	}
+end
+local function gateRoof(name: string, x: number, y: number, width: number): { Part }
+	return {
+		{
+			name = name .. "Eave",
+			size = { width, 0.6, 5.4 },
+			offset = { x, y, 0 },
+			color = ROOF,
+			material = "Fabric",
+		},
+		{
+			name = name .. "Upper",
+			size = { width * 0.72, 0.6, 3.4 },
+			offset = { x, y + 0.8, 0 },
+			color = ROOF,
+			material = "Fabric",
+		},
+		{
+			name = name .. "Ridge",
+			size = { width * 0.76, 0.35, 0.7 },
+			offset = { x, y + 1.3, 0 },
+			color = GOLD,
+			material = "Metal",
+		},
+	}
+end
+
+Props.Paifang = {
+	main = "Paifang",
+	parts = concat(
+		gatePost("Paifang", -4.5, 14),
+		gatePost("PostInnerR", 4.5, 14),
+		gatePost("PostOuterL", -10.8, 10.5),
+		gatePost("PostOuterR", 10.8, 10.5),
+		{
+			{
+				name = "BeamCenter",
+				size = { 10.4, 1.1, 1 },
+				offset = { 0, 12.6, 0 },
+				color = P.torii,
+				material = "Wood",
+			},
+			{
+				name = "BeamCenterLow",
+				size = { 10.4, 0.7, 0.8 },
+				offset = { 0, 10.4, 0 },
+				color = { 40, 70, 120 },
+				material = "Wood",
+			},
+			{
+				name = "Plaque",
+				size = { 5, 1.5, 0.5 },
+				offset = { 0, 11.5, 0 },
+				color = { 26, 34, 64 },
+				material = "SmoothPlastic",
+			},
+			{
+				name = "PlaqueFrame",
+				size = { 5.4, 1.9, 0.3 },
+				offset = { 0, 11.5, 0 },
+				color = GOLD,
+				material = "Metal",
+			},
+			{
+				name = "BeamL",
+				size = { 6.3, 0.9, 0.9 },
+				offset = { -7.65, 9.4, 0 },
+				color = P.torii,
+				material = "Wood",
+			},
+			{
+				name = "BeamR",
+				size = { 6.3, 0.9, 0.9 },
+				offset = { 7.65, 9.4, 0 },
+				color = P.torii,
+				material = "Wood",
+			},
+		},
+		gateRoof("RoofCenter", 0, 14.3, 13),
+		gateRoof("RoofL", -8.6, 10.8, 8),
+		gateRoof("RoofR", 8.6, 10.8, 8),
+		{
+			{
+				name = "Finial",
+				shape = "Ball",
+				size = { 1.2, 1.2, 1.2 },
+				offset = { 0, 16.3, 0 },
+				color = P.finial,
+				material = "Neon",
+			},
+		}
+	),
+} :: Prop
+
+-- Singa batu penjaga kaki tangga (primitif; +z = depan).
+Props.StoneLion = {
+	main = "StoneLion",
+	parts = {
+		{
+			name = "StoneLion",
+			size = { 3.4, 1.6, 4.4 },
+			offset = { 0, 0.8, 0 },
+			color = STONE,
+			material = "Marble",
+			collide = true,
+		},
+		{
+			name = "Body",
+			size = { 2.2, 2.6, 3 },
+			offset = { 0, 2.9, -0.3 },
+			rot = { -18, 0, 0 },
+			color = { 176, 172, 164 },
+			material = "Slate",
+			collide = true,
+		},
+		{
+			name = "Head",
+			shape = "Ball",
+			size = { 2.4, 2.4, 2.4 },
+			offset = { 0, 4.9, 0.7 },
+			color = { 176, 172, 164 },
+			material = "Slate",
+		},
+		{
+			name = "Mane",
+			shape = "Ball",
+			size = { 2.9, 2.6, 2 },
+			offset = { 0, 4.8, 0 },
+			color = { 150, 146, 138 },
+			material = "Slate",
+		},
+		{
+			name = "Tail",
+			shape = "Ball",
+			size = { 1, 1.4, 1 },
+			offset = { 0, 2.6, -1.9 },
+			color = { 150, 146, 138 },
+			material = "Slate",
+		},
+		{
+			name = "Orb",
+			shape = "Ball",
+			size = { 1, 1, 1 },
+			offset = { 0.7, 2.1, 1.6 },
+			color = GOLD,
+			material = "Metal",
+		},
+	},
+} :: Prop
+
+-- Pembakar dupa perunggu di plaza kaki tangga.
+Props.IncenseBurner = {
+	main = "IncenseBurner",
+	parts = {
+		{
+			name = "IncenseBurner",
+			shape = "Cylinder",
+			size = { 2.2, 2.6, 2.6 },
+			offset = { 0, 1.9, 0 },
+			rot = { 0, 0, 90 },
+			color = { 128, 96, 52 },
+			material = "Metal",
+			collide = true,
+		},
+		{
+			name = "Foot",
+			shape = "Cylinder",
+			size = { 0.8, 1.6, 1.6 },
+			offset = { 0, 0.4, 0 },
+			rot = { 0, 0, 90 },
+			color = IRON,
+			material = "Metal",
+			collide = true,
+		},
+		{
+			name = "HandleL",
+			size = { 0.4, 1.4, 0.4 },
+			offset = { -1.5, 3.2, 0 },
+			color = GOLD,
+			material = "Metal",
+		},
+		{
+			name = "HandleR",
+			size = { 0.4, 1.4, 0.4 },
+			offset = { 1.5, 3.2, 0 },
+			color = GOLD,
+			material = "Metal",
+		},
+		{
+			name = "Lid",
+			size = { 3.2, 0.3, 3.2 },
+			offset = { 0, 3.15, 0 },
+			color = GOLD,
+			material = "Metal",
+		},
+		{
+			name = "Ember",
+			shape = "Ball",
+			size = { 0.9, 0.9, 0.9 },
+			offset = { 0, 3.6, 0 },
+			color = EMBER,
+			material = "Neon",
+		},
+	},
+} :: Prop
+
 Props.List = {
 	"ShopKiosk",
 	"SellStand",
@@ -852,6 +1080,9 @@ Props.List = {
 	"NoticeBoard",
 	"FestivalStall",
 	"Shrine",
+	"Paifang",
+	"StoneLion",
+	"IncenseBurner",
 }
 
 function Props.get(id: string): Prop

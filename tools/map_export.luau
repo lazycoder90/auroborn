@@ -61,27 +61,20 @@ return function(shared, readSource: (string) -> string)
 	local PIN =
 		"Dikunci tes (tools/test/run.luau) dan dipakai onOwnIsland, jarak panen 48, jalan peziarah, tata letak hub M21; ubah hanya lewat keputusan desain."
 	local pHub = P("WorldLayout", "hub.radius", L.hub.radius, "Radius hub", { lock = PIN })
-	local pRing = P(
+	local pDeck = P(
 		"WorldLayout",
-		"islands.ringRadius",
-		L.islands.ringRadius,
-		"Radius cincin pulau",
-		{ lock = PIN }
+		"islands.deckY",
+		L.islands.deckY,
+		"Tinggi dek pulau gabungan (Y)",
+		{ lock = "Harus = -(tinggi total Tangga Agung); dijaga tes." }
 	)
-	local pSize = P("WorldLayout", "islands.size", L.islands.size, "Sisi pulau", { lock = PIN })
+	local pSize = P("WorldLayout", "islands.size", L.islands.size, "Sisi halaman", { lock = PIN })
 	P(
 		"WorldLayout",
 		"islands.count",
 		L.islands.count,
-		"Jumlah pulau",
+		"Jumlah halaman",
 		{ unit = "buah", lock = "Harus sama dengan Config.MaxPlayers (tes)." }
-	)
-	P(
-		"WorldLayout",
-		"islands.angleStepDeg",
-		L.islands.angleStepDeg,
-		"Langkah sudut pulau",
-		{ unit = "derajat", lock = PIN }
 	)
 	local pMoatIn = P(
 		"WorldLayout",
@@ -215,7 +208,7 @@ return function(shared, readSource: (string) -> string)
 		id = "moat",
 		layer = "dasar",
 		name = "Sungai Cincin",
-		desc = "Air antara hub dan pulau; hanya jembatan yang menyeberang. Pemain yang jatuh berenang ke ramp.",
+		desc = "Air mengelilingi hub; hanya jembatan utara dan Tangga Agung yang menyeberang. Pemain yang jatuh berenang ke ramp.",
 		instance = "Workspace.Terrain (Water, dasar Sand)",
 		source = "WorldLayout.moat",
 		params = { pMoatIn, pMoatOut },
@@ -367,7 +360,7 @@ return function(shared, readSource: (string) -> string)
 		drag = { xy = { x = pGx, z = pGz } },
 	})
 
-	-- Ruang event hub (M21): panggung, bangunan, 6 lahan kosong.
+	-- Ruang event hub (M21): panggung, bangunan, 5 lahan kosong.
 	expect(WORLD, "WorldMath.eventLotPoints")
 	local function hubBuilding(id, name, desc, inst, b, w, d)
 		local p = WorldMath.hubBuildingPoint(b)
@@ -460,7 +453,87 @@ return function(shared, readSource: (string) -> string)
 		})
 	end
 
-	-- Pulau (8): isi dalam kerangka lokal pulau, sumbu lokal x = u, z = v (v menjauh dari hub).
+	-- Pulau gabungan: dek, danau, Tangga Agung, ramp danau.
+	expect(WORLD, "buildCommons(root)")
+	expect(WORLD, "buildGrandStair(root)")
+	do
+		local K, C, S = L.lake, L.islands.commons, L.grandStair
+		local foot = WorldMath.stairEnd(L)
+		local function box(minX, maxX, minZ, maxZ)
+			return rectPts((minX + maxX) / 2, (minZ + maxZ) / 2, maxX - minX, maxZ - minZ, 0)
+		end
+		add({
+			id = "lake",
+			layer = "dasar",
+			name = "Danau Pulau",
+			desc = `Cekungan air di selatan hub (air Y {K.waterTopY}, dasar Y {K.floorY}), lebih rendah dari sungai cincin; tanah di antaranya menjadi tanggul.`,
+			instance = "Workspace.Terrain (air)",
+			source = "WorldLayout.lake -> WorldMath.terrainOps",
+			lock = PIN,
+			shape = { t = "poly", pts = box(K.minX, K.maxX, K.minZ, K.maxZ) },
+		})
+		add({
+			id = "commons",
+			layer = "pulau",
+			name = "Pulau Gabungan (dek)",
+			desc = `Satu pulau untuk semua pemain, {-L.islands.deckY} stud di bawah hub. Berisi {L.islands.count} halaman, jalan tengah timur-barat, dan jalan dari kaki tangga.`,
+			instance = "Workspace.World.Commons.Commons",
+			source = "WorldLayout.islands.commons -> server/World.luau buildCommons",
+			params = { pDeck },
+			lock = PIN,
+			shape = { t = "poly", pts = box(C.minX, C.maxX, C.minZ, C.maxZ) },
+		})
+		local halfW = S.width / 2 + S.wallThickness
+		add({
+			id = "grand_stair",
+			layer = "pulau",
+			name = "Tangga Agung",
+			desc = `Satu-satunya jalan hub <-> pulau: {#WorldMath.stairSteps(L)} anak tangga batu selebar {S.width} stud, paifang di bordes atas, paviliun di bordes tengah, lentera merah, singa batu dan pembakar dupa di kaki.`,
+			instance = "Workspace.World.GrandStair (Model; Step, Landing, Wall, Paifang, StairPavilion)",
+			source = "WorldLayout.grandStair -> WorldMath.stairSteps -> server/World.luau buildGrandStair",
+			params = { pHub, pDeck },
+			lock = PIN,
+			shape = { t = "poly", pts = box(-halfW, halfW, S.topLandingZ, foot.z) },
+		})
+		for i, landing in WorldMath.stairLandings(L) do
+			add({
+				id = `stair_landing_{i}`,
+				layer = "pulau",
+				name = if i == 1
+					then "Bordes Atas (Paifang)"
+					else `Bordes Tengah {i - 1} (Paviliun)`,
+				desc = `Bordes tangga di Y {landing.y}.`,
+				instance = "Workspace.World.GrandStair",
+				source = "WorldMath.stairLandings",
+				lock = PIN,
+				shape = { t = "poly", pts = box(-S.width / 2, S.width / 2, landing.z0, landing.z1) },
+			})
+		end
+		for i, ramp in K.ramps do
+			local x0 = ramp.x
+			local x1 = ramp.x + ramp.dirX * K.rampRun
+			add({
+				id = `lake_ramp_{i}`,
+				layer = "pulau",
+				name = `Ramp Danau {i}`,
+				desc = "Tanjakan batu dari air danau ke dek, di ujung jalan tengah.",
+				instance = `Workspace.World.Commons.LakeRamp_{i}`,
+				source = "WorldLayout.lake.ramps -> server/World.luau buildCommons",
+				lock = PIN,
+				shape = {
+					t = "poly",
+					pts = box(
+						math.min(x0, x1),
+						math.max(x0, x1),
+						ramp.z - K.rampWidth / 2,
+						ramp.z + K.rampWidth / 2
+					),
+				},
+			})
+		end
+	end
+
+	-- Halaman pemain (8): isi dalam kerangka lokal halaman, sumbu lokal x = u, z = v (v menjauh dari jalan tengah).
 	expect(WORLD, "WorldMath.plotAnchor(WorldLayout)")
 	expect(WORLD, "WorldLayout.islands.spawnZ")
 	expect(WORLD, "WorldLayout.islands.furnace.x")
@@ -473,15 +546,16 @@ return function(shared, readSource: (string) -> string)
 	end
 	for i = 1, L.islands.count do
 		local c = WorldMath.islandCenter(L, i)
-		local a = WorldMath.islandAngleDeg(L, i)
+		-- Sudut +Z lokal (menjauhi jalan tengah) dalam konvensi (sin a, cos a).
+		local a = if WorldMath.islandForward(L, i).z > 0 then 180 else 0
 		add({
 			id = `island_{i}`,
 			layer = "pulau",
-			name = `Pulau {i}`,
-			desc = `Pulau pemain ke-{i} (sudut {a} derajat dari +Z). Isi: bedeng tunggal (slot tumbuh dari {Config.StartingPlots} sampai {WorldMath.MaxPlots}), titik muncul, tungku pil, altar tetas, papan nama, 2 lampu. Sumbu -Z lokal menghadap hub.`,
+			name = `Halaman {i}`,
+			desc = `Halaman pemain ke-{i} di pulau gabungan. Isi: bedeng tunggal (slot tumbuh dari {Config.StartingPlots} sampai {WorldMath.MaxPlots}), titik muncul, tungku pil, altar tetas, papan nama, 2 lampu. Sumbu -Z lokal menghadap jalan tengah.`,
 			instance = `Workspace.World.Islands.Island_{i} (Model; Base, Rim)`,
 			source = "WorldLayout.islands + WorldMath.islandCenter",
-			params = { pRing, pSize },
+			params = { pSize },
 			lock = PIN,
 			shape = { t = "poly", pts = rectPts(c.x, c.z, L.islands.size, L.islands.size, a) },
 		})
@@ -490,10 +564,10 @@ return function(shared, readSource: (string) -> string)
 			add({
 				id = `{id}_{i}`,
 				layer = "pulau",
-				name = `{name} (pulau {i})`,
+				name = `{name} (halaman {i})`,
 				desc = desc,
 				instance = `Workspace.World.Islands.Island_{i}.{inst}`,
-				source = "server/World.luau buildIsland (offset lokal dari pusat pulau)",
+				source = "server/World.luau buildIsland (offset lokal dari pusat halaman)",
 				lock = HARD,
 				shape = { t = "poly", pts = rectPts(x, z, w, d, a) },
 			})
@@ -526,7 +600,7 @@ return function(shared, readSource: (string) -> string)
 		inIsland(
 			"spawn",
 			"Titik Muncul",
-			"Tempat pemilik pulau muncul.",
+			"Tempat pemilik halaman muncul.",
 			"Spawn",
 			0,
 			L.islands.spawnZ,
@@ -556,36 +630,22 @@ return function(shared, readSource: (string) -> string)
 		inIsland(
 			"sign",
 			"Papan Nama",
-			"Papan nama pemilik pulau (SignText).",
+			"Papan nama pemilik halaman (SignText).",
 			"SignText",
 			0,
 			21,
 			8,
 			1
 		)
-		inIsland("lampA", "Lampu A", "Lampu sudut pulau.", "(lampu)", -19, -19, 2, 2)
-		inIsland("lampB", "Lampu B", "Lampu sudut pulau.", "(lampu)", 19, -19, 2, 2)
-		local span = WorldMath.bridgeSpan(L, i)
-		local mx, mz = (span.from.x + span.to.x) / 2, (span.from.z + span.to.z) / 2
-		local len = math.sqrt((span.to.x - span.from.x) ^ 2 + (span.to.z - span.from.z) ^ 2)
-		add({
-			id = `bridge_{i}`,
-			layer = "pulau",
-			name = `Jembatan {i}`,
-			desc = "Satu-satunya jalan dari hub ke pulau melewati sungai; dilengkapi 2 torii dan spanduk.",
-			instance = `Workspace.World.Islands.Bridge_{i} (+ BridgeRail_{i})`,
-			source = "WorldMath.bridgeSpan",
-			params = { pHub, pRing, pSize },
-			lock = PIN,
-			shape = { t = "poly", pts = rectPts(mx, mz, span.width, len, span.angleDeg) },
-		})
+		inIsland("lampA", "Lampu A", "Lampu sudut halaman.", "(lampu)", -19, -19, 2, 2)
+		inIsland("lampB", "Lampu B", "Lampu sudut halaman.", "(lampu)", 19, -19, 2, 2)
 	end
 	for i, r in WorldMath.moatRamps(L) do
 		add({
 			id = `ramp_{i}`,
 			layer = "dasar",
 			name = `Ramp Sungai {i}`,
-			desc = "Tanjakan Terrain di samping jembatan agar pemain yang jatuh ke air bisa naik lagi.",
+			desc = "Tanjakan Terrain agar pemain yang jatuh ke sungai cincin bisa naik lagi ke hub.",
 			instance = "Workspace.Terrain (wedge)",
 			source = "WorldMath.moatRamps",
 			deps = { "WorldLayout.moat", "WorldLayout.hub", "WorldLayout.islands" },
@@ -926,10 +986,9 @@ return function(shared, readSource: (string) -> string)
 		flower = { "Bunga", "Bunga kecil Neon di tepi sungai, tanpa kolisi.", 0.8 },
 		torii = {
 			"Gerbang Torii",
-			"Dua torii di tiap jembatan + satu tori agung di jembatan utara.",
+			"Tori agung di jembatan utara.",
 			6,
 		},
-		banner = { "Spanduk", "Spanduk di sepanjang jembatan.", 1 },
 		lantern = { "Lentera Jalur", "Lentera dekor sepanjang jalur sarang dan jalan peziarah.", 1 },
 	}
 	local function decorGroup(kind, list, zoneIdx)
@@ -992,7 +1051,7 @@ return function(shared, readSource: (string) -> string)
 	for _, kind in kindOrder do
 		decorGroup(kind, decos, kindZones[kind])
 	end
-	for _, kind in { "torii", "banner", "lantern" } do
+	for _, kind in { "torii", "lantern" } do
 		decorGroup(kind, fixed, nil)
 	end
 
@@ -1021,7 +1080,7 @@ return function(shared, readSource: (string) -> string)
 			{ id = "dasar", name = "Tanah, sungai, ramp" },
 			{ id = "hub", name = "Hub (toko, King)" },
 			{ id = "sistem", name = "Urat Roh dan Latihan" },
-			{ id = "pulau", name = "Pulau, isi, jembatan" },
+			{ id = "pulau", name = "Pulau gabungan, halaman, Tangga Agung" },
 			{ id = "jalan", name = "Jalan peziarah dan kuil" },
 			{ id = "hutan", name = "Hutan sarang dan jalur" },
 			{ id = "gunung", name = "Gunung dan Puncak" },

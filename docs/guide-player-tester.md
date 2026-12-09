@@ -30,7 +30,7 @@ Pelacak tujuan di kiri atas memandu 5 langkah ini.
 - Tingkat tidak dijual dengan Robux.
 
 ## Hub dan dunia ("Lembah Sekte", M15)
-Hub di tengah (gazebo di atas alas King, kios bibit, Sell Stand, papan peringkat, gerbang Secret Realm di utara, titik Urat Roh yang berpindah) dikelilingi **sungai cincin**; 8 jembatan bertorii menuju 8 pulau pemain (petak, tungku, altar tetas). Dari pulau 1/3/5/7 ada **jalur batu berkelok** ke Hutan Liar tempat sarang ayam/bangau/serigala/naga: penjaga mengejar sepanjang jalur (menyerah 80 stud) dan **terlelap 15 dtk tiap menit** ("Zzz": saat terbaik mencuri). Di utara: **lubang Realm** (hanya lewat gerbang) dan **gunung** dengan **Paviliun Puncak** (meditasi Immortal x1,5). Bermeditasi bersama 2+ pemain lain dalam 8 stud memberi **resonansi** x1,15. Tingkat 6 membuka **terbang pedang** (F); binatang tetasan bisa dijadikan **pendamping** yang mengikuti (tombol "Companion" di altar). Detail: `docs/design/m15-world-gameplay.md`.
+Hub di tengah (gazebo di atas alas King, kios bibit, Sell Stand, papan peringkat, gerbang Secret Realm di utara, titik Urat Roh yang berpindah) dikelilingi **sungai cincin**. Di selatan hub, **Tangga Agung** (gerbang paifang, 24 anak tangga) turun ke **satu pulau gabungan** di danau: 8 halaman pemain (petak, tungku, altar tetas) di kiri-kanan jalan tengah. Tangga itu satu-satunya jalan hub <-> pulau (`docs/design/pulau-gabungan.md`). Dari jalan peziarah di utara, **jalur batu berkelok** (Jejak Binatang) menuju sarang ayam/serigala/bangau/naga: penjaga mengejar sepanjang jalur (menyerah 80 stud) dan **terlelap 15 dtk tiap menit** ("Zzz": saat terbaik mencuri). Di utara: **lubang Realm** (hanya lewat gerbang) dan **gunung** dengan **Paviliun Puncak** (meditasi Immortal x1,5). Bermeditasi bersama 2+ pemain lain dalam 8 stud memberi **resonansi** x1,15. Tingkat 6 membuka **terbang pedang** (F); binatang tetasan bisa dijadikan **pendamping** yang mengikuti (tombol "Companion" di altar). Detail: `docs/design/m15-world-gameplay.md`.
 
 ## Perintah uji (chat; hanya admin, di Studio semua)
 | Skenario | Perintah |
@@ -57,7 +57,7 @@ Perintah `/king*`, `/realm*`, `/season`, `/buy`, `/pass` hanya di Studio. Di ser
 7. **Season**: `/season 1 660`, klaim gratis, premium ditolak tanpa pass, `/pass SeasonPremium on`, klaim premium.
 8. **Dua pemain** (Test > Local Server): aura pemain lain, adegan terobosan, perebutan telur/Urat Roh.
 9. **Layar kecil**: perkecil jendela Studio atau Device Simulator; panel dan tombol harus muat (skala UI 0,5-1).
-10. **Peta M15** (belum pernah dilihat di Studio): jalan dari hub ke tiap pulau, jatuh ke sungai dan naik lewat ramp, jalur ke tiap sarang, coba memanjat tepi lubang Realm (harus gagal), naik gunung ke Puncak. Cek Output untuk galat Terrain.
+10. **Peta**: jalan dari hub turun Tangga Agung ke halaman sendiri, jatuh ke danau dan naik lewat ramp batu di ujung jalan tengah, jatuh ke sungai dan naik lewat ramp, jalur ke tiap sarang, coba memanjat tepi lubang Realm (harus gagal), naik gunung ke Puncak. Cek Output untuk galat Terrain.
 11. **Penjaga M15**: curi saat "Zzz" vs saat terjaga; lari sepanjang jalur sampai pulau; penjaga tidak tersangkut bukit.
 12. **Terbang**: `/tier 6 1`, tekan F; naik/turun; coba ambil telur saat terbang (ditolak); terbang ke lubang Realm (dipaksa mendarat); terbang di atas 128 stud (dipaksa turun); pemain lain melihat pedang.
 13. **Pendamping**: `/egg spirit_wolf 4 3`, tetas (`/hatchdone`), tombol Companion; pendamping mengikuti dan bercahaya (kelangkaan >= 4).
