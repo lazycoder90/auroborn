@@ -4,7 +4,7 @@
 
 local Training = {}
 
-Training.Radius = 31 -- radius lintasan dari pusat hub (stud); hub berjari-jari 35
+Training.Radius = 31 -- radius lintasan dari pusat hub (stud); hub berjari-jari 70 sejak M21; lintasan tetap di inti r<35
 Training.Checkpoints = 6 -- jumlah checkpoint (1 = garis start/finish), sudut merata mulai StartAngleDegrees
 Training.StartAngleDegrees = 30
 Training.PassRadius = 5.5 -- jarak datar ke checkpoint agar dianggap lewat

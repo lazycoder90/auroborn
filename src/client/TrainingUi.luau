@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
 
 local label, row, sectionHeader = UiKit.label, UiKit.row, UiKit.sectionHeader
@@ -36,30 +37,7 @@ function TrainingUi.start()
 
 	local trainButton = UiKit.menuButton(gui, "Train", "T", 8, Theme.success)
 
-	local toast = UiKit.create("TextLabel", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 178),
-		Size = UDim2.fromOffset(520, 26),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 17,
-		TextColor3 = Theme.successText,
-		TextStrokeTransparency = 0.4,
-		Text = "",
-		ZIndex = 20,
-	}, gui)
-	local toastToken = 0
-	local function say(message: string, good: boolean?)
-		toastToken += 1
-		local token = toastToken
-		toast.TextColor3 = if good == false then Theme.dangerText else Theme.successText
-		toast.Text = message
-		task.delay(3, function()
-			if toastToken == token then
-				toast.Text = ""
-			end
-		end)
-	end
+	local say = Toast.say -- antrean toast bersama (M24): tidak lagi punya label sendiri yang menimpanya
 
 	local refresh: () -> ()
 

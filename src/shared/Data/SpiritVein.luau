@@ -10,7 +10,8 @@ SpiritVein.MaxHoldSeconds = 150 -- pemegang lebih lama dari ini menyerahkan kurs
 SpiritVein.QiMultiplier = 2.5 -- pengali Qi meditasi (meditasi biasa = 40% laju yang diharapkan sejak M11, jadi 2,5x = 100%; sebelumnya 4x pada 25%)
 SpiritVein.HubRadius = 24 -- titik berada di lingkaran ini dari pusat hub
 
--- 8 titik di sela jembatan (jembatan ada di sudut kelipatan 45 derajat); sudut dalam derajat, diukur dari sumbu +Z.
+-- 8 titik mengelilingi inti hub, di luar poros Tangga Agung (0) dan jembatan utara (180); sudut dalam derajat,
+-- diukur dari sumbu +Z.
 SpiritVein.AnglesDegrees = { 22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5 }
 
 return SpiritVein

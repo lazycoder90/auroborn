@@ -43,7 +43,7 @@ Nest.Guardian = {
 	PatrolRadius = 14,
 	CatchRadius = 4.5,
 	StunSeconds = 3,
-	GiveUpDistance = 80, -- penjaga kembali ke sarang bila target lebih jauh dari ini dari sarang (M15: >= 0,8 x jalur hutan liar)
+	GiveUpDistance = 80, -- penjaga kembali ke sarang bila target lebih jauh dari ini dari sarang (tes: 0,35..0,8 x ruas jalur masuk sarang)
 	-- Siklus terjaga/terlelap (M15, lihat GuardianMath). Saat terlelap: diam di rumah, reaksi lebih lama, kejar lebih lambat.
 	AwakeSeconds = 45,
 	DozeSeconds = 15,
@@ -51,12 +51,15 @@ Nest.Guardian = {
 	DozeChaseSpeed = 18,
 }
 
--- Penyesuaian per sarang (kunci = beastId, nilai = subset kunci Guardian). Kosong = semua memakai Nest.Guardian.
-Nest.GuardianOverrides = {} :: { [string]: { GiveUpDistance: number? } }
+-- Penyesuaian per sarang (kunci = beastId, nilai = subset kunci Guardian). Tanpa entri = memakai Nest.Guardian.
+-- Jarak kejar naik per tingkat buka (sarang makin jauh ke utara, penjaganya makin gigih).
+Nest.GuardianOverrides = {
+	spirit_wolf = { GiveUpDistance = 95 },
+	spirit_crane = { GiveUpDistance = 110 },
+	young_dragon = { GiveUpDistance = 125 },
+} :: { [string]: { GiveUpDistance: number? } }
 
-Nest.HatchSlotsBase = 1
-Nest.HatchSlotsExtra = 2 -- mulai tingkat ExtraSlotTier
-Nest.HatchExtraSlotTier = 4
+Nest.HatchSlotsMax = 5 -- altar level 5 (4 slot) + bonus game pass; kapasitas nyata dari Data/Upgrades
 Nest.MaxEggs = 12 -- telur di tas
 Nest.MaxBeasts = 12 -- binatang yang dimiliki
 Nest.BeastTickSeconds = 5 -- Qi binatang diberikan tiap interval ini

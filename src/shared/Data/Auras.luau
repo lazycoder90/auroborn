@@ -1,20 +1,74 @@
 --!strict
 -- Definisi aura per tingkat kultivasi. Hanya data: AuraController (klien) merakit efeknya.
 -- Warna = {r, g, b} 0-255; vektor = {x, y, z}; rentang = {min, max} atau {awal, akhir}.
--- Tekstur bawaan Roblox dipakai sebagai pengganti sementara sampai tekstur buatan sendiri (Krita) siap.
+-- Tekstur diambil dari slot `Data/Assets` (bawaan Roblox sampai tekstur buatan sendiri diunggah).
+
+local Assets = require(script.Parent.Assets)
 
 local Auras = {}
 
-local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local SPARKLE = Assets.texture("spark")
+local SMOKE = Assets.texture("mist")
+local PETAL = Assets.texture("petal")
+local SOFT = Assets.texture("soft_dot")
 
 export type Light = { color: { number }, brightness: number, range: number }
 
 export type Tier = {
 	name: string,
 	light: Light?,
-	layers: { any }, -- tiap lapisan punya `kind`: "emitter" | "orbit" | "trail"
+	shape: string, -- nama wujud (ditampilkan UI/pratinjau)
+	layers: { any },
 }
+
+-- Jenis lapisan (`kind`). Semua boleh memakai `minLevel` (baru muncul di level itu: wujud dirakit bertahap)
+-- dan `lite = true` (tetap digambar pada detail ringan, supaya siluet wujud terlihat dari jauh).
+--   emitter  partikel dari satu titik
+--   orbit    benda Neon mengitari tubuh (jumlah bisa naik per level)
+--   trail    jejak cahaya di kaki
+--   statue   benda Neon menempel di tubuh (goyang/kepak opsional)
+--   bolt     petir sesaat ke tanah sekitar
+--   ring     cakram bergambar (rune, teratai, matahari, halo) yang berputar; datar atau tegak (`angles`)
+--   ribbon   pita Qi melengkung dari tanah sekitar ke tubuh, berputar
+--   fan      roda benda (pedang) tegak di punggung, berputar
+--   ghost    salinan tembus pandang avatar pemain (kembaran jiwa / raksasa Dharma), meniru geraknya
+--   beast    roh binatang raksasa dari spesies pendamping pemain
+--   footstep cakram yang mekar di tanah tiap beberapa langkah
+Auras.Kinds = {
+	emitter = true,
+	orbit = true,
+	trail = true,
+	statue = true,
+	bolt = true,
+	ring = true,
+	ribbon = true,
+	fan = true,
+	ghost = true,
+	beast = true,
+	footstep = true,
+}
+
+-- Nilai yang tumbuh linear dari level 1 ke 10: `{awal, akhir}`.
+function Auras.grow(range: { number }, level: number): number
+	local t = math.clamp((level - 1) / 9, 0, 1)
+	return range[1] + (range[2] - range[1]) * t
+end
+
+-- Lapisan sudah terbuka di level ini?
+function Auras.unlocked(layer: any, level: number): boolean
+	return layer.minLevel == nil or level >= layer.minLevel
+end
+
+-- Skala salinan avatar / roh binatang pada level tertentu.
+function Auras.scaleOf(layer: any, level: number): number
+	return Auras.grow(layer.scale, level)
+end
+
+-- Tinggi pusat salinan avatar di atas akar pemilik supaya kakinya `lift` stud di atas tanah.
+-- `rootHeight` = jarak akar avatar ke telapak kaki (berbeda tiap avatar; diukur klien).
+function Auras.ghostHeight(scale: number, lift: number, rootHeight: number): number
+	return rootHeight * (scale - 1) + lift
+end
 
 -- Intensitas 0.4 (level 1) sampai 1.0 (level 10): aura makin terang tiap level.
 function Auras.intensity(level: number): number
@@ -27,29 +81,74 @@ function Auras.orbitCount(layer: any, level: number): number
 	if layer.count ~= nil then
 		return layer.count
 	end
-	return (layer.countBase or 1) + math.floor((level - 1) / (layer.countPerLevels or 3))
+	local count = (layer.countBase or 1) + math.floor((level - 1) / (layer.countPerLevels or 3))
+	return if layer.countMax then math.min(count, layer.countMax) else count
 end
 
 Auras.Tiers = {
-	-- 1. Mortal: belum ada aura.
-	{ name = "Mortal", layers = {} },
+	-- 1. Mortal - "Napas": hanya uap napas tipis. Sengaja polos supaya tingkat berikutnya terasa.
+	{
+		name = "Mortal",
+		shape = "Breath",
+		layers = {
+			{
+				kind = "emitter",
+				offset = { 0, 1.6, -0.6 },
+				texture = SMOKE,
+				color = { 225, 235, 245 },
+				color2 = { 255, 255, 255 },
+				rate = 3,
+				lifetime = { 1, 1.6 },
+				speed = { 0.3, 0.7 },
+				size = { 0.4, 1.3 },
+				transparency = { 0.75, 1 },
+				lightEmission = 0,
+				spread = 25,
+				accel = { 0, 0.5, 0 },
+			},
+		},
+	},
 
-	-- 2. Qi Gathering: kabut putih di kaki.
+	-- 2. Qi Gathering - "Pusaran Qi": pita Qi berputar masuk ke perut, kuncup teratai mekar di kaki.
 	{
 		name = "Qi Gathering",
+		shape = "Qi Vortex",
 		light = { color = { 210, 235, 255 }, brightness = 0.5, range = 9 },
 		layers = {
+			{
+				kind = "ribbon",
+				lite = true,
+				countBase = 2,
+				countPerLevels = 3, -- 2 pita di level 1, 5 di level 10
+				radius = { 3, 4.6 },
+				y0 = -2.7,
+				y1 = 0.9,
+				speed = 80,
+				width = 0.75,
+				curve = 4.5,
+				color = { 120, 190, 255 },
+			},
+			{
+				kind = "ring",
+				lite = true,
+				texture = "lotus",
+				ground = 0.08, -- stud di atas tanah (tanah dihitung dari tinggi avatar)
+				diameter = { 2.5, 7 }, -- kuncup di level 1, mekar penuh di level 10
+				spin = 12,
+				color = { 150, 205, 255 },
+				transparency = 0.25,
+			},
 			{
 				kind = "emitter",
 				offset = { 0, -2.8, 0 },
 				texture = SMOKE,
 				color = { 120, 150, 215 },
 				color2 = { 170, 195, 240 },
-				rate = 45,
+				rate = 10,
 				lifetime = { 1.8, 2.8 },
 				speed = { 0.3, 1 },
-				size = { 3, 6.5 },
-				transparency = { 0.3, 1 },
+				size = { 2, 4 },
+				transparency = { 0.8, 1 },
 				lightEmission = 0.3,
 				spread = 180,
 				accel = { 0, 0.8, 0 },
@@ -63,30 +162,53 @@ Auras.Tiers = {
 				rate = 14,
 				lifetime = { 1, 1.8 },
 				speed = { 0.5, 1.5 },
-				size = { 1.4, 0.2 },
+				size = { 1.2, 0.2 },
 				transparency = { 0.1, 1 },
-				lightEmission = 0.2,
+				lightEmission = 0.4,
 				spread = 180,
 				accel = { 0, 1, 0 },
 			},
 		},
 	},
 
-	-- 3. Foundation: cincin cahaya biru berputar di tanah (garis putus-putus yang mengorbit).
+	-- 3. Foundation - "Formasi Bagua": dua cakram rune berlawanan arah di tanah, pilar cahaya tumbuh per level.
 	{
 		name = "Foundation",
+		shape = "Bagua Formation",
 		light = { color = { 80, 170, 255 }, brightness = 0.9, range = 11 },
 		layers = {
 			{
-				kind = "orbit",
-				shape = "dash",
-				count = 12,
-				radius = 3.4,
-				y = -2.8,
-				speed = 70,
-				size = { 0.35, 0.12, 1.2 },
-				color = { 80, 170, 255 },
+				kind = "ring",
+				lite = true,
+				texture = "rune_ring",
+				ground = 0.08, -- stud di atas tanah (tanah dihitung dari tinggi avatar)
+				diameter = { 8, 11 },
+				spin = 24,
+				color = { 90, 180, 255 },
+				transparency = 0.1,
+			},
+			{
+				kind = "ring",
+				texture = "rune_core",
+				ground = 0.14,
+				diameter = { 4, 5.5 },
+				spin = -40,
+				color = { 170, 225, 255 },
 				transparency = 0.15,
+				minLevel = 3,
+			},
+			{
+				kind = "orbit",
+				shape = "pillar",
+				countBase = 2,
+				countPerLevels = 1.5, -- 2 pilar di level 1, 8 di level 10
+				countMax = 8,
+				radius = 4.6,
+				y = -0.6,
+				speed = 24,
+				size = { 0.28, 4.6, 0.28 },
+				color = { 110, 195, 255 },
+				transparency = 0.35,
 			},
 			{
 				kind = "emitter",
@@ -94,23 +216,79 @@ Auras.Tiers = {
 				texture = SPARKLE,
 				color = { 60, 140, 255 },
 				color2 = { 150, 200, 255 },
-				rate = 12,
+				rate = 16,
 				lifetime = { 1, 1.6 },
 				speed = { 1, 2.5 },
 				size = { 0.9, 0.15 },
 				transparency = { 0.05, 1 },
-				lightEmission = 0.2,
+				lightEmission = 0.5,
 				spread = 25,
 				accel = { 0, 2, 0 },
 			},
 		},
 	},
 
-	-- 4. Golden Core: bola emas mengorbit, serbuk emas, jejak langkah bercahaya.
+	-- 4. Golden Core - "Matahari Inti": matahari di punggung dengan cincin armiler, inti emas di dada,
+	-- riak emas tiap langkah.
 	{
 		name = "Golden Core",
+		shape = "Core Sun",
 		light = { color = { 255, 200, 70 }, brightness = 1.3, range = 13 },
 		layers = {
+			{
+				kind = "ring",
+				lite = true,
+				texture = "soft_dot",
+				offset = { 0, 2.2, 1.9 },
+				angles = { 90, 0, 0 },
+				diameter = { 3.2, 5 },
+				spin = 0,
+				color = { 255, 190, 60 },
+				transparency = 0.05,
+			},
+			{
+				kind = "ring",
+				lite = true,
+				texture = "ring",
+				offset = { 0, 2.2, 1.85 },
+				angles = { 90, 0, 0 },
+				diameter = { 4.4, 6.6 },
+				spin = 50,
+				color = { 255, 215, 110 },
+				transparency = 0.05,
+			},
+			{
+				kind = "ring",
+				texture = "ring_thin",
+				offset = { 0, 2.2, 1.9 },
+				angles = { 62, 30, 0 },
+				diameter = { 5.4, 7.6 },
+				spin = -70,
+				color = { 255, 230, 150 },
+				transparency = 0.1,
+				minLevel = 3,
+			},
+			{
+				kind = "ring",
+				texture = "ring_thin",
+				offset = { 0, 2.2, 1.9 },
+				angles = { 118, -30, 0 },
+				diameter = { 6, 8.4 },
+				spin = 90,
+				color = { 255, 240, 180 },
+				transparency = 0.1,
+				minLevel = 6,
+			},
+			{
+				kind = "ring",
+				texture = "star",
+				offset = { 0, 0.6, -0.56 },
+				angles = { 90, 0, 0 },
+				diameter = { 0.9, 1.5 },
+				spin = 30,
+				color = { 255, 225, 130 },
+				transparency = 0,
+			},
 			{
 				kind = "orbit",
 				shape = "ball",
@@ -120,9 +298,18 @@ Auras.Tiers = {
 				y = 0.5,
 				speed = 110,
 				bob = { 0.6, 2 },
-				size = { 0.9, 0.9, 0.9 },
+				size = { 0.7, 0.7, 0.7 },
 				color = { 235, 125, 15 },
 				transparency = 0.05,
+			},
+			{
+				kind = "footstep",
+				texture = "ring",
+				color = { 255, 205, 80 },
+				diameter = { 1.5, 5 }, -- mekar dari..sampai selama `lifetime`
+				lifetime = 0.9,
+				stride = 3.5,
+				minLevel = 4,
 			},
 			{
 				kind = "emitter",
@@ -135,46 +322,48 @@ Auras.Tiers = {
 				speed = { 2, 5 },
 				size = { 1.1, 0.2 },
 				transparency = { 0.05, 1 },
-				lightEmission = 0.15,
+				lightEmission = 0.4,
 				spread = 180,
 				accel = { 0, 1.5, 0 },
-			},
-			{
-				kind = "trail",
-				color = { 255, 205, 80 },
-				lifetime = 0.7,
-				width = 1.6, -- jarak antar dua titik jejak (stud)
-				y = -2.6,
 			},
 		},
 	},
 
-	-- 5. Nascent Soul: siluet roh melayang di belakang, bola roh mengorbit.
+	-- 5. Nascent Soul - "Jiwa Kembar": salinan tembus pandang avatar pemain melayang di belakang dan
+	-- meniru geraknya; halo di belakang kepalanya.
 	{
 		name = "Nascent Soul",
+		shape = "Twin Soul",
 		light = { color = { 170, 215, 255 }, brightness = 1.5, range = 14 },
 		layers = {
 			{
-				kind = "statue",
-				parts = {
-					-- kepala dan tubuh siluet (di belakang punggung, bergoyang pelan)
-					{
-						shape = "ball",
-						size = { 1.7, 1.7, 1.7 },
-						offset = { 0, 4.4, 3.4 },
-						color = { 190, 225, 255 },
-						transparency = 0.55,
-						bob = { 0.35, 1.4 },
-					},
-					{
-						shape = "ball",
-						size = { 2.6, 4.2, 1.3 },
-						offset = { 0, 1.7, 3.4 },
-						color = { 160, 205, 255 },
-						transparency = 0.68,
-						bob = { 0.35, 1.4 },
-					},
-				} :: { any },
+				kind = "ghost",
+				scale = { 1.15, 1.7 },
+				lift = 2.4,
+				back = 3.6,
+				color = { 70, 150, 255 }, -- biru pekat: warna pucat memutih kena bloom
+				transparency = { 0.75, 0.45 }, -- level 1 samar, level 10 pekat
+				bob = { 0.35, 1.2 },
+			},
+			{
+				kind = "ring",
+				texture = "ring_thin",
+				headOfGhost = true,
+				angles = { 90, 0, 0 },
+				diameter = { 3, 5.5 },
+				spin = 30,
+				color = { 190, 230, 255 },
+				transparency = 0.05,
+			},
+			{
+				kind = "ring",
+				lite = true,
+				texture = "rune_core",
+				ground = 0.08, -- stud di atas tanah (tanah dihitung dari tinggi avatar)
+				diameter = { 5, 7 },
+				spin = 18,
+				color = { 150, 205, 255 },
+				transparency = 0.3,
 			},
 			{
 				kind = "orbit",
@@ -185,43 +374,54 @@ Auras.Tiers = {
 				y = 1,
 				speed = 70,
 				bob = { 0.8, 1.6 },
-				size = { 0.7, 0.7, 0.7 },
+				size = { 0.6, 0.6, 0.6 },
 				color = { 150, 210, 255 },
 				transparency = 0.15,
 			},
 			{
 				kind = "emitter",
-				offset = { 0, 0, 2 },
-				texture = SPARKLE,
+				offset = { 0, 1, 3 },
+				texture = SOFT,
 				color = { 150, 205, 255 },
 				color2 = { 235, 245, 255 },
-				rate = 24,
+				rate = 20,
 				lifetime = { 1.4, 2.4 },
 				speed = { 1, 3 },
-				size = { 1, 0.15 },
-				transparency = { 0.05, 1 },
-				lightEmission = 0.4,
+				size = { 0.7, 0.1 },
+				transparency = { 0.2, 1 },
+				lightEmission = 0.6,
 				spread = 180,
 				accel = { 0, 2.2, 0 },
 			},
 		},
 	},
 
-	-- 6. Spirit Transformation: kelopak teratai di kaki + pedang cahaya mengorbit.
+	-- 6. Spirit Transformation - "Roh Binatang": roh raksasa spesies pendamping pemain membentang di
+	-- belakang; kelopak beterbangan.
 	{
 		name = "Spirit Transformation",
+		shape = "Beast Spirit",
 		light = { color = { 255, 190, 225 }, brightness = 1.7, range = 15 },
 		layers = {
 			{
-				kind = "orbit",
-				shape = "petal",
-				count = 8,
-				radius = 3,
-				y = -2.4,
-				speed = 28,
-				size = { 0.9, 0.16, 1.7 },
-				color = { 255, 170, 215 },
-				transparency = 0.2,
+				kind = "beast",
+				fallback = "spirit_crane", -- pemain tanpa pendamping
+				scale = { 1.6, 3 },
+				lift = 2.5,
+				back = 5,
+				color = { 255, 90, 170 },
+				transparency = { 0.75, 0.5 },
+				bob = { 0.5, 0.9 },
+			},
+			{
+				kind = "ring",
+				lite = true,
+				texture = "lotus",
+				ground = 0.08, -- stud di atas tanah (tanah dihitung dari tinggi avatar)
+				diameter = { 7, 10 },
+				spin = -14,
+				color = { 255, 175, 220 },
+				transparency = 0.15,
 			},
 			{
 				kind = "orbit",
@@ -238,73 +438,99 @@ Auras.Tiers = {
 			},
 			{
 				kind = "emitter",
-				offset = { 0, -2.6, 0 },
-				texture = SPARKLE,
+				offset = { 0, 3, 2 },
+				texture = PETAL,
 				color = { 255, 160, 210 },
 				color2 = { 255, 225, 240 },
-				rate = 20,
-				lifetime = { 1.3, 2.2 },
-				speed = { 1, 3.5 },
-				size = { 1.1, 0.2 },
+				rate = 16,
+				lifetime = { 2, 3.2 },
+				speed = { 1, 3 },
+				size = { 0.7, 0.5 },
 				transparency = { 0.05, 1 },
-				lightEmission = 0.35,
-				spread = 120,
-				accel = { 0, 1.8, 0 },
+				lightEmission = 0.2,
+				spread = 180,
+				accel = { 0, -1.2, 0 },
 			},
 			{ kind = "trail", color = { 255, 190, 225 }, lifetime = 0.9, width = 1.8, y = -2.6 },
 		},
 	},
 
-	-- 7. Tribulation: awan gelap kecil di atas kepala dan petir ungu yang menyambar di sekitar tubuh.
+	-- 7. Tribulation - "Roda Pedang Petaka": pusaran awan pribadi, petir, roda pedang roh di punggung,
+	-- retakan menyala di tanah.
 	{
 		name = "Tribulation",
+		shape = "Calamity Sword Wheel",
 		light = { color = { 165, 95, 255 }, brightness = 1.9, range = 16 },
 		layers = {
 			{
-				kind = "statue",
-				parts = {
-					{
-						shape = "ball",
-						size = { 4, 2.2, 4 },
-						offset = { 0, 7, 0 },
-						color = { 42, 30, 62 },
-						transparency = 0.2,
-						material = "SmoothPlastic",
-						bob = { 0.3, 0.9 },
-					},
-					{
-						shape = "ball",
-						size = { 3, 1.8, 3 },
-						offset = { 1.8, 7.4, 0.6 },
-						color = { 55, 40, 80 },
-						transparency = 0.25,
-						material = "SmoothPlastic",
-						bob = { 0.35, 1.1 },
-					},
-					{
-						shape = "ball",
-						size = { 3, 1.8, 3 },
-						offset = { -1.8, 7.2, -0.6 },
-						color = { 50, 36, 74 },
-						transparency = 0.25,
-						material = "SmoothPlastic",
-						bob = { 0.3, 1.3 },
-					},
-				} :: { any },
+				kind = "fan",
+				lite = true,
+				shape = "blade",
+				countBase = 3,
+				countPerLevels = 1.5, -- 3 pedang di level 1, 9 di level 10
+				countMax = 9,
+				radius = 3.2,
+				offset = { 0, 1.6, 1.7 },
+				speed = 40,
+				size = { 0.5, 2.6, 0.14 },
+				color = { 150, 95, 255 },
+				transparency = 0.1,
+			},
+			{
+				kind = "ring",
+				texture = "ring_thin",
+				offset = { 0, 1.6, 1.75 },
+				angles = { 90, 0, 0 },
+				diameter = { 4, 4.6 },
+				spin = -60,
+				color = { 190, 140, 255 },
+				transparency = 0.1,
+			},
+			{
+				kind = "ring",
+				texture = "mist",
+				raw = true, -- awan gelap tidak diwarnai tint
+				dark = true,
+				offset = { 0, 9, 0 },
+				diameter = { 12, 20 },
+				spin = 35,
+				color = { 70, 50, 110 },
+				transparency = 0.15,
+			},
+			{
+				kind = "ring",
+				texture = "ring",
+				offset = { 0, 8.9, 0 },
+				diameter = { 5, 9 },
+				spin = -90,
+				color = { 190, 140, 255 },
+				transparency = 0.2,
+				minLevel = 3,
+			},
+			{
+				kind = "ring",
+				texture = "crack",
+				ground = 0.08, -- stud di atas tanah (tanah dihitung dari tinggi avatar)
+				diameter = { 7, 13 },
+				spin = 0,
+				color = { 200, 130, 255 },
+				transparency = 0.1,
+				minLevel = 4,
 			},
 			{
 				kind = "bolt",
 				color = { 195, 145, 255 },
 				interval = { 0.35, 1.1 },
 				reach = 9,
-				from = { 0, 6.6, 0 },
+				from = { 0, 8.6, 0 },
 			},
 			{
 				kind = "bolt",
 				color = { 225, 190, 255 },
 				interval = { 0.6, 1.6 },
 				reach = 12,
-				from = { 0, 6.6, 0 },
+				from = { 0, 8.6, 0 },
+				minLevel = 5,
 			},
 			{
 				kind = "emitter",
@@ -324,11 +550,63 @@ Auras.Tiers = {
 		},
 	},
 
-	-- 8. Immortal: lingkaran cahaya, sayap energi, dan pilar cahaya ke langit.
+	-- 8. Immortal - "Dharma Agung": raksasa tembus pandang di belakang yang meniru gerak pemain, halo
+	-- langit, sayap, pilar cahaya, teratai mekar di tiap jejak, cincin langit di atas.
 	{
 		name = "Immortal",
+		shape = "Grand Dharma",
 		light = { color = { 255, 235, 170 }, brightness = 2.3, range = 20 },
 		layers = {
+			{
+				kind = "ghost",
+				scale = { 3.5, 7.5 }, -- level 10: ~40 stud
+				lift = 0,
+				back = { 7, 13 },
+				color = { 255, 220, 130 },
+				transparency = { 0.85, 0.6 },
+				bob = { 0.6, 0.6 },
+			},
+			{
+				kind = "ring",
+				texture = "rune_ring",
+				headOfGhost = true, -- ditaruh di belakang kepala raksasa (dihitung dari skalanya)
+				angles = { 90, 0, 0 },
+				diameter = { 9, 20 },
+				spin = 14,
+				color = { 255, 225, 130 },
+				transparency = 0.05,
+			},
+			{
+				kind = "ring",
+				texture = "ring_thin",
+				headOfGhost = true,
+				angles = { 90, 0, 0 },
+				diameter = { 12, 26 },
+				spin = -22,
+				color = { 255, 240, 190 },
+				transparency = 0.1,
+				minLevel = 4,
+			},
+			{
+				kind = "ring",
+				texture = "rune_ring",
+				offset = { 0, 46, 0 },
+				diameter = { 30, 70 },
+				spin = 6,
+				color = { 255, 230, 160 },
+				transparency = 0.35,
+				minLevel = 7,
+			},
+			{
+				kind = "ring",
+				lite = true,
+				texture = "lotus",
+				ground = 0.08, -- stud di atas tanah (tanah dihitung dari tinggi avatar)
+				diameter = { 8, 12 },
+				spin = 10,
+				color = { 255, 225, 140 },
+				transparency = 0.1,
+			},
 			{
 				kind = "statue",
 				parts = {
@@ -409,6 +687,14 @@ Auras.Tiers = {
 				} :: { any },
 			},
 			{
+				kind = "footstep",
+				texture = "lotus",
+				color = { 255, 225, 140 },
+				diameter = { 1.5, 6 },
+				lifetime = 1.6,
+				stride = 3,
+			},
+			{
 				kind = "emitter",
 				offset = { 0, 0, 0 },
 				texture = SPARKLE,
@@ -424,18 +710,21 @@ Auras.Tiers = {
 				accel = { 0, 2.5, 0 },
 			},
 			{
-				kind = "orbit",
-				shape = "ball",
-				count = 6,
-				radius = 4.6,
-				y = 0.2,
-				speed = 60,
-				bob = { 1, 1.5 },
-				size = { 0.6, 0.6, 0.6 },
-				color = { 255, 225, 110 },
-				transparency = 0.1,
+				kind = "emitter",
+				offset = { 0, 6, 3 },
+				texture = Assets.texture("feather"),
+				color = { 255, 240, 190 },
+				color2 = { 255, 255, 235 },
+				rate = 8,
+				lifetime = { 2.5, 4 },
+				speed = { 0.5, 2 },
+				size = { 1, 0.8 },
+				transparency = { 0.1, 1 },
+				lightEmission = 0.3,
+				spread = 180,
+				accel = { 0, -1, 0 },
+				minLevel = 5,
 			},
-			{ kind = "trail", color = { 255, 235, 150 }, lifetime = 1.1, width = 2, y = -2.6 },
 		},
 	},
 } :: { Tier }

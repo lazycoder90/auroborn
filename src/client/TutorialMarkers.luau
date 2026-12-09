@@ -1,5 +1,6 @@
 --!strict
--- Penanda tutorial di dunia dan UI (M15): Highlight + bola Neon + Beam ke petak sasaran (langkah tanam/panen),
+-- Penanda tutorial di dunia dan UI (M15): garis tepi tipis pada petak sasaran + panah putus-putus yang berjalan
+-- di tanah dari kaki pemain ke petak (langkah tanam/panen; review pemilik: netral, bukan kuning menyala),
 -- UIStroke berdenyut pada tombol Bag (langkah makan) dan Breakthrough (langkah terobosan).
 -- Langkah dibaca dari snapshot data (tutorial.step); TutorialMath.targetKind memetakan langkah ke sasaran.
 
@@ -8,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Assets = require(Shared:WaitForChild("Data"):WaitForChild("Assets"))
 local TutorialMath = require(Shared:WaitForChild("TutorialMath"))
 local Hotbar = require(script.Parent.Hotbar)
 local Prefs = require(script.Parent.Prefs)
@@ -18,12 +20,17 @@ local TutorialMarkers = {}
 
 local localPlayer = Players.LocalPlayer
 
-local MARKER_COLOR = Color3.fromRGB(255, 220, 120)
+local MARKER_COLOR = Color3.fromRGB(255, 220, 120) -- denyut tombol UI
+local PATH_COLOR = Color3.fromRGB(235, 235, 240) -- panah dunia: putih lembut
+local PATH_WIDTH = 1.8 -- stud
+local PATH_TILE = 2.6 -- stud per chevron (termasuk celahnya)
+local PATH_SPEED = 0.6 -- ubin per detik menuju sasaran
+local PATH_LIFT = 0.25 -- stud di atas tanah, supaya tidak berkedip dengan permukaan
 
 type WorldMarker = {
 	target: BasePart,
 	highlight: Highlight,
-	ball: Part,
+	holder: Part, -- jangkar tak terlihat pemegang kedua Attachment (posisi dunia diperbarui tiap frame)
 	beam: Beam,
 	a0: Attachment,
 	a1: Attachment,
@@ -36,10 +43,7 @@ local function clearWorld()
 	if m then
 		worldMarker = nil
 		m.highlight:Destroy()
-		m.ball:Destroy()
-		m.beam:Destroy()
-		m.a0:Destroy()
-		m.a1:Destroy()
+		m.holder:Destroy()
 	end
 end
 
@@ -110,41 +114,67 @@ local function markWorld(target: BasePart)
 	clearWorld()
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "TutorialHighlight"
-	highlight.FillColor = MARKER_COLOR
-	highlight.FillTransparency = 0.6
-	highlight.OutlineColor = MARKER_COLOR
+	highlight.FillTransparency = 1
+	highlight.OutlineColor = PATH_COLOR
+	highlight.OutlineTransparency = 0.35
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Adornee = target
 	highlight.Parent = target
-	local ball = Instance.new("Part")
-	ball.Name = "TutorialBall"
-	ball.Shape = Enum.PartType.Ball
-	ball.Size = Vector3.new(1.2, 1.2, 1.2)
-	ball.Material = Enum.Material.Neon
-	ball.Color = MARKER_COLOR
-	ball.Anchored = true
-	ball.CanCollide = false
-	ball.CanQuery = false
-	ball.CanTouch = false
-	ball.Position = target.Position + Vector3.new(0, 6, 0)
-	ball.Parent = workspace
+	local holder = Instance.new("Part")
+	holder.Name = "TutorialPath"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(1, 1, 1)
+	holder.CFrame = CFrame.new(target.Position)
 	local a0 = Instance.new("Attachment")
 	a0.Name = "TutorialBeamStart"
+	a0.Parent = holder
 	local a1 = Instance.new("Attachment")
 	a1.Name = "TutorialBeamEnd"
-	a1.Parent = ball
+	a1.Parent = holder
 	local beam = Instance.new("Beam")
 	beam.Name = "TutorialBeam"
-	beam.Attachment0 = a0
-	beam.Attachment1 = a1
-	beam.Color = ColorSequence.new(MARKER_COLOR)
-	beam.Transparency = NumberSequence.new(0.4)
-	beam.Width0 = 0.3
-	beam.Width1 = 0.6
-	beam.LightEmission = 1
-	beam.FaceCamera = true
-	beam.Parent = ball
+	-- Uji Studio: ujung chevron menghadap Attachment0 dan kecepatan positif menggeser tekstur menjauhinya,
+	-- jadi Attachment0 = sasaran dan kecepatannya negatif.
+	beam.Attachment0 = a1
+	beam.Attachment1 = a0
+	beam.Color = ColorSequence.new(PATH_COLOR)
+	beam.Width0 = PATH_WIDTH
+	beam.Width1 = PATH_WIDTH
+	beam.LightEmission = 0.2
+	beam.LightInfluence = 0
+	beam.FaceCamera = false
+	beam.Segments = 1
+	local texture = Assets.texture("chevron")
+	if texture ~= "" then
+		beam.Texture = texture
+		beam.TextureMode = Enum.TextureMode.Static
+		beam.TextureLength = PATH_TILE
+		beam.Transparency = NumberSequence.new(0.3)
+	else
+		-- Tekstur belum diunggah: garis polos tipis yang lebih pudar.
+		beam.Width0 = 0.25
+		beam.Width1 = 0.25
+		beam.Transparency = NumberSequence.new(0.55)
+	end
+	beam.Parent = holder
+	holder.Parent = workspace
 	worldMarker =
-		{ target = target, highlight = highlight, ball = ball, beam = beam, a0 = a0, a1 = a1 }
+		{ target = target, highlight = highlight, holder = holder, beam = beam, a0 = a0, a1 = a1 }
+end
+
+-- Tinggi tanah di bawah kaki pemain (akar - HipHeight - setengah akar); nil bila karakter belum ada.
+local function feetPosition(): Vector3?
+	local character = localPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if root == nil or not root:IsA("BasePart") or humanoid == nil then
+		return nil
+	end
+	return root.Position - Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
 end
 
 local function refresh()
@@ -188,7 +218,7 @@ function TutorialMarkers.start()
 	RunService.Heartbeat:Connect(function(dt)
 		accumulator += dt
 		local t = os.clock()
-		-- Denyut stroke dan ayunan bola tiap frame; sasaran petak dicek ulang tiap 0,5 dtk.
+		-- Denyut stroke dan posisi panah tiap frame; sasaran petak dicek ulang tiap 0,5 dtk.
 		local calm = Prefs.flag("reduceMotion") -- M19: tanpa denyut dan ayunan
 		local alpha = if calm then 1 else 0.5 + 0.5 * math.sin(t * 5)
 		for _, stroke in strokes do
@@ -200,19 +230,26 @@ function TutorialMarkers.start()
 			if m.target.Parent == nil then
 				clearWorld()
 			else
-				m.ball.Position = m.target.Position
-					+ Vector3.new(0, 6 + (if calm then 0 else math.sin(t * 2) * 0.4), 0)
-				local root = localPlayer.Character
-					and localPlayer.Character:FindFirstChild("HumanoidRootPart")
-				if root and root:IsA("BasePart") and m.a0.Parent ~= root then
-					-- Karakter lama dihancurkan bersama Attachment-nya (Parent terkunci): buat yang baru,
-					-- jangan memindahkan yang lama.
-					local a0 = Instance.new("Attachment")
-					a0.Name = "TutorialBeamStart"
-					a0.Parent = root
-					m.beam.Attachment0 = a0
-					m.a0:Destroy()
-					m.a0 = a0
+				-- Panah rata di tanah dari kaki pemain ke petak; ujung sasaran tidak lebih rendah dari kaki
+				-- (permukaan Terrain bisa menutupi puncak Part petak).
+				local feet = feetPosition()
+				m.beam.Enabled = feet ~= nil
+				if feet then
+					local top = m.target.Position + Vector3.new(0, m.target.Size.Y / 2, 0)
+					local from = feet + Vector3.new(0, PATH_LIFT, 0)
+					local to = Vector3.new(top.X, math.max(top.Y, feet.Y) + PATH_LIFT, top.Z)
+					local far = (to - from).Magnitude > 0.5
+					m.beam.Enabled = far -- sudah di atas petak: panah disembunyikan, bukan dibekukan
+					if far then
+						-- Lebar Beam mengikuti sumbu Y Attachment (uji Studio): sumbu X searah jalur, sumbu Y
+						-- mendatar melintang jalur, supaya bidang Beam rebah di tanah.
+						local along = CFrame.lookAt(from, to)
+							* CFrame.Angles(0, math.rad(90), 0)
+							* CFrame.Angles(math.rad(90), 0, 0)
+						m.a0.WorldCFrame = along
+						m.a1.WorldCFrame = along + (to - from)
+					end
+					m.beam.TextureSpeed = if calm then 0 else -PATH_SPEED
 				end
 			end
 		end

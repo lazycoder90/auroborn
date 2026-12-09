@@ -85,6 +85,7 @@ local EggMath = shared("EggMath")
 local RoutineMath = shared("RoutineMath")
 local MissionsData = shared("Data/Missions")
 local ShopMath = shared("ShopMath")
+local UpgradeMath = shared("UpgradeMath")
 local SeededRandom = shared("Util/SeededRandom")
 
 local args = process.args
@@ -153,6 +154,8 @@ local function newState()
 		plots = {}, -- [i] = { herbId, sizeId, readyAt }
 		herbs = {}, -- key -> n (ItemKey sederhana: herbId|sizeId)
 		furnace = {}, -- [slot] = { kind, readyAt, qi, herb? }
+		upgrades = { garden = 1, furnace = 1, altar = 1 }, -- level stasiun (M22); dibeli secepat mungkin bila up~=0
+		upgradeLog = {}, -- { kind, level, day }
 		eggs = 0,
 		beasts = {}, -- { qps }
 		hatch = {}, -- [slot] = { readyAt, beast }
@@ -240,7 +243,25 @@ for tick = 0, MAX_DAYS * ticksPerDay do
 
 	-- Aksi hanya saat aktif (di luar itu hanya timer berjalan dan Qi offline saat kembali)
 	if active then
-		local plotsCap = GardenMath.plotCapacity(st.tier)
+		-- 0. Upgrade stasiun (M22): pemain teladan membeli secepat Stone dan tier mengizinkan (peziarahan ke kuil dianggap instan).
+		if overrides.up ~= 0 then
+			local view = { tier = st.tier, spiritStones = st.stones, upgrades = st.upgrades }
+			for _, kind in { "garden", "furnace", "altar" } do
+				local _, nextLevel = UpgradeMath.nextLevel(view, kind)
+				-- ug=0 / uf=0 / ua=0 mematikan satu stasiun (untuk melihat sumbangan tiap stasiun pada pacing).
+				if nextLevel and overrides["u" .. string.sub(kind, 1, 1)] ~= 0 then
+					local ok, _, level = UpgradeMath.purchase(view, kind, nextLevel.shrine)
+					if ok then
+						st.stones = view.spiritStones
+						table.insert(
+							st.upgradeLog,
+							{ kind = kind, level = level, day = now / 86400 }
+						)
+					end
+				end
+			end
+		end
+		local plotsCap = GardenMath.plotCapacity(st.upgrades.garden)
 		-- 1. Panen yang siap
 		for i = 1, plotsCap do
 			local plot = st.plots[i]
@@ -324,7 +345,7 @@ for tick = 0, MAX_DAYS * ticksPerDay do
 					end
 				end
 				local freeSlot
-				for si = 1, FurnaceMath.slotCapacity(st.tier) do
+				for si = 1, FurnaceMath.slotCapacity(st.tier, st.upgrades.furnace) do
 					if st.furnace[si] == nil then
 						freeSlot = si
 						break
@@ -343,7 +364,7 @@ for tick = 0, MAX_DAYS * ticksPerDay do
 		local needBT = ready(st) and (st.pills.breakthrough or 0) == 0
 		-- 6. Seduh Pil Qi dari herbal bernilai tertinggi ke slot kosong (tungku terbuka)
 		if inFurnaceTierOK() and not needBT then
-			for si = 1, FurnaceMath.slotCapacity(st.tier) do
+			for si = 1, FurnaceMath.slotCapacity(st.tier, st.upgrades.furnace) do
 				if st.furnace[si] == nil then
 					local bestKey, bestVal = nil, 0
 					for key, n in st.herbs do
@@ -370,7 +391,14 @@ for tick = 0, MAX_DAYS * ticksPerDay do
 						st.herbs[bestKey] -= 1
 						st.furnace[si] = {
 							kind = "qi",
-							readyAt = now + FurnaceMath.brewSeconds(herbId, tonumber(sizeId)),
+							readyAt = now + FurnaceMath.brewSeconds(
+								herbId,
+								tonumber(sizeId),
+								UpgradeMath.speed(
+									{ tier = st.tier, upgrades = st.upgrades },
+									"furnace"
+								)
+							),
 							qi = bestVal,
 						}
 					end
@@ -534,7 +562,7 @@ for tick = 0, MAX_DAYS * ticksPerDay do
 				st.eggBeast = bestBeast
 			end
 		end
-		for si = 1, EggMath.hatchSlots(st.tier) do
+		for si = 1, EggMath.hatchSlots(st.upgrades.altar) do
 			if st.hatch[si] == nil and st.eggs > 0 and st.eggBeast then
 				local weights = NestData.RarityWeights[st.eggBeast.id]
 				local sum, tot = 0, 0
@@ -552,7 +580,7 @@ for tick = 0, MAX_DAYS * ticksPerDay do
 						beastId = st.eggBeast.id,
 						rarity = 1,
 						sizeId = sizeId,
-					}),
+					}, UpgradeMath.speed({ tier = st.tier, upgrades = st.upgrades }, "altar")),
 					qps = qps,
 				}
 			end
@@ -678,6 +706,14 @@ print(
 		st.stones,
 		#st.beasts
 	)
+)
+local upgradeText = {}
+for _, entry in st.upgradeLog do
+	table.insert(upgradeText, string.format("%s L%d @%.1f", entry.kind, entry.level, entry.day))
+end
+print(
+	"  Upgrade stasiun (hari): "
+		.. (if #upgradeText > 0 then table.concat(upgradeText, ", ") else "tidak ada")
 )
 
 print("")

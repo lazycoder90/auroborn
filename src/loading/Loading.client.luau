@@ -49,7 +49,8 @@ local bg: Frame = make(
 make("TextLabel", {
 	Position = UDim2.fromScale(0.5, 0.38),
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Size = UDim2.fromOffset(600, 80),
+	Size = UDim2.new(1, -32, 0, 80), -- lebar ikut layar: muat di ponsel (M24)
+	TextScaled = true,
 	BackgroundTransparency = 1,
 	Text = Data.Title,
 	TextColor3 = C.text,
@@ -59,7 +60,8 @@ make("TextLabel", {
 make("TextLabel", {
 	Position = UDim2.fromScale(0.5, 0.48),
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Size = UDim2.fromOffset(600, 30),
+	Size = UDim2.new(1, -32, 0, 30), -- lebar ikut layar: muat di ponsel (M24)
+	TextScaled = true,
 	BackgroundTransparency = 1,
 	Text = Data.Subtitle,
 	TextColor3 = C.muted,
@@ -81,13 +83,21 @@ local bar: Frame = make(
 local tip: TextLabel = make("TextLabel", {
 	Position = UDim2.fromScale(0.5, 0.88),
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Size = UDim2.fromOffset(700, 30),
+	Size = UDim2.new(1, -32, 0, 30), -- lebar ikut layar: muat di ponsel (M24)
+	TextScaled = true,
 	BackgroundTransparency = 1,
 	Text = Data.Tips[1] or "",
 	TextColor3 = C.muted,
 	TextSize = 20,
 	Font = Enum.Font.Gotham,
 }, bg)
+
+-- Teks berskala dibatasi ukuran rancangannya (M24): mengecil di layar sempit, tidak membesar melebihi itu.
+for _, child in bg:GetChildren() do
+	if child:IsA("TextLabel") and child.TextScaled then
+		make("UITextSizeConstraint", { MaxTextSize = child.TextSize, MinTextSize = 10 }, child)
+	end
+end
 
 -- Bilah bergerak bolak-balik (tidak tahu persen sebenarnya).
 local sweep = TweenService:Create(

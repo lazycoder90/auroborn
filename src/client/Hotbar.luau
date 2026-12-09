@@ -14,6 +14,8 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local GardenState = require(script.Parent.GardenState)
 local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
+local UiScaleMath =
+	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiScaleMath"))
 local Theme = UiKit.Theme
 local UiScale = require(script.Parent.UiScale)
 
@@ -25,8 +27,8 @@ Hotbar.breakSlot = nil :: TextButton?
 local localPlayer = Players.LocalPlayer
 local create = UiKit.create
 
-local SLOT = 46
-local GAP = 4
+local SLOT = UiScaleMath.Hud.slot
+local GAP = UiScaleMath.Hud.slotGap
 
 local REASONS: { [string]: string } = {
 	not_ready = "Fill your Qi at level 10 first.",
@@ -158,7 +160,7 @@ function Hotbar.start()
 	local bar = create("Frame", {
 		Name = "Hotbar",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -16),
+		Position = UDim2.new(0.5, 0, 1, -UiScaleMath.Hud.bottom),
 		Size = UDim2.fromOffset(width, SLOT),
 		BackgroundTransparency = 1,
 	}, gui)

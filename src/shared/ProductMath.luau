@@ -9,6 +9,7 @@ local FurnaceMath = require(script.Parent.FurnaceMath)
 local GardenMath = require(script.Parent.GardenMath)
 local Monetization = require(script.Parent.Data.Monetization)
 local Products = require(script.Parent.Data.Products)
+local UpgradeMath = require(script.Parent.UpgradeMath)
 
 local ProductMath = {}
 
@@ -27,10 +28,11 @@ export type Data = {
 	tier: number,
 	spiritStones: number,
 	plots: { [string]: { readyAt: number } },
-	furnace: { [string]: { readyAt: number } },
+	furnace: { [string]: { readyAt: number, count: number? } },
 	hatchery: { [string]: { readyAt: number } },
 	breakthroughReadyAt: number,
 	monetization: State,
+	upgrades: { [string]: number }?,
 }
 
 function ProductMath.newState(): State
@@ -117,16 +119,22 @@ function ProductMath.runningTimers(data: Data, now: number): { Timer }
 	local timers: { Timer } = {}
 	local extra = ProductMath.hasPass(data.monetization, "ExtraSlots")
 	-- Hanya slot yang TERLIHAT (terbuka menurut tingkat/pass): slot terkunci tidak boleh dipilih (Robux terbuang).
-	local plotCap = GardenMath.plotCapacity(data.tier, extra)
-	local furnaceCap = FurnaceMath.slotCapacity(data.tier, extra)
-	local hatchCap = EggMath.hatchSlots(data.tier, extra)
+	local plotCap = GardenMath.plotCapacity(UpgradeMath.level(data, "garden"), extra)
+	local furnaceCap =
+		FurnaceMath.slotCapacity(data.tier, UpgradeMath.level(data, "furnace"), extra)
+	local hatchCap = EggMath.hatchSlots(UpgradeMath.level(data, "altar"), extra)
 	for key, plot in data.plots do
 		if plot.readyAt > now and (tonumber(key) or 99) <= plotCap then
 			table.insert(timers, { kind = "plot", slot = key, remaining = plot.readyAt - now })
 		end
 	end
 	for key, brew in data.furnace do
-		if brew.readyAt > now and (tonumber(key) or 99) <= furnaceCap then
+		-- Seduhan borongan (M22) tidak bisa diselesaikan dengan Robux: satu pembelian akan menghasilkan sampai 5 pil.
+		if
+			brew.readyAt > now
+			and (tonumber(key) or 99) <= furnaceCap
+			and (brew.count or 1) <= 1
+		then
 			table.insert(timers, { kind = "furnace", slot = key, remaining = brew.readyAt - now })
 		end
 	end
@@ -150,7 +158,7 @@ end
 local function setReady(data: Data, timer: Timer, now: number)
 	local source: { [string]: { readyAt: number } } = if timer.kind == "plot"
 		then data.plots
-		elseif timer.kind == "furnace" then data.furnace
+		elseif timer.kind == "furnace" then data.furnace :: any
 		else data.hatchery
 	source[timer.slot].readyAt = now
 end
@@ -198,6 +206,12 @@ function ProductMath.canGrant(
 			for _, timer in ProductMath.runningTimers(data, now) do
 				if timer.kind == p.kind and timer.slot == tostring(p.slot) then
 					return true, nil
+				end
+			end
+			if p.kind == "furnace" then
+				local brew = data.furnace[tostring(p.slot)]
+				if brew ~= nil and (brew.count or 1) > 1 and brew.readyAt > now then
+					return false, "batch_brew"
 				end
 			end
 			return false, "no_timer"

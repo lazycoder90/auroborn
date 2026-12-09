@@ -64,6 +64,10 @@ local function makeEntry(character: Model, humanoid: Humanoid): Entry?
 	local targets: { Target } = {}
 	local seen: { string } = {}
 	for _, descendant in character:GetDescendants() do
+		-- Salinan avatar aura (AuraRig/AuraGhost) punya sendi bernama sama: bukan sendi tubuh pemain.
+		if descendant:FindFirstAncestor("AuraRig") then
+			continue
+		end
 		if descendant:IsA("Motor6D") or descendant:IsA("AnimationConstraint") then
 			local cf = poseCFrames[descendant.Name]
 			if cf then

@@ -1,51 +1,61 @@
 --!strict
--- Konfigurasi pencahayaan siang cerah, air, dan palet warna permukaan dunia utama.
+-- Konfigurasi pencahayaan senja abadi, air, dan palet warna permukaan dunia utama.
 -- Disimpan sebagai angka/tabel murni (tanpa tipe Roblox) agar dapat diperiksa oleh pengujian Lune.
 
 export type Rgb = { number }
 
 local WorldTheme = {
+	-- Senja abadi (M23): matahari rendah keemasan dengan langit ungu, supaya aura dan lentera menonjol
+	-- tanpa menggelapkan aset peta. Diubah dari siang cerah; ditinjau pemilik setelah jadi.
 	Lighting = {
-		clockTime = 13.5, -- matahari siang cerah dengan sudut bayangan alami
-		brightness = 2.4,
-		ambient = { 138, 148, 162 },
-		outdoorAmbient = { 156, 170, 188 },
-		colorShiftTop = { 255, 248, 232 },
-		environmentDiffuseScale = 0.85,
-		environmentSpecularScale = 0.8,
+		-- Matahari ~7 derajat di atas cakrawala (lintang 0). Disetel di Studio 2026-12-08: pada 16.9 langit
+		-- masih biru siang; baru di sekitar 17.5 dengan kabut merah muda langit menjadi ungu senja.
+		clockTime = 17.5,
+		geographicLatitude = 0,
+		brightness = 1.8,
+		ambient = { 92, 80, 132 },
+		outdoorAmbient = { 116, 96, 146 },
+		colorShiftTop = { 255, 180, 130 },
+		environmentDiffuseScale = 0.7,
+		environmentSpecularScale = 0.6,
 		globalShadows = true,
 	},
 	Sky = {
-		sunAngularSize = 14,
+		sunAngularSize = 18,
 		celestialBodiesShown = true,
 	},
 	Atmosphere = {
-		density = 0.2,
-		offset = 0.1,
-		color = { 198, 226, 255 },
-		decay = { 165, 205, 245 },
-		glare = 0.15,
-		haze = 0.35,
+		-- Kabut merah muda (bukan jingga): jingga bercampur biru kotak langit bawaan menjadi abu-abu kusam.
+		density = 0.38,
+		offset = 0,
+		color = { 240, 140, 190 },
+		decay = { 110, 70, 170 },
+		glare = 0.4,
+		haze = 1.9,
 	},
+	-- Ambang di atas 1: hanya Neon/partikel yang berpendar. Pada 0.85 avatar berbaju putih ikut memutih
+	-- (uji Studio 2026-12-08).
 	Bloom = {
-		intensity = 0.25,
-		size = 20,
-		threshold = 1.1,
+		intensity = 0.45,
+		size = 24,
+		threshold = 1.15,
 	},
 	ColorCorrection = {
-		brightness = 0.03,
-		saturation = 0.1,
-		contrast = 0.06,
-		tintColor = { 255, 252, 245 },
+		brightness = -0.03,
+		saturation = 0.22,
+		contrast = 0.14,
+		tintColor = { 255, 222, 214 },
 	},
 	Lamp = {
 		postColor = { 96, 86, 78 },
-		bulbColor = { 255, 244, 214 },
-		lightEnabled = false, -- siang hari: lentera menjadi ornamen tanpa cahaya berlebih
-		lightBrightness = 0,
+		bulbColor = { 255, 214, 150 },
+		lightEnabled = true, -- senja: lentera menyala
+		lightBrightness = 1.4,
 	},
 	-- Terrain tanah: helai rumput dimatikan (tinjauan pemilik M16: petak tidak terlihat di balik rumput
-	-- lebat) dan warna material Grass dibuat hijau rata menyerupai lantai rumput.
+	-- lebat). Hamparan memakai Grass (LeafyGrass dicoba di M23: bintik daun cokelat, ditolak di Studio),
+	-- jadi place HARUS menyimpan Decoration = false; World memberi peringatan di konsol bila tidak.
+	-- grassColor mewarnai material hamparan itu.
 	Terrain = {
 		decoration = false,
 		grassColor = { 104, 168, 86 },
@@ -56,7 +66,7 @@ local WorldTheme = {
 		transparency = 0.35,
 		waveSize = 0.08,
 		waveSpeed = 8,
-		reflectance = 0.6,
+		reflectance = 0.2, -- 0.6 memantulkan langit senja sampai sungai tampak ungu rata (uji Studio)
 	},
 	Foundations = {
 		floorHeight = 2, -- tebal Base pulau, Hub, dan NestBase (puncak Y=0 -> dasar Y=-2)
@@ -69,6 +79,8 @@ local WorldTheme = {
 		islandBase = { 106, 170, 94 },
 		islandRim = { 196, 190, 174 },
 		plotSoil = { 116, 80, 54 },
+		plotBed = { 92, 66, 44 },
+		eventLot = { 232, 214, 150 },
 		bridge = { 162, 124, 86 },
 		bridgeRail = { 120, 86, 56 },
 		nestBase = { 126, 158, 98 },

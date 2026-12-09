@@ -17,8 +17,9 @@ local Cosmetics = require(Shared:WaitForChild("Data"):WaitForChild("Cosmetics"))
 local FlightMath = require(Shared:WaitForChild("FlightMath"))
 local Realms = require(Shared:WaitForChild("Data"):WaitForChild("Realms"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local UiScaleMath = require(Shared:WaitForChild("UiScaleMath"))
 local AuraController = require(script.Parent.AuraController)
-local CultivationHud = require(script.Parent.CultivationHud) -- posisi tombol relatif hotbar (M16)
+local CultivationHud = require(script.Parent.CultivationHud) -- baris aksi HUD (M24)
 local Toast = require(script.Parent.Toast)
 local UiKit = require(script.Parent.UiKit)
 local UiScale = require(script.Parent.UiScale)
@@ -212,29 +213,16 @@ function FlightController.start()
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 	UiScale.attach(gui)
 
-	-- Di kanan hotbar (M16): Fly di baris hotbar, Up/Down (sentuh) bertumpuk di atasnya (satu kolom agar
-	-- muat di lebar desain 900 dan tidak menyentuh kolom menu kanan).
-	local function button(name: string, text: string, x: number, y: number): TextButton
-		local b = Instance.new("TextButton")
-		b.Name = name
-		b.AnchorPoint = Vector2.new(0, 1)
-		b.Position = UDim2.new(0.5, CultivationHud.SideGap + x, 1, -CultivationHud.BottomMargin + y)
-		b.Size = UDim2.fromOffset(92, 52)
-		b.BackgroundColor3 = Theme.primary
-		b.Font = Enum.Font.GothamBold
-		b.TextSize = 14
-		b.TextColor3 = Color3.new(1, 1, 1)
-		b.Text = text
-		b.Visible = false
-		b.Parent = gui
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 8)
-		corner.Parent = b
-		return b
-	end
-	local flyButton = button("Fly", "Fly (F)", 0, 0)
-	local upButton = button("Up", "Up", 0, -60)
-	local downButton = button("Down", "Down", 0, -120)
+	-- Tombol terbang di baris aksi HUD (M24), di bawah Meditate; Up/Down hanya di layar sentuh saat terbang.
+	local row: Instance = CultivationHud.actionRow or gui
+	local height = UiScaleMath.Hud.actionHeight
+	local flyButton, flyLabel =
+		UiKit.actionButton(row, "Fly", "fly", UiKit.keyHint("Fly", "F"), Theme.info, 3, height)
+	local upButton = UiKit.actionButton(row, "Up", "plus", "Up", Theme.card, 4, height)
+	local downButton = UiKit.actionButton(row, "Down", "plus", "Down", Theme.card, 5, height)
+	flyButton.Visible = false
+	upButton.Visible = false
+	downButton.Visible = false
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 	local function refreshButtons()
@@ -242,7 +230,7 @@ function FlightController.start()
 		local unlocked = type(tier) == "number" and tier >= FlightData.MinTier
 		local flying = localPlayer:GetAttribute("Flying") == true
 		flyButton.Visible = unlocked
-		flyButton.Text = if flying then "Land (F)" else "Fly (F)"
+		flyLabel.Text = UiKit.keyHint(if flying then "Land" else "Fly", "F")
 		upButton.Visible = unlocked and flying and touch
 		downButton.Visible = unlocked and flying and touch
 	end

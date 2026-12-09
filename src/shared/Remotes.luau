@@ -46,6 +46,7 @@ local FUNCTIONS = {
 	"GetShopStock", -- klien -> server: snapshot stok toko awal
 	"GetAlbum", -- klien -> server: ringkasan album (halaman, tonggak)
 	"ClaimAlbum", -- klien -> server: (id tonggak) ambil hadiah album
+	"StationUpgrade", -- klien -> server: (jenis: "garden"|"furnace"|"altar") naikkan level stasiun dengan Stone, M22
 	"GetTraining", -- klien -> server: ringkasan lintasan latihan (terbaik, peringkat, batas waktu)
 	"GetSeason", -- klien -> server: ringkasan Season Pass (poin, tingkat, hadiah yang sudah diambil)
 	"GetRealm", -- klien -> server: ringkasan Secret Realm (jendela, token, hadiah)

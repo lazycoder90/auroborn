@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Assets = require(Shared:WaitForChild("Data"):WaitForChild("Assets"))
 local JuiceMath = require(Shared:WaitForChild("JuiceMath"))
 local NumberFormat = require(Shared:WaitForChild("Util"):WaitForChild("NumberFormat"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -17,6 +18,7 @@ local CultivationHud = require(script.Parent.CultivationHud)
 local Prefs = require(script.Parent.Prefs)
 local Sfx = require(script.Parent.Sfx)
 local UiScale = require(script.Parent.UiScale)
+local UiScaleMath = require(Shared:WaitForChild("UiScaleMath"))
 
 local Juice = {}
 
@@ -45,7 +47,7 @@ local function burst(position: Vector3, color: Color3, count: number)
 	holder.Position = position
 	holder.Parent = workspace
 	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Texture = Assets.texture("spark")
 	emitter.Color = ColorSequence.new(color)
 	emitter.Lifetime = NumberRange.new(0.5, 1)
 	emitter.Speed = NumberRange.new(6, 14)
@@ -82,11 +84,12 @@ function Juice.start()
 	gui.Parent = localPlayer:WaitForChild("PlayerGui")
 	UiScale.attach(gui)
 
-	-- Teks melayang di atas bar HUD (HUD di bawah tengah layar).
+	-- Teks melayang di atas hotbar (bawah tengah layar).
+	local floatFrom = UiScaleMath.floatBottom()
 	local function float(text: string, color: Color3)
 		local label = Instance.new("TextLabel")
 		label.AnchorPoint = Vector2.new(0.5, 1)
-		label.Position = UDim2.new(0.5, 0, 1, -150)
+		label.Position = UDim2.new(0.5, 0, 1, -floatFrom)
 		label.Size = UDim2.fromOffset(200, 24)
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.GothamBold
@@ -97,7 +100,7 @@ function Juice.start()
 		label.Parent = gui
 		TweenService
 			:Create(label, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = UDim2.new(0.5, 0, 1, -210),
+				Position = UDim2.new(0.5, 0, 1, -floatFrom - 60),
 				TextTransparency = 1,
 				TextStrokeTransparency = 1,
 			})

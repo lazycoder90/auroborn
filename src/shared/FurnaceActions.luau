@@ -11,6 +11,7 @@ local Herbs = require(script.Parent.Data.Herbs)
 local ItemKey = require(script.Parent.ItemKey)
 local ProductMath = require(script.Parent.ProductMath)
 local Realms = require(script.Parent.Data.Realms)
+local UpgradeMath = require(script.Parent.UpgradeMath)
 
 local FurnaceActions = {}
 
@@ -19,10 +20,12 @@ export type Brew = {
 	startedAt: number,
 	readyAt: number,
 	output: string, -- kunci pil yang dihasilkan
+	count: number?, -- jumlah pil (borongan M22); nil = 1
 }
 
 export type Data = {
 	tier: number,
+	upgrades: { [string]: number }?,
 	monetization: ProductMath.State?,
 	level: number,
 	qi: number,
@@ -63,17 +66,22 @@ local function brewingBreakthrough(data: Data): boolean
 	return false
 end
 
--- Menyeduh 1 herbal menjadi pil Qi. Mengembalikan (berhasil, alasan).
--- Alasan: "locked", "bad_slot", "occupied", "no_herb".
+-- Menyeduh `count` herbal SEJENIS (default 1; > 1 = borongan, dibuka upgrade tungku) menjadi `count` pil Qi sekaligus.
+-- Waktu seduh x count, jadi tidak ada Qi baru. Mengembalikan (berhasil, alasan).
+-- Alasan: "locked", "bad_slot", "occupied", "no_herb", "bad_count".
 function FurnaceActions.brewQi(
 	data: Data,
 	slot: number,
 	itemKey: string,
 	now: number,
-	speed: number?
+	speed: number?,
+	count: number?
 ): (boolean, string?)
-	local capacity =
-		FurnaceMath.slotCapacity(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
+	local capacity = FurnaceMath.slotCapacity(
+		data.tier,
+		UpgradeMath.level(data, "furnace"),
+		ProductMath.hasPass(data.monetization, "ExtraSlots")
+	)
 	if capacity == 0 then
 		return false, "locked"
 	end
@@ -83,18 +91,29 @@ function FurnaceActions.brewQi(
 	if data.furnace[slotKey(slot)] ~= nil then
 		return false, "occupied"
 	end
+	local batch = count or 1
+	if
+		type(batch) ~= "number"
+		or batch ~= batch
+		or batch ~= math.floor(batch)
+		or batch < 1
+		or batch > UpgradeMath.furnaceBatch(data)
+	then
+		return false, "bad_count"
+	end
 	local parsed = ItemKey.parse(itemKey)
-	if parsed == nil or (data.herbs[itemKey] or 0) < 1 then
+	if parsed == nil or (data.herbs[itemKey] or 0) < batch then
 		return false, "no_herb"
 	end
-	takeHerb(data, itemKey, 1)
+	takeHerb(data, itemKey, batch)
 	data.furnace[slotKey(slot)] = {
 		kind = "qi",
 		startedAt = now,
-		readyAt = now + FurnaceMath.brewSeconds(parsed.herbId, parsed.sizeId, speed),
+		readyAt = now + FurnaceMath.brewSeconds(parsed.herbId, parsed.sizeId, speed, batch),
 		output = FurnaceMath.qiPillKey(
 			FurnaceMath.qiPillValue(parsed.herbId, parsed.sizeId, parsed.mutationId)
 		),
+		count = if batch > 1 then batch else nil,
 	}
 	return true, nil
 end
@@ -136,8 +155,11 @@ end
 -- Menyeduh Pil Terobosan sesuai resep tingkat saat ini. Semua syarat diperiksa SEBELUM herbal dikonsumsi.
 -- Alasan: "locked", "bad_slot", "occupied", "no_recipe", "already_have", "already_brewing", "not_enough_herbs".
 function FurnaceActions.brewBreakthrough(data: Data, slot: number, now: number): (boolean, string?)
-	local capacity =
-		FurnaceMath.slotCapacity(data.tier, ProductMath.hasPass(data.monetization, "ExtraSlots"))
+	local capacity = FurnaceMath.slotCapacity(
+		data.tier,
+		UpgradeMath.level(data, "furnace"),
+		ProductMath.hasPass(data.monetization, "ExtraSlots")
+	)
 	if capacity == 0 then
 		return false, "locked"
 	end
@@ -192,7 +214,7 @@ function FurnaceActions.collect(data: Data, slot: number, now: number): string?
 	if brew == nil or now < brew.readyAt then
 		return nil
 	end
-	addPill(data, brew.output, 1)
+	addPill(data, brew.output, brew.count or 1)
 	data.furnace[key] = nil
 	return brew.output
 end

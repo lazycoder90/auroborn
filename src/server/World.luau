@@ -1,13 +1,17 @@
 --!strict
 -- Dunia permainan "Lembah Sekte" (M15): Terrain (tanah, sungai cincin, bukit, gunung, lubang Realm) dibangun saat
--- server mulai dari daftar operasi murni `WorldMath.terrainOps`; hub (kios + lapak + gazebo King), 8 pulau pemain di
--- cincin dengan jembatan, 4 hutan liar (sarang) dengan jalur berkelok, dan dekorasi primitif deterministik.
+-- server mulai dari daftar operasi murni `WorldMath.terrainOps`; hub (kios + lapak + gazebo King), satu pulau
+-- gabungan di selatan (lebih rendah dari hub) berisi 8 halaman pemain (model Island_N) dan terhubung ke hub hanya
+-- lewat Tangga Agung, 4 hutan liar (sarang) dengan jalur berkelok, dan dekorasi primitif deterministik.
 -- Semua angka tata letak ada di `Data/WorldLayout`; warna di `Data/WorldTheme`. Server hanya membuat struktur dan
 -- mengatur ATRIBUT petak; gambar tanaman, label, dan prompt digambar klien (client/PlotVisuals) dari atribut itu.
 --
 -- Atribut penting:
 --   Island_N.OwnerUserId (number, 0 = kosong), Island_N.OwnerName
---   Plot_N: HerbId, PlantedAt, ReadyAt, SizeId, MutationId (kosong bila petak kosong), Locked (bool)
+--   Island_N.Plot (bedeng tunggal, ukuran mengikuti kapasitas) berisi slot Plot_N (M21):
+--   Plot_N: HerbId, PlantedAt, ReadyAt, SizeId, MutationId (kosong bila petak kosong), Locked (bool; slot di luar kapasitas
+--   tak terlihat), PlotIndex
+--   World/PilgrimRoad/Shrine_N: Kind=Shrine, ShrineId, ShrineName, MinTier; World/EventSpace: EventStage, EventLot_N, ...
 --   ShopKiosk / SellStand: Kind; NestMound_<beastId>: Kind=Nest; World/Peak: Kind=Peak
 
 local Lighting = game:GetService("Lighting")
@@ -23,7 +27,9 @@ local World = {}
 export type Island = {
 	index: number,
 	model: Model,
+	frame: CFrame, -- kerangka lokal halaman (pusat, permukaan dek, -Z menghadap jalan tengah pulau)
 	spawn: SpawnLocation,
+	bed: BasePart, -- bedeng tunggal "Plot"; ukurannya mengikuti kapasitas (WorldMath.plotGrid)
 	plots: { BasePart },
 	furnace: BasePart,
 	altar: BasePart,
@@ -38,6 +44,7 @@ local Furnace = require(ReplicatedStorage.Shared.Data.Furnace)
 local EggActions = require(ReplicatedStorage.Shared.EggActions)
 local FurnaceActions = require(ReplicatedStorage.Shared.FurnaceActions)
 local NestData = require(ReplicatedStorage.Shared.Data.Nest)
+local Realms = require(ReplicatedStorage.Shared.Data.Realms)
 local WorldLayout = require(ReplicatedStorage.Shared.Data.WorldLayout)
 local WorldMath = require(ReplicatedStorage.Shared.WorldMath)
 local WorldTheme = require(ReplicatedStorage.Shared.Data.WorldTheme)
@@ -49,6 +56,7 @@ end
 local ISLAND_COUNT = Config.MaxPlayers
 local ISLAND_SIZE = WorldLayout.islands.size
 local SURFACE_Y = WorldLayout.surfaceY
+local DECK_Y = WorldLayout.islands.deckY
 local GROUND_Y = WorldLayout.terrainTopY
 
 -- Nama material Terrain dari data -> enum (dipetakan eksplisit agar --!strict dan agar typo terdeteksi saat mulai).
@@ -66,6 +74,7 @@ local MATERIALS: { [string]: Enum.Material } = {
 }
 
 local islands: { Island } = {}
+local shrineParts: { [number]: BasePart } = {}
 local islandOf: { [Player]: Island } = {}
 local kioskPart: BasePart? = nil
 local sellPart: BasePart? = nil
@@ -163,7 +172,7 @@ function World.buildProp(prop: Props.Prop, cframe: CFrame, parent: Instance): Pa
 	return main :: Part
 end
 
--- Lentera tiang: ornamen tiang + bola kaca lentera (tanpa sorot lampu berlebih di siang hari).
+-- Lentera tiang: tiang + bola kaca; menyala (Neon + PointLight) bila tema mengaktifkan lampu.
 local function lamp(parent: Instance, position: Vector3)
 	block(
 		"LampPost",
@@ -179,7 +188,9 @@ local function lamp(parent: Instance, position: Vector3)
 		Size = Vector3.new(2, 2, 2),
 		CFrame = CFrame.new(position + Vector3.new(0, 8.6, 0)),
 		Color = rgb(WorldTheme.Lamp.bulbColor),
-		Material = Enum.Material.SmoothPlastic,
+		Material = if WorldTheme.Lamp.lightEnabled
+			then Enum.Material.Neon
+			else Enum.Material.SmoothPlastic,
 		Anchored = true,
 		CanCollide = false,
 	}, parent)
@@ -194,6 +205,7 @@ end
 
 local function setupLighting()
 	local lightCfg = WorldTheme.Lighting
+	Lighting.GeographicLatitude = lightCfg.geographicLatitude
 	Lighting.ClockTime = lightCfg.clockTime
 	Lighting.Brightness = lightCfg.brightness
 	Lighting.Ambient = rgb(lightCfg.ambient)
@@ -267,7 +279,17 @@ local function buildTerrain()
 			"[World] Terrain.Decoration tidak bisa diubah dari Script: setel di Studio / Rojo project"
 		)
 	end
+	-- Warna hijau rata untuk material hamparan (LeafyGrass sejak M23) dan Grass (dipakai bila tata letak
+	-- suatu saat menaruh Grass lagi).
 	terrain:SetMaterialColor(Enum.Material.Grass, rgb(WorldTheme.Terrain.grassColor))
+	local groundMaterial = MATERIALS[WorldLayout.ground.material]
+	if
+		groundMaterial
+		and groundMaterial ~= Enum.Material.Air
+		and groundMaterial ~= Enum.Material.Water
+	then
+		terrain:SetMaterialColor(groundMaterial, rgb(WorldTheme.Terrain.grassColor))
+	end
 
 	for _, op in WorldMath.terrainOps(WorldLayout) do
 		local material = MATERIALS[op.material]
@@ -319,10 +341,61 @@ local function setSignText(island: Island, text: string)
 	end
 end
 
+-- Jembatan dari tepi hub melewati sungai cincin: papan kayu + pagar rendah di kedua sisi.
+local function buildBridge(
+	name: string,
+	railName: string,
+	span: {
+		from: WorldMath.Vec2,
+		to: WorldMath.Vec2,
+		width: number,
+		angleDeg: number,
+	},
+	folder: Folder
+)
+	local bridgeH = WorldTheme.Foundations.bridgeHeight
+	local length = WorldMath.distance(span.from, span.to)
+	local middle = { x = (span.from.x + span.to.x) / 2, z = (span.from.z + span.to.z) / 2 }
+	local bridgePos = v3(middle, -bridgeH / 2)
+	local heading = CFrame.lookAt(bridgePos, Vector3.new(0, -bridgeH / 2, 0))
+	block(
+		name,
+		Vector3.new(span.width, bridgeH, length + 1),
+		heading,
+		rgb(WorldTheme.Palette.bridge),
+		Enum.Material.WoodPlanks,
+		folder
+	)
+	for _, side in { -1, 1 } do
+		local rail = block(
+			railName,
+			Vector3.new(0.5, 1.6, length + 1),
+			heading * CFrame.new(side * (span.width / 2 - 0.25), 0.8, 0),
+			rgb(WorldTheme.Palette.bridgeRail),
+			Enum.Material.Wood,
+			folder
+		)
+		rail.CanCollide = false
+	end
+end
+
+local BED_HEIGHT = 0.4
+local SLOT_HEIGHT = 0.8
+local SLOT_SIZE = WorldMath.PlotCell - 1
+
+-- Slot di luar kapasitas: atribut Locked (klien menyembunyikan label dan tanaman), tak terlihat, tak padat.
+local function setSlotLocked(plot: BasePart, locked: boolean)
+	plot:SetAttribute("Locked", locked)
+	plot.Transparency = if locked then 1 else 0
+	plot.CanCollide = not locked
+	plot.CanQuery = not locked
+end
+
 local function buildIsland(index: number, folder: Folder): Island
-	local position = v3(WorldMath.islandCenter(WorldLayout, index), SURFACE_Y)
-	-- Sumbu -Z lokal pulau menghadap hub.
-	local frame = CFrame.lookAt(position, Vector3.new(0, SURFACE_Y, 0))
+	local position = v3(WorldMath.islandCenter(WorldLayout, index), DECK_Y)
+	-- Sumbu -Z lokal halaman menghadap jalan tengah pulau gabungan.
+	local forward = WorldMath.islandForward(WorldLayout, index)
+	local frame = CFrame.lookAt(position, position + Vector3.new(forward.x, 0, forward.z))
 
 	local model = make("Model", { Name = `Island_{index}` }, folder)
 	model:SetAttribute("OwnerUserId", 0)
@@ -348,31 +421,43 @@ local function buildIsland(index: number, folder: Folder): Island
 		model
 	)
 
-	-- Petak: 2 baris x 3 kolom. Nomor 1-3 baris depan, 4-6 baris belakang.
+	-- Bedeng tunggal (M21): satu part "Plot" + slot tanam tipis "Plot_n" di dalamnya (atribut sama seperti dulu).
+	-- Posisi slot tetap untuk semua kapasitas (WorldMath.plotGrid); syncPlots mengubah ukuran bedeng dan
+	-- menyembunyikan slot di luar kapasitas.
+	local anchor = WorldMath.plotAnchor(WorldLayout)
+	local startGrid = WorldMath.plotGrid(Config.StartingPlots)
+	local bed = block(
+		"Plot",
+		Vector3.new(startGrid.bedWidth, BED_HEIGHT, startGrid.bedDepth),
+		frame
+			* CFrame.new(
+				anchor.x + startGrid.bedCenterX,
+				BED_HEIGHT / 2,
+				anchor.z + startGrid.bedCenterZ
+			),
+		rgb(WorldTheme.Palette.plotBed),
+		Enum.Material.WoodPlanks,
+		model
+	)
 	local plots: { BasePart } = {}
-	local rows = { -4, 10 }
-	local columns = { -12, 0, 12 }
-	for row = 1, 2 do
-		for column = 1, 3 do
-			local plotIndex = (row - 1) * 3 + column
-			local plot = block(
-				`Plot_{plotIndex}`,
-				Vector3.new(9, 0.8, 9),
-				frame * CFrame.new(columns[column], 0.4, rows[row]),
-				rgb(WorldTheme.Palette.plotSoil),
-				Enum.Material.Ground,
-				model
-			)
-			plot:SetAttribute("PlotIndex", plotIndex)
-			plot:SetAttribute("Locked", plotIndex > Config.StartingPlots)
-			plots[plotIndex] = plot
-		end
+	for plotIndex, slot in WorldMath.plotGrid(WorldMath.MaxPlots).slots do
+		local plot = block(
+			`Plot_{plotIndex}`,
+			Vector3.new(SLOT_SIZE, SLOT_HEIGHT, SLOT_SIZE),
+			frame * CFrame.new(anchor.x + slot.x, SLOT_HEIGHT / 2, anchor.z + slot.z),
+			rgb(WorldTheme.Palette.plotSoil),
+			Enum.Material.Ground,
+			model
+		)
+		plot:SetAttribute("PlotIndex", plotIndex)
+		setSlotLocked(plot, plotIndex > Config.StartingPlots)
+		plots[plotIndex] = plot
 	end
 
 	local spawnPad: SpawnLocation = make("SpawnLocation", {
 		Name = "Spawn",
 		Size = Vector3.new(6, 1, 6),
-		CFrame = frame * CFrame.new(0, 0.5, -16),
+		CFrame = frame * CFrame.new(0, 0.5, WorldLayout.islands.spawnZ),
 		Anchored = true,
 		Neutral = true,
 		CanCollide = false,
@@ -384,12 +469,20 @@ local function buildIsland(index: number, folder: Folder): Island
 	}, model)
 
 	-- Tungku pil (Data/Props, M16): kuali besi di tripod batu; label, cahaya, dan prompt digambar klien dari atribut.
-	local furnace = World.buildProp(Props.Furnace, frame * CFrame.new(-17, 0, 17), model)
+	local furnace = World.buildProp(
+		Props.Furnace,
+		frame * CFrame.new(WorldLayout.islands.furnace.x, 0, WorldLayout.islands.furnace.z),
+		model
+	)
 	furnace:SetAttribute("Kind", "Furnace")
 	furnace:SetAttribute("Slots", 0)
 
 	-- Altar tetas (Data/Props, M16): undakan, pilar, cawan, permata; label, cahaya, dan prompt dari klien.
-	local altar = World.buildProp(Props.Altar, frame * CFrame.new(19.5, 0, 19.5), model)
+	local altar = World.buildProp(
+		Props.Altar,
+		frame * CFrame.new(WorldLayout.islands.altar.x, 0, WorldLayout.islands.altar.z),
+		model
+	)
 	altar:SetAttribute("Kind", "Altar")
 	altar:SetAttribute("Slots", 0)
 
@@ -397,38 +490,12 @@ local function buildIsland(index: number, folder: Folder): Island
 	lamp(model, (frame * CFrame.new(-19, 0, -19)).Position)
 	lamp(model, (frame * CFrame.new(19, 0, -19)).Position)
 
-	-- Jembatan dari tepi hub ke tepi pulau, menyeberangi sungai cincin.
-	local span = WorldMath.bridgeSpan(WorldLayout, index)
-	local bridgeH = WorldTheme.Foundations.bridgeHeight
-	local length = WorldMath.distance(span.from, span.to)
-	local middle = { x = (span.from.x + span.to.x) / 2, z = (span.from.z + span.to.z) / 2 }
-	local bridgePos = v3(middle, -bridgeH / 2)
-	block(
-		`Bridge_{index}`,
-		Vector3.new(span.width, bridgeH, length + 1),
-		CFrame.lookAt(bridgePos, Vector3.new(0, -bridgeH / 2, 0)),
-		rgb(WorldTheme.Palette.bridge),
-		Enum.Material.WoodPlanks,
-		folder
-	)
-	-- Pagar kayu rendah di kedua sisi jembatan.
-	for _, side in { -1, 1 } do
-		local rail = block(
-			`BridgeRail_{index}`,
-			Vector3.new(0.5, 1.6, length + 1),
-			CFrame.lookAt(bridgePos, Vector3.new(0, -bridgeH / 2, 0))
-				* CFrame.new(side * (span.width / 2 - 0.25), 0.8, 0),
-			rgb(WorldTheme.Palette.bridgeRail),
-			Enum.Material.Wood,
-			folder
-		)
-		rail.CanCollide = false
-	end
-
 	return {
 		index = index,
 		model = model,
+		frame = frame,
 		spawn = spawnPad,
+		bed = bed,
 		plots = plots,
 		furnace = furnace,
 		altar = altar,
@@ -505,9 +572,48 @@ local function pavilion(
 	return model
 end
 
+-- Papan teks dari Part + SurfaceGui. `face` = sisi yang dibaca pemain.
+local function textSign(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	text: string,
+	face: Enum.NormalId
+): Part
+	local sign =
+		block(name, size, cframe, rgb(WorldTheme.Palette.signWood), Enum.Material.Wood, parent)
+	sign.CanCollide = false
+	local gui = make("SurfaceGui", {
+		Face = face,
+		SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
+		PixelsPerStud = 40,
+		LightInfluence = 0,
+	}, sign)
+	make("TextLabel", {
+		Name = "SignText",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextScaled = true,
+		TextColor3 = rgb(WorldTheme.Palette.signText),
+		Text = text,
+	}, gui)
+	return sign
+end
+
+-- Titik tanah (x, z) di atas permukaan hub / Terrain `y`; +Z lokal menghadap `faceToward` (pusat hub bila nil).
+local function frameAt(point: WorldMath.Vec2, y: number, faceToward: Vector3?): CFrame
+	local pos = Vector3.new(point.x, y, point.z)
+	local target = faceToward or Vector3.new(0, y, 0)
+	-- lookAt membuat -Z menuju target; arahkan ke sisi berlawanan agar +Z yang menghadap target.
+	return CFrame.lookAt(pos, pos + (pos - target) * Vector3.new(1, 0, 1))
+end
+
 local function buildHub(folder: Folder)
 	local floorH = WorldTheme.Foundations.floorHeight
-	local hubRadius = WorldLayout.hub.radius
+	local H = WorldLayout.hub
+	local hubRadius = H.radius
 	local hub = make("Part", {
 		Name = "Hub",
 		Shape = Enum.PartType.Cylinder,
@@ -520,34 +626,117 @@ local function buildHub(folder: Folder)
 	hub.TopSurface = Enum.SurfaceType.Smooth
 
 	-- Kios toko bibit (utara hub) dan lapak jual herbal (selatan hub) dari Data/Props (M16); nama bagian utama
-	-- dan atribut Kind tetap (dicari klien dan harness tools/studio).
-	local kiosk = World.buildProp(Props.ShopKiosk, CFrame.new(0, 0, -14), folder)
+	-- dan atribut Kind tetap (dicari klien dan harness tools/studio). Posisi dari WorldLayout.hub (M21).
+	local kiosk = World.buildProp(Props.ShopKiosk, CFrame.new(H.kiosk.x, 0, H.kiosk.z), folder)
 	kiosk:SetAttribute("Kind", "ShopKiosk")
 	kioskPart = kiosk
 
-	local stand = World.buildProp(Props.SellStand, CFrame.new(0, 0, 14), folder)
+	local stand = World.buildProp(Props.SellStand, CFrame.new(H.stand.x, 0, H.stand.z), folder)
 	stand:SetAttribute("Kind", "SellStand")
 	sellPart = stand
 
-	for i = 0, 5 do
-		local a = i * math.pi / 3 + math.pi / 6
-		lamp(folder, Vector3.new(math.sin(a) * 28, 0, math.cos(a) * 28))
+	for i = 0, H.lampCount - 1 do
+		local a = (i + 0.5) * 2 * math.pi / H.lampCount
+		lamp(folder, Vector3.new(math.sin(a) * H.lampRadius, 0, math.cos(a) * H.lampRadius))
 	end
 
 	-- Gazebo di atas alas King (tiang di diagonal r9: bebas papan KingPlaza di (+-11, 6, 0) dan alas r3,6).
-	pavilion(folder, "KingGazebo", Vector3.new(0, SURFACE_Y, 0), 9, 12)
+	pavilion(
+		folder,
+		"KingGazebo",
+		Vector3.new(H.gazebo.x, SURFACE_Y, H.gazebo.z),
+		H.gazebo.radius,
+		H.gazebo.postHeight
+	)
+
+	-- Ruang event (M21, cincin r35-70): panggung, papan pengumuman, lapak festival, dan lahan kosong bertanda.
+	-- Hanya bangunan dan lahan; belum ada sistem event.
+	local events = make("Folder", { Name = "EventSpace" }, folder)
+	local stage = H.eventStage
+	local stageFrame = frameAt(WorldMath.hubBuildingPoint(stage), SURFACE_Y, nil)
+	local stageMain = World.buildProp(Props.get(stage.prop), stageFrame, events)
+	stageMain:SetAttribute("Kind", "EventStage")
+	textSign(
+		events,
+		"EventStageSign",
+		Vector3.new(14, 2.2, 0.3),
+		stageFrame * CFrame.new(0, 12, -4.7),
+		"EVENT STAGE",
+		Enum.NormalId.Back
+	)
+	for _, b in H.buildings do
+		local main = World.buildProp(
+			Props.get(b.prop),
+			frameAt(WorldMath.hubBuildingPoint(b), SURFACE_Y, nil),
+			events
+		)
+		main:SetAttribute("Kind", b.prop)
+	end
+	for i, point in WorldMath.eventLotPoints(WorldLayout) do
+		local lot = block(
+			`EventLot_{i}`,
+			Vector3.new(H.eventLots.size, 0.2, H.eventLots.size),
+			frameAt(point, SURFACE_Y + 0.1, nil),
+			rgb(WorldTheme.Palette.eventLot),
+			Enum.Material.Sand,
+			events
+		)
+		lot.CanCollide = false
+		lot:SetAttribute("Kind", "EventLot")
+		lot:SetAttribute("LotIndex", i)
+		local gui = make("SurfaceGui", {
+			Face = Enum.NormalId.Top,
+			SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
+			PixelsPerStud = 20,
+			LightInfluence = 0,
+		}, lot)
+		make("TextLabel", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.GothamBold,
+			TextScaled = true,
+			TextTransparency = 0.35,
+			TextColor3 = rgb(WorldTheme.Palette.signWood),
+			Text = `EVENT LOT {i}`,
+		}, gui)
+	end
 
 	-- Hub juga menjadi titik muncul cadangan (mis. pemain tanpa pulau).
 	make("SpawnLocation", {
 		Name = "HubSpawn",
 		Size = Vector3.new(6, 1, 6),
-		CFrame = CFrame.new(0, 0.5, 9), -- di luar alas King (0,0,0, radius 3,6)
+		CFrame = CFrame.new(H.spawn.x, 0.5, H.spawn.z), -- di luar alas King (0,0,0, radius 3,6)
 		Anchored = true,
 		Neutral = true,
 		CanCollide = false,
 		Transparency = 1,
 		Duration = 0,
 	}, folder)
+end
+
+-- Jalan peziarah (M21): jembatan utara + 4 kuil. Jalannya Terrain (WorldMath.terrainOps). Ritual upgrade di M22.
+local function buildPilgrim(folder: Folder)
+	local road = make("Folder", { Name = "PilgrimRoad" }, folder)
+	buildBridge("Bridge_North", "BridgeRail_North", WorldMath.pilgrimBridge(WorldLayout), road)
+	for _, shrine in WorldMath.shrines(WorldLayout) do
+		local model = make("Model", { Name = `Shrine_{shrine.id}` }, road)
+		local frame = frameAt({ x = shrine.x, z = shrine.z }, shrine.y + 0.1, nil)
+		local main = World.buildProp(Props.Shrine, frame, model)
+		main:SetAttribute("Kind", "Shrine")
+		main:SetAttribute("ShrineId", shrine.id)
+		main:SetAttribute("ShrineName", shrine.name)
+		main:SetAttribute("MinTier", shrine.minTier)
+		model.PrimaryPart = main
+		shrineParts[shrine.id] = main
+		textSign(
+			model,
+			"ShrineSign",
+			Vector3.new(8, 2.4, 0.3),
+			frame * CFrame.new(0, 3.2, 4.8),
+			`{shrine.name}\nRequires {Realms.getTier(shrine.minTier).name}`,
+			Enum.NormalId.Back
+		)
+	end
 end
 
 -- Paviliun Puncak di atas gunung (tingkat 8); logika pengali meditasi ada di server/Peak.
@@ -642,15 +831,16 @@ local function flower(parent: Instance, deco: WorldMath.Deco)
 	)
 end
 
--- Torii: 2 tiang + 2 balok melintang, menghadap arah jembatan.
+-- Torii: 2 tiang + 2 balok melintang, menghadap arah jembatan. Diskalakan `deco.scale` (agung 3,2).
 local function torii(parent: Instance, deco: WorldMath.Deco)
+	local s = deco.scale
 	local frame = CFrame.new(deco.x, GROUND_Y, deco.z) * CFrame.Angles(0, math.rad(deco.rotDeg), 0)
 	local color = rgb(WorldTheme.Palette.torii)
 	for _, side in { -1, 1 } do
 		block(
 			"ToriiPost",
-			Vector3.new(0.8, 7, 0.8),
-			frame * CFrame.new(side * 3.6, 3.5, 0),
+			Vector3.new(0.8 * s, 7 * s, 0.8 * s),
+			frame * CFrame.new(side * WorldLayout.torii.postHalfSpan * s, 3.5 * s, 0),
 			color,
 			Enum.Material.Wood,
 			parent
@@ -658,41 +848,18 @@ local function torii(parent: Instance, deco: WorldMath.Deco)
 	end
 	ornament(
 		"ToriiBeam",
-		Vector3.new(9.6, 0.7, 0.9),
-		frame * CFrame.new(0, 7.2, 0),
+		Vector3.new(9.6 * s, 0.7 * s, 0.9 * s),
+		frame * CFrame.new(0, 7.2 * s, 0),
 		color,
 		Enum.Material.Wood,
 		parent
 	)
 	ornament(
 		"ToriiTie",
-		Vector3.new(8, 0.5, 0.6),
-		frame * CFrame.new(0, 5.9, 0),
+		Vector3.new(8 * s, 0.5 * s, 0.6 * s),
+		frame * CFrame.new(0, 5.9 * s, 0),
 		color,
 		Enum.Material.Wood,
-		parent
-	)
-end
-
--- Spanduk sekte di sisi jembatan: tiang + kain.
-local function banner(parent: Instance, deco: WorldMath.Deco)
-	local frame = CFrame.new(deco.x, GROUND_Y, deco.z) * CFrame.Angles(0, math.rad(deco.rotDeg), 0)
-	local side = if (deco.rotDeg // 45) % 2 == 0 then 1 else -1
-	local post = frame * CFrame.new(side * (WorldLayout.islands.bridgeWidth / 2 + 1.2), 0, 0)
-	ornament(
-		"BannerPost",
-		Vector3.new(0.4, 8, 0.4),
-		post * CFrame.new(0, 4, 0),
-		rgb(WorldTheme.Palette.torii),
-		Enum.Material.Wood,
-		parent
-	)
-	ornament(
-		"BannerCloth",
-		Vector3.new(2.2, 4, 0.15),
-		post * CFrame.new(0, 5.6, 0),
-		rgb(WorldTheme.Palette.banner),
-		Enum.Material.Fabric,
 		parent
 	)
 end
@@ -711,11 +878,225 @@ local function buildDecor(root: Folder)
 	for _, deco in WorldMath.fixedDecorations(WorldLayout) do
 		if deco.kind == "torii" then
 			torii(folder, deco)
-		elseif deco.kind == "banner" then
-			banner(folder, deco)
 		elseif deco.kind == "lantern" then
 			lamp(folder, Vector3.new(deco.x, GROUND_Y, deco.z))
 		end
+	end
+end
+
+-- Dek pulau gabungan: satu lempeng batu di bawah semua halaman (puncak sedikit di bawah Base halaman supaya
+-- tidak z-fight), lampu jalan, dan ramp keluar air danau.
+local function buildCommons(root: Folder)
+	local I = WorldLayout.islands
+	local c = I.commons
+	local top = DECK_Y - c.drop
+	local folder = make("Folder", { Name = "Commons" }, root)
+	block(
+		"Commons",
+		Vector3.new(c.maxX - c.minX, c.thickness, c.maxZ - c.minZ),
+		CFrame.new((c.minX + c.maxX) / 2, top - c.thickness / 2, (c.minZ + c.maxZ) / 2),
+		rgb(WorldTheme.Palette.islandRim),
+		Enum.Material.Cobblestone,
+		folder
+	)
+	for _, p in I.streetLamps do
+		lamp(folder, v3(p, top))
+	end
+	local k = WorldLayout.lake
+	-- Penghalang tak terlihat di tepi danau: dari daratan tidak bisa melompat ke danau (pulau hanya lewat tangga).
+	local barrierY = SURFACE_Y + (k.barrierHeight - k.barrierDepth) / 2
+	for _, wall in WorldMath.lakeBarriers(WorldLayout) do
+		local part = block(
+			"LakeBarrier",
+			Vector3.new(wall.sx, k.barrierHeight + k.barrierDepth, wall.sz),
+			CFrame.new(wall.x, barrierY, wall.z),
+			Color3.new(1, 1, 1),
+			Enum.Material.SmoothPlastic,
+			folder
+		)
+		part.Transparency = 1
+		part.CanQuery = false
+		part.CanTouch = false
+	end
+	for index, ramp in k.ramps do
+		local center =
+			Vector3.new(ramp.x + ramp.dirX * k.rampRun / 2, top - k.rampDepth / 2, ramp.z)
+		-- WedgePart: sisi tinggi di +Z lokal; lookAt mengarahkan -Z ke luar (air), jadi sisi tinggi menempel dek.
+		make("WedgePart", {
+			Name = `LakeRamp_{index}`,
+			Size = Vector3.new(k.rampWidth, k.rampDepth, k.rampRun),
+			CFrame = CFrame.lookAt(center, center + Vector3.new(ramp.dirX, 0, 0)),
+			Color = rgb(WorldTheme.Palette.islandRim),
+			Material = Enum.Material.Cobblestone,
+			Anchored = true,
+		}, folder)
+	end
+end
+
+-- Tangga Agung (gaya Tiongkok): badan batu pejal dari tepi hub turun ke dek pulau, dinding samping berundak,
+-- tiang lentera merah, paifang di bordes atas, sepasang paviliun di bordes tengah, sepasang singa batu dan pembakar dupa di
+-- kaki tangga. Geometri dari WorldMath.stairSteps / stairLandings; hiasan dari Data/Props.
+local function buildGrandStair(root: Folder)
+	local S = WorldLayout.grandStair
+	local model = make("Model", { Name = "GrandStair" }, root)
+	local stone = rgb(WorldTheme.Palette.pavilionFloor)
+	local wallColor = rgb(WorldTheme.Palette.islandRim)
+	local red = rgb(WorldTheme.Palette.torii)
+	local half = S.width / 2
+	local wallX = half + S.wallThickness / 2
+
+	-- Balok pejal dari `y` turun ke baseY pada rentang z0..z1, lebar `width`, berpusat di x.
+	local function solid(
+		name: string,
+		x: number,
+		width: number,
+		z0: number,
+		z1: number,
+		y: number
+	): Part
+		return block(
+			name,
+			Vector3.new(width, y - S.baseY, z1 - z0),
+			CFrame.new(x, (y + S.baseY) / 2, (z0 + z1) / 2),
+			if name == "Wall" then wallColor else stone,
+			if name == "Wall" then Enum.Material.Cobblestone else Enum.Material.Marble,
+			model
+		)
+	end
+	local function walls(z0: number, z1: number, y: number)
+		for _, side in { -1, 1 } do
+			solid("Wall", side * wallX, S.wallThickness, z0, z1, y + S.wallHeight)
+		end
+	end
+	local function lantern(z: number, y: number)
+		for _, side in { -1, 1 } do
+			local base = Vector3.new(side * wallX, y + S.wallHeight, z)
+			ornament(
+				"LanternPost",
+				Vector3.new(0.6, 3, 0.6),
+				CFrame.new(base + Vector3.new(0, 1.5, 0)),
+				red,
+				Enum.Material.Wood,
+				model
+			)
+			local glow = ornament(
+				"Lantern",
+				Vector3.new(1.3, 1.5, 1.3),
+				CFrame.new(base + Vector3.new(0, 3.75, 0)),
+				rgb(WorldTheme.Lamp.bulbColor),
+				if WorldTheme.Lamp.lightEnabled
+					then Enum.Material.Neon
+					else Enum.Material.SmoothPlastic,
+				model
+			)
+			make("PointLight", {
+				Color = rgb(WorldTheme.Lamp.bulbColor),
+				Brightness = WorldTheme.Lamp.lightBrightness,
+				Enabled = WorldTheme.Lamp.lightEnabled,
+				Range = 18,
+				Shadows = false,
+			}, glow)
+		end
+	end
+
+	local steps = WorldMath.stairSteps(WorldLayout)
+	for i, step in steps do
+		solid("Step", 0, S.width, step.z - step.run / 2, step.z + step.run / 2, step.y)
+		-- Dinding berundak: satu potong per dua anak tangga, setinggi anak tangga yang lebih atas.
+		if i % 2 == 1 then
+			walls(step.z - step.run / 2, step.z + step.run * 1.5, step.y)
+		end
+		if i % S.lanternEvery == 0 then
+			lantern(step.z, step.y)
+		end
+	end
+
+	-- Ruas di tanggul: dinding penahan sampai di atas tanah + penghalang tak terlihat (tanggul bukan jalan pintas).
+	local damZ0, damZ1 = WorldLayout.moat.outerRadius - 2, WorldLayout.lake.minZ + 2
+	for _, side in { -1, 1 } do
+		solid("Wall", side * wallX, S.wallThickness, damZ0, damZ1, S.damWallTopY)
+		local barrier = block(
+			"DamBarrier",
+			Vector3.new(S.wallThickness, S.damBarrierHeight, damZ1 - damZ0),
+			CFrame.new(side * wallX, S.damWallTopY + S.damBarrierHeight / 2, (damZ0 + damZ1) / 2),
+			Color3.new(1, 1, 1),
+			Enum.Material.SmoothPlastic,
+			model
+		)
+		barrier.Transparency = 1
+		barrier.CanQuery = false
+		barrier.CanTouch = false
+	end
+
+	local landings = WorldMath.stairLandings(WorldLayout)
+	for i, landing in landings do
+		if i == 1 then
+			-- Bordes atas: sebagian di atas lantai hub (lempeng tipis), sisanya pejal menutup galian.
+			block(
+				"TopLanding",
+				-- Selebar tangga saja: sisi lempeng tidak sebidang dengan muka luar dinding (tanpa Z-fight).
+				Vector3.new(S.width, 0.3, landing.z1 - landing.z0),
+				CFrame.new(0, landing.y, (landing.z0 + landing.z1) / 2),
+				stone,
+				Enum.Material.Marble,
+				model
+			)
+			solid("Landing", 0, S.width, WorldLayout.hub.radius, landing.z1, landing.y)
+			walls(WorldLayout.hub.radius, landing.z1, landing.y)
+		else
+			solid("Landing", 0, S.width, landing.z0, landing.z1, landing.y)
+			walls(landing.z0, landing.z1, landing.y)
+			-- Sepasang paviliun kecil mengapit lajur tengah (tiang tidak menghalangi jalan lurus).
+			for _, side in { -1, 1 } do
+				pavilion(
+					model,
+					"StairPavilion",
+					Vector3.new(side * S.width / 3, landing.y, (landing.z0 + landing.z1) / 2),
+					3,
+					7
+				)
+			end
+		end
+	end
+
+	-- Lajur tengah merah (hias, tanpa kolisi): satu lembar miring per rangkaian yang sengaja menembus anak tangga,
+	-- sehingga tampak sebagai garis merah di bagian belakang tiap pijakan.
+	local flightRun = S.stepsPerFlight * S.stepRun
+	local flightRise = S.stepsPerFlight * S.stepRise
+	local slope = math.sqrt(flightRun * flightRun + flightRise * flightRise)
+	for flight = 1, S.flights do
+		local first = steps[(flight - 1) * S.stepsPerFlight + 1]
+		local z0 = first.z - first.run / 2
+		local yTop = first.y + S.stepRise
+		ornament(
+			"Carpet",
+			Vector3.new(S.width / 4, 0.1, slope),
+			CFrame.new(0, yTop - flightRise / 2 - S.stepRise + 0.12, z0 + flightRun / 2)
+				* CFrame.Angles(math.atan2(flightRise, flightRun), 0, 0),
+			red,
+			Enum.Material.Fabric,
+			model
+		)
+	end
+
+	local top = landings[1]
+	local gate = World.buildProp(
+		Props.Paifang,
+		-- Di bagian bordes yang bebas Terrain (antara tepi hub dan anak tangga pertama).
+		CFrame.new(0, top.y + 0.15, (WorldLayout.hub.radius + top.z1) / 2),
+		model
+	)
+	gate:SetAttribute("Kind", "Paifang")
+	local foot = WorldMath.stairEnd(WorldLayout)
+	local deckTop = DECK_Y - WorldLayout.islands.commons.drop
+	for _, side in { -1, 1 } do
+		-- +Z lokal properti menghadap pulau (menjauhi tangga).
+		World.buildProp(Props.StoneLion, CFrame.new(side * (half + 5), deckTop, foot.z + 4), model)
+		World.buildProp(
+			Props.IncenseBurner,
+			CFrame.new(side * (half - 3), deckTop, foot.z + 12),
+			model
+		)
 	end
 end
 
@@ -755,8 +1136,9 @@ local function release(player: Player)
 		for _, name in { "HerbId", "PlantedAt", "ReadyAt", "SizeId", "MutationId" } do
 			plot:SetAttribute(name, nil)
 		end
-		plot:SetAttribute("Locked", index > Config.StartingPlots)
+		setSlotLocked(plot, index > Config.StartingPlots)
 	end
+	World.resizeBed(island, Config.StartingPlots)
 	island.furnace:SetAttribute("Slots", 0)
 	for slot = 1, Furnace.MaxSlots do
 		for _, suffix in { "Kind", "ReadyAt", "Output" } do
@@ -764,7 +1146,7 @@ local function release(player: Player)
 		end
 	end
 	island.altar:SetAttribute("Slots", 0)
-	for slot = 1, NestData.HatchSlotsExtra do
+	for slot = 1, NestData.HatchSlotsMax do
 		for _, suffix in { "ReadyAt", "BeastId", "Rarity", "SizeId" } do
 			island.altar:SetAttribute(`S{slot}{suffix}`, nil)
 		end
@@ -788,6 +1170,9 @@ function World.start()
 	local root = make("Folder", { Name = "World" }, Workspace)
 	local islandFolder = make("Folder", { Name = "Islands" }, root)
 	buildHub(root)
+	buildPilgrim(root)
+	buildCommons(root)
+	buildGrandStair(root)
 	for index = 1, ISLAND_COUNT do
 		table.insert(islands, buildIsland(index, islandFolder))
 	end
@@ -871,7 +1256,7 @@ function World.syncAltar(
 		return
 	end
 	island.altar:SetAttribute("Slots", capacity)
-	for slot = 1, NestData.HatchSlotsExtra do
+	for slot = 1, NestData.HatchSlotsMax do
 		local inc = hatchery[tostring(slot)]
 		island.altar:SetAttribute(`S{slot}ReadyAt`, if inc then inc.readyAt else nil)
 		island.altar:SetAttribute(`S{slot}BeastId`, if inc then inc.egg.beastId else nil)
@@ -893,7 +1278,7 @@ function World.nests(): { [string]: NestParts }
 	return nestParts
 end
 
--- Sarang di hutan liar luar cincin pulau; dicapai lewat jalur berkelok dari pulau asal (Terrain).
+-- Sarang di hutan liar barat laut (Jejak Binatang); dicapai lewat jalur berkelok dari jalan peziarah (Terrain).
 function buildNest(folder: Folder, grove: WorldLayout.Grove)
 	local beastId = grove.beastId
 	local color = rgb(grove.color)
@@ -921,13 +1306,15 @@ function buildNest(folder: Folder, grove: WorldLayout.Grove)
 	mound:SetAttribute("BeastId", beastId)
 	mound:SetAttribute("Eggs", 0)
 	mound:SetAttribute("RefillAt", 0)
-	lamp(model, center + Vector3.new(10, 0, 10))
-	lamp(model, center + Vector3.new(-10, 0, -10))
+	local props = WorldMath.nestProps(WorldLayout, grove)
+	for _, p in props.lamps do
+		lamp(model, Vector3.new(p.x, center.Y, p.z))
+	end
 	-- Tiang totem penanda hutan liar.
 	block(
 		"Totem",
 		Vector3.new(1.6, 9, 1.6),
-		CFrame.new(center.X - 10, 4.5, center.Z + 10),
+		CFrame.new(props.totem.x, 4.5, props.totem.z),
 		color:Lerp(Color3.fromRGB(60, 40, 30), 0.5),
 		Enum.Material.Wood,
 		model
@@ -954,6 +1341,11 @@ function buildNest(folder: Folder, grove: WorldLayout.Grove)
 	nestParts[beastId] = { beastId = beastId, mound = mound, guardian = guardian, home = home }
 end
 
+function World.shrinePosition(id: number): Vector3?
+	local part = shrineParts[id]
+	return part and part.Position
+end
+
 function World.furnacePosition(player: Player): Vector3?
 	local island = islandOf[player]
 	return island and island.furnace.Position
@@ -978,15 +1370,25 @@ function World.syncFurnace(
 	end
 end
 
+-- Bedeng membesar/mengecil menurut kapasitas; slot yang sudah ada tidak berpindah (WorldMath.plotGrid).
+function World.resizeBed(island: Island, capacity: number)
+	local grid = WorldMath.plotGrid(capacity)
+	local anchor = WorldMath.plotAnchor(WorldLayout)
+	island.bed.Size = Vector3.new(grid.bedWidth, BED_HEIGHT, grid.bedDepth)
+	island.bed.CFrame = island.frame
+		* CFrame.new(anchor.x + grid.bedCenterX, BED_HEIGHT / 2, anchor.z + grid.bedCenterZ)
+end
+
 -- Menyalin keadaan petak dari data ke atribut (dilihat semua klien). `capacity` = petak terbuka.
 function World.syncPlots(player: Player, plots: { [string]: GardenMath.Plot }, capacity: number)
 	local island = islandOf[player]
 	if not island then
 		return
 	end
+	World.resizeBed(island, capacity)
 	for index, part in island.plots do
 		local plot = plots[tostring(index)]
-		part:SetAttribute("Locked", index > capacity)
+		setSlotLocked(part, index > capacity)
 		if plot then
 			part:SetAttribute("HerbId", plot.herbId)
 			part:SetAttribute("PlantedAt", plot.plantedAt)

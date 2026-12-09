@@ -16,6 +16,8 @@ local RoutineMath = require(Shared:WaitForChild("RoutineMath"))
 local TutorialMath = require(Shared:WaitForChild("TutorialMath"))
 local GardenState = require(script.Parent.GardenState)
 local UiKit = require(script.Parent.UiKit)
+local UiScaleMath =
+	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiScaleMath"))
 local Theme = UiKit.Theme
 
 local button, label, row, sectionHeader = UiKit.button, UiKit.label, UiKit.row, UiKit.sectionHeader
@@ -32,11 +34,16 @@ function RoutineUi.start()
 	local lastSignature = ""
 	local progressLabels: { { label: TextLabel, mission: Missions.Mission, set: string } } = {}
 
-	-- Pelacak tujuan tutorial (di bawah panel statistik).
+	-- Pelacak tujuan tutorial (kolom kiri, di bawah chip mata uang).
 	local trackerCard = UiKit.card(gui, {
 		Name = "TutorialTracker",
-		Position = UDim2.fromOffset(16, 104),
-		Size = UDim2.fromOffset(250, 58),
+		Position = UDim2.new(
+			0,
+			UiScaleMath.Hud.margin,
+			UiScaleMath.Hud.leftTopScale,
+			UiScaleMath.leftY("tracker")
+		),
+		Size = UDim2.fromOffset(UiScaleMath.Hud.cardWidth, UiScaleMath.Hud.trackerHeight),
 		BackgroundColor3 = UiKit.Theme.accent,
 		BackgroundTransparency = 0.6,
 		Visible = false,

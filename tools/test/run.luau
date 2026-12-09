@@ -436,38 +436,55 @@ for i = 2, 4 do
 			`aura {spec.name}: lampu valid`
 		)
 	end
-	local layersOk = true
-	for _, layer in spec.layers do
-		if not validColor(layer.color) then
-			layersOk = false
-		end
-		if layer.kind == "emitter" then
-			for _, f in emitterFields do
-				if layer[f] == nil then
-					layersOk = false
-					print(`        {spec.name}: emitter kekurangan '{f}'`)
-				end
-			end
-		elseif layer.kind == "orbit" then
-			if layer.radius == nil or layer.speed == nil or layer.size == nil or layer.y == nil then
-				layersOk = false
-			end
-		elseif layer.kind == "trail" then
-			if layer.lifetime == nil or layer.width == nil or layer.y == nil then
-				layersOk = false
-			end
-		else
-			layersOk = false
-		end
-	end
-	check(layersOk, `aura {spec.name}: semua lapisan lengkap dan valid`)
 end
-local orb = Auras.Tiers[4].layers[1]
-check(
-	Auras.orbitCount(orb, 1) == 1 and Auras.orbitCount(orb, 10) == 4,
-	"Golden Core: 1 bola di level 1, 4 bola di level 10"
-)
-check(Auras.orbitCount(Auras.Tiers[3].layers[1], 1) == 12, "Foundation: 12 garis putus-putus")
+do
+	-- M26: jumlah benda yang tumbuh per level (bola Golden Core, pilar Foundation, roda pedang Tribulation).
+	local function layerOf(tierId: number, kind: string, shape: string?): any
+		for _, layer in Auras.Tiers[tierId].layers do
+			if layer.kind == kind and (shape == nil or layer.shape == shape) then
+				return layer
+			end
+		end
+		return nil
+	end
+	local orb = layerOf(4, "orbit", "ball")
+	check(
+		orb ~= nil and Auras.orbitCount(orb, 1) == 1 and Auras.orbitCount(orb, 10) == 4,
+		"Golden Core: 1 bola di level 1, 4 bola di level 10"
+	)
+	local pillars = layerOf(3, "orbit", "pillar")
+	check(
+		pillars ~= nil
+			and Auras.orbitCount(pillars, 1) == 2
+			and Auras.orbitCount(pillars, 10) == 8
+			and Auras.orbitCount(pillars, 9) <= 8,
+		"Foundation: 2 pilar di level 1, 8 pilar (bagua) di level 10"
+	)
+	local wheel = layerOf(7, "fan")
+	check(
+		wheel ~= nil and Auras.orbitCount(wheel, 1) == 3 and Auras.orbitCount(wheel, 10) == 9,
+		"Tribulation: roda 3 pedang di level 1, 9 pedang di level 10"
+	)
+	check(
+		approx(Auras.grow({ 2, 11 }, 1), 2, 1e-9)
+			and approx(Auras.grow({ 2, 11 }, 10), 11, 1e-9)
+			and approx(Auras.grow({ 2, 11 }, 4), 5, 1e-9)
+			and approx(Auras.grow({ 2, 11 }, 99), 11, 1e-9),
+		"grow: linear dari level 1 ke 10, dijepit"
+	)
+	check(
+		Auras.unlocked({ minLevel = 4 }, 3) == false
+			and Auras.unlocked({ minLevel = 4 }, 4) == true
+			and Auras.unlocked({}, 1) == true,
+		"unlocked: lapisan ber-minLevel baru muncul di level itu"
+	)
+	check(
+		approx(Auras.ghostHeight(1, 0, 3), 0, 1e-9)
+			and approx(Auras.ghostHeight(7, 0, 3), 18, 1e-9)
+			and approx(Auras.ghostHeight(7, 1, 2.7), 17.2, 1e-9),
+		"ghostHeight: kaki salinan avatar tetap di tanah pada skala berapa pun"
+	)
+end
 
 ------------------------------------------------------------------ Tekstur partikel
 print("Tekstur partikel")
@@ -486,6 +503,85 @@ check(
 	#legacyTextures == 0,
 	`tidak ada tekstur partikel berekstensi .dna (ditemukan di: {table.concat(legacyTextures, ", ")})`
 )
+
+------------------------------------------------------------------ Slot aset gambar (M23)
+print("Slot aset gambar")
+do
+	local AssetsD = shared("Data/Assets")
+	local function validId(id: string): boolean
+		return id == "" or string.match(id, "^rbxassetid://%d+$") ~= nil
+	end
+	local texCount, texOk = 0, true
+	for name, slot in AssetsD.Textures do
+		texCount += 1
+		if
+			not validId(slot.id)
+			or not fs.isFile(`assets/textures/{slot.file}`)
+			or (slot.fallback ~= "" and string.sub(slot.fallback, 1, 11) ~= "rbxasset://")
+		then
+			texOk = false
+			print(`        tekstur '{name}' tidak valid atau berkasnya tidak ada`)
+		end
+	end
+	check(texCount >= 16 and texOk, `tekstur: {texCount} slot, id valid, berkas PNG ada`)
+	local iconCount, iconOk = 0, true
+	for name, slot in AssetsD.Icons do
+		iconCount += 1
+		if not validId(slot.id) or not fs.isFile(`assets/textures/{slot.file}`) then
+			iconOk = false
+			print(`        ikon '{name}' tidak valid atau berkasnya tidak ada`)
+		end
+	end
+	check(iconCount >= 33 and iconOk, `ikon: {iconCount} slot, id valid, berkas PNG ada`)
+	-- Setiap PNG di assets/textures punya slot (tidak ada gambar yatim) dan pembuatnya menyebut namanya.
+	local gen = fs.readFile("tools/textures/gen.py")
+	local orphan = {}
+	for _, dir in { "particles", "icons" } do
+		local known = if dir == "particles" then AssetsD.Textures else AssetsD.Icons
+		for _, file in fs.readDir(`assets/textures/{dir}`) do
+			local name = string.gsub(file, "%.png$", "")
+			local inGen = string.find(gen, `"{name}"`, 1, true) ~= nil
+				or (
+					string.match(name, "^tier_%d$") ~= nil
+					and string.find(gen, "tier_", 1, true) ~= nil
+				)
+			if known[name] == nil or known[name].file ~= `{dir}/{file}` or not inGen then
+				table.insert(orphan, `{dir}/{file}`)
+			end
+		end
+	end
+	check(#orphan == 0, `tiap PNG punya slot dan pembuat ({table.concat(orphan, ", ")})`)
+	-- Slot buatan uji, supaya uji tetap berlaku setelah pemilik mengisi id slot asli.
+	AssetsD.Textures._uji_kosong = { file = "x", id = "", fallback = "rbxasset://cadangan" }
+	AssetsD.Textures._uji_isi =
+		{ file = "x", id = "rbxassetid://7", fallback = "rbxasset://cadangan" }
+	AssetsD.Icons._uji_isi = { file = "x", id = "rbxassetid://9" }
+	check(
+		AssetsD.texture("_uji_kosong") == "rbxasset://cadangan"
+			and AssetsD.texture("_uji_isi") == "rbxassetid://7"
+			and AssetsD.icon("_uji_isi") == "rbxassetid://9",
+		"id kosong memakai cadangan; id terisi dipakai"
+	)
+	AssetsD.Textures._uji_kosong = nil
+	AssetsD.Textures._uji_isi = nil
+	AssetsD.Icons._uji_isi = nil
+	check(
+		not pcall(AssetsD.texture, "tidak_ada") and not pcall(AssetsD.icon, "tidak_ada"),
+		"nama slot tak dikenal ditolak"
+	)
+	-- Tekstur bawaan hanya boleh ditulis di Data/Assets; modul lain memakai Assets.texture.
+	local literal = {}
+	for path in files do
+		if
+			string.sub(path, -5) == ".luau" and not string.find(path, "Data/Assets.luau", 1, true)
+		then
+			if string.find(fs.readFile(path), "rbxasset://textures/particles/", 1, true) then
+				table.insert(literal, path)
+			end
+		end
+	end
+	check(#literal == 0, `tekstur partikel hanya lewat Data/Assets ({table.concat(literal, ", ")})`)
+end
 
 ------------------------------------------------------------------ Rahasia tidak di modul shared
 print("Rahasia")
@@ -584,9 +680,19 @@ check(
 print("GardenMath")
 local GM = shared("GardenMath")
 local Config = shared("Config")
-check(GM.plotCapacity(1) == 4 and GM.plotCapacity(3) == 4, "kapasitas petak tingkat 1-3 = 4")
-check(GM.plotCapacity(4) == 6 and GM.plotCapacity(8) == 6, "kapasitas petak tingkat 4+ = 6")
-check(GM.plotCapacity(8) <= Config.PlotsPerIsland, "kapasitas tidak melebihi petak fisik pulau")
+check(
+	GM.plotCapacity(1) == 4 and GM.plotCapacity(2) == 6 and GM.plotCapacity(3) == 9,
+	"kapasitas petak level 1-3 = 4, 6, 9"
+)
+check(GM.plotCapacity(4) == 12 and GM.plotCapacity(5) == 16, "kapasitas petak level 4-5 = 12, 16")
+check(
+	GM.plotCapacity(0) == 4 and GM.plotCapacity(99) == 16 and GM.plotCapacity(5, true) == 16,
+	"kapasitas petak: level dijepit 1..5, pass tidak melewati petak fisik (16)"
+)
+check(
+	GM.plotCapacity(5, true) <= Config.PlotsPerIsland,
+	"kapasitas tidak melebihi petak fisik pulau"
+)
 
 check(GM.growSeconds("moonleaf", 3) == 45, "moonleaf Normal = 45 dtk")
 check(GM.growSeconds("moonleaf", 1) == 36, "moonleaf Runt = 36 dtk")
@@ -1031,7 +1137,7 @@ local dirty = {
 		["1"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
 		["2"] = { herbId = "ghost", plantedAt = 100, readyAt = 145, sizeId = 3 },
 		["3"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 0 / 0, sizeId = 3 },
-		["7"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
+		["17"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
 		["x"] = { herbId = "moonleaf", plantedAt = 100, readyAt = 145, sizeId = 3 },
 		["4"] = "bukan tabel",
 	},
@@ -1055,10 +1161,10 @@ check(
 	dirty.plots["1"] ~= nil
 		and dirty.plots["2"] == nil
 		and dirty.plots["3"] == nil
-		and dirty.plots["7"] == nil
+		and dirty.plots["17"] == nil
 		and dirty.plots["x"] == nil
 		and dirty.plots["4"] == nil,
-	"petak: hanya yang valid (indeks 1..6, data lengkap) yang tersisa"
+	"petak: hanya yang valid (indeks 1..16, data lengkap) yang tersisa"
 )
 local survivors = 0
 for _ in dirty.plots do
@@ -1465,10 +1571,24 @@ do
 	local FD = shared("Data/Furnace")
 
 	check(
-		FM.slotCapacity(1) == 0 and FM.slotCapacity(2) == 1 and FM.slotCapacity(3) == 1,
-		"slot tungku: 0 di Mortal, 1 di tingkat 2-3"
+		FM.slotCapacity(1, 1) == 0 and FM.slotCapacity(1, 5) == 0 and FM.slotCapacity(2, 1) == 1,
+		"slot tungku: 0 di Mortal (berapa pun level), 1 di level 1"
 	)
-	check(FM.slotCapacity(4) == 2 and FM.slotCapacity(8) == 2, "slot tungku: 2 mulai Golden Core")
+	check(
+		FM.slotCapacity(4, 2) == 2 and FM.slotCapacity(4, 3) == 2 and FM.slotCapacity(5, 4) == 3,
+		"slot tungku: level 2 = 2, level 3 = 2 (borongan), level 4 = 3"
+	)
+	check(
+		FM.slotCapacity(8, 5) == 3
+			and FM.slotCapacity(8, 5, true) == 4
+			and FM.slotCapacity(8, 99) == 3,
+		"slot tungku: level 5 = 3, pass +1 = 4 (= Data/Furnace.MaxSlots), level dijepit"
+	)
+	check(
+		FM.brewSeconds("moonleaf", 3, 1, 3) == FM.brewSeconds("moonleaf", 3, 1, 1) * 3
+			and FM.brewSeconds("moonleaf", 3, 1.2, 5) < FM.brewSeconds("moonleaf", 3, 1, 5),
+		"seduh borongan: waktu x jumlah herbal (tanpa Qi baru); kecepatan 1,2 lebih cepat"
+	)
 	check(FM.canEatRaw(1) and not FM.canEatRaw(2), "makan mentah hanya di tingkat 1")
 
 	check(
@@ -1922,7 +2042,7 @@ do
 		furnace = {
 			["1"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" },
 			["2"] = { kind = "breakthrough", startedAt = 1, readyAt = 2, output = "qi|20" }, -- kind tidak cocok dengan output
-			["3"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" }, -- slot di luar MaxSlots
+			["5"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" }, -- slot di luar MaxSlots (4)
 			["1.0"] = { kind = "qi", startedAt = 1, readyAt = 28, output = "qi|20" },
 			["x"] = "bukan tabel",
 		},
@@ -2087,8 +2207,12 @@ do
 	)
 	check(not EM.nestUnlocked("phoenix", 8), "sarang yang tidak ada tidak pernah terbuka")
 	check(
-		EM.hatchSlots(1) == 1 and EM.hatchSlots(3) == 1 and EM.hatchSlots(4) == 2,
-		"slot altar: 1 lalu 2 di Golden Core"
+		EM.hatchSlots(1) == 1 and EM.hatchSlots(2) == 2 and EM.hatchSlots(3) == 2,
+		"slot altar: level 1 = 1, level 2-3 = 2"
+	)
+	check(
+		EM.hatchSlots(4) == 3 and EM.hatchSlots(5) == 4 and EM.hatchSlots(5, true) == 5,
+		"slot altar: level 4 = 3, level 5 = 4, pass +1 = 5 (= Nest.HatchSlotsMax)"
 	)
 
 	-- Rumus
@@ -2235,7 +2359,7 @@ do
 		},
 		hatchery = {
 			["1"] = { egg = e, startedAt = 10, readyAt = 20 },
-			["3"] = { egg = e, startedAt = 10, readyAt = 20 },
+			["6"] = { egg = e, startedAt = 10, readyAt = 20 },
 			["2"] = { egg = e, startedAt = 30, readyAt = 20 },
 			["01"] = { egg = e, startedAt = 10, readyAt = 20 },
 			["x"] = 5,
@@ -2255,10 +2379,10 @@ do
 	check(
 		dirty.hatchery["1"] ~= nil
 			and dirty.hatchery["2"] == nil
-			and dirty.hatchery["3"] == nil
+			and dirty.hatchery["6"] == nil
 			and dirty.hatchery["01"] == nil
 			and dirty.hatchery["x"] == nil,
-		"sanitasi altar: hanya slot kanonik 1..2 yang konsisten"
+		"sanitasi altar: hanya slot kanonik 1..5 yang konsisten"
 	)
 	check(#reps > 0, "sanitasi M5 melaporkan perbaikan")
 	local inf = {
@@ -2989,6 +3113,7 @@ do
 	local MD8 = shared("Data/Monetization")
 	local Prod = shared("Data/Products")
 	local C8 = shared("Config")
+	local UpgradesD = shared("Data/Upgrades")
 	local CM8 = shared("CultivationMath")
 	local FM8 = shared("FurnaceMath")
 	local EM8 = shared("EggMath")
@@ -3157,16 +3282,16 @@ do
 	-- Pass: kapasitas, kecepatan, offline
 	local pm = PMath.newState()
 	check(
-		FM8.slotCapacity(2, false) == 1
-			and FM8.slotCapacity(2, true) == 2
-			and FM8.slotCapacity(1, true) == 0,
+		FM8.slotCapacity(2, 1, false) == 1
+			and FM8.slotCapacity(2, 1, true) == 2
+			and FM8.slotCapacity(1, 1, true) == 0,
 		"pass slot: tungku 2 slot sejak tingkat 2, tetap terkunci di tingkat 1"
 	)
 	check(EM8.hatchSlots(1, false) == 1 and EM8.hatchSlots(1, true) == 2, "pass slot: altar 2 slot")
 	check(
 		GM8.plotCapacity(1, false) == C8.StartingPlots
 			and GM8.plotCapacity(1, true)
-				== math.min(C8.StartingPlots + C8.ExtraPlots, C8.PlotsPerIsland),
+				== math.min(C8.StartingPlots + UpgradesD.PassBonus.garden, C8.PlotsPerIsland),
 		"pass slot: petak tambahan sejak tingkat 1"
 	)
 	check(PMath.timerSpeed(pm) == 1, "tanpa pass: timer normal")
@@ -3630,52 +3755,52 @@ do
 		local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
 		return ((era * 146097 + doe - 719468) * 86400) + (h or 0) * 3600
 	end
-	-- Kunci periode dari tanggal nyata (verifikasi silang dengan tanggal yang diketahui)
+	-- M27: periode = minggu ISO UTC. Tanggal acuan diketahui dari kalender (bukan dari rumus yang diuji).
 	check(
-		KM.periodKey(0) == "1970_01" and KM.periodKey(86400 * 31) == "1970_02",
-		"periodKey: awal epoch dan pergantian bulan"
+		KM.periodKey(0) == "1970_W01" and KM.periodStartsAt(0) == ts(1969, 12, 29, 0),
+		"periodKey: 1 Jan 1970 (Kamis) = minggu 1, mulai Senin 29 Des 1969"
 	)
 	check(
-		KM.periodKey(ts(2026, 11, 29, 23)) == "2026_11"
-			and KM.periodKey(ts(2026, 12, 1, 0)) == "2026_12",
-		"periodKey: 29 Nov dan 1 Des 2026"
+		KM.periodKey(ts(2026, 12, 8, 12)) == "2026_W50"
+			and KM.periodStartsAt(ts(2026, 12, 8, 12)) == ts(2026, 12, 7, 0)
+			and KM.periodEndsAt(ts(2026, 12, 8, 12)) == ts(2026, 12, 14, 0),
+		"periodKey: Selasa 8 Des 2026 = minggu 50 (Senin 7 - Senin 14 Des)"
 	)
 	check(
-		KM.periodKey(ts(2026, 11, 30, 23) + 3599) == "2026_11"
-			and KM.periodKey(ts(2026, 12, 1, 0) - 1) == "2026_11",
-		"periodKey: detik terakhir November"
+		KM.periodKey(ts(2026, 12, 13, 23) + 3599) == "2026_W50"
+			and KM.periodKey(ts(2026, 12, 14, 0)) == "2026_W51",
+		"periodKey: berganti tepat Senin 00:00 UTC"
 	)
 	check(
-		KM.periodKey(ts(2028, 2, 29, 12)) == "2028_02"
-			and KM.periodKey(ts(2028, 3, 1, 0)) == "2028_03",
-		"periodKey: tahun kabisat (29 Feb 2028)"
+		KM.periodKey(ts(2027, 1, 1, 12)) == "2026_W53"
+			and KM.periodKey(ts(2027, 1, 3, 23)) == "2026_W53"
+			and KM.periodKey(ts(2027, 1, 4, 0)) == "2027_W01",
+		"periodKey: 1-3 Jan 2027 masih minggu 53 tahun 2026"
 	)
 	check(
-		KM.periodKey(ts(2100, 2, 28, 12)) == "2100_02"
-			and KM.periodKey(ts(2100, 3, 1, 0)) == "2100_03",
-		"periodKey: 2100 bukan kabisat"
+		KM.periodKey(ts(2024, 12, 30, 0)) == "2025_W01"
+			and KM.periodKey(ts(2024, 12, 29, 23)) == "2024_W52",
+		"periodKey: Senin 30 Des 2024 sudah minggu 1 tahun 2025"
 	)
 	check(
-		KM.previousKey(ts(2026, 1, 5)) == "2025_12"
-			and KM.previousKey(ts(2026, 11, 29)) == "2026_10",
-		"previousKey: batas tahun dan bulan biasa"
+		KM.periodKey(ts(2021, 1, 3, 12)) == "2020_W53"
+			and KM.periodKey(ts(2021, 1, 4, 0)) == "2021_W01",
+		"periodKey: 2020 punya 53 minggu"
 	)
 	check(
-		KM.periodEndsAt(ts(2026, 11, 29)) == ts(2026, 12, 1, 0)
-			and KM.periodEndsAt(ts(2026, 12, 15)) == ts(2027, 1, 1, 0),
-		"periodEndsAt: awal bulan berikutnya (termasuk Des -> Jan)"
-	)
-	check(
-		KM.periodEndsAt(ts(2028, 2, 10)) == ts(2028, 3, 1, 0),
-		"periodEndsAt: Februari kabisat 29 hari"
+		KM.previousKey(ts(2026, 12, 8)) == "2026_W49"
+			and KM.previousKey(ts(2027, 1, 5)) == "2026_W53"
+			and KM.previousKey(ts(2026, 1, 1)) == "2025_W52",
+		"previousKey: minggu biasa dan batas tahun"
 	)
 	for _, probe in
-		{ ts(2026, 3, 31, 23), ts(2026, 7, 31, 12), ts(2027, 1, 1, 0), ts(2024, 12, 31, 23) }
+		{ ts(2026, 3, 1, 0), ts(2026, 12, 31, 23), ts(2027, 1, 1, 0), ts(2028, 2, 29, 5) }
 	do
 		check(
 			KM.periodKey(KM.periodEndsAt(probe)) ~= KM.periodKey(probe)
-				and KM.periodKey(KM.periodEndsAt(probe) - 1) == KM.periodKey(probe),
-			"periodEndsAt tepat di batas periode"
+				and KM.periodKey(KM.periodEndsAt(probe) - 1) == KM.periodKey(probe)
+				and KM.periodEndsAt(probe) - KM.periodStartsAt(probe) == 7 * 86400,
+			"periodEndsAt tepat di batas periode, panjang 7 hari"
 		)
 	end
 	-- Periode pendek untuk uji
@@ -3690,8 +3815,9 @@ do
 		"periode pendek: sebelumnya dan akhir"
 	)
 	check(
-		KM.periodLabel("2026_11") == "Nov 2026"
-			and KM.periodLabel("2026_12") == "Dec 2026"
+		KM.periodLabel("2026_W50") == "Week 50, 2026"
+			and KM.periodLabel("2027_W01") == "Week 1, 2027"
+			and KM.periodLabel("2026_11") == "Nov 2026" -- arsip bulanan lama tetap terbaca
 			and KM.periodLabel("T5") == "T5",
 		"label periode"
 	)
@@ -3699,17 +3825,17 @@ do
 	-- Periode terlewat (disusul) dan awal periode
 	local pk = KM.previousKeys(ts(2026, 3, 10), nil, 4)
 	check(
-		table.concat(pk, ",") == "2025_11,2025_12,2026_01,2026_02",
-		"previousKeys: 4 bulan terakhir dari yang tertua (lintas tahun)"
+		table.concat(pk, ",") == "2026_W07,2026_W08,2026_W09,2026_W10",
+		"previousKeys: 4 minggu terakhir dari yang tertua (10 Mar 2026 = minggu 11)"
 	)
 	check(
-		table.concat(KM.previousKeys(ts(2026, 12, 31, 23), nil, 3), ",")
-			== "2026_09,2026_10,2026_11",
-		"previousKeys: dari akhir Desember"
+		table.concat(KM.previousKeys(ts(2027, 1, 12, 23), nil, 3), ",")
+			== "2026_W52,2026_W53,2027_W01",
+		"previousKeys: melintasi tahun dengan minggu 53"
 	)
 	check(
-		table.concat(KM.previousKeys(ts(2028, 3, 31, 23), nil, 2), ",") == "2028_01,2028_02",
-		"previousKeys: melewati Februari kabisat"
+		table.concat(KM.previousKeys(ts(2028, 3, 8, 23), nil, 2), ",") == "2028_W08,2028_W09",
+		"previousKeys: melewati 29 Feb 2028"
 	)
 	check(
 		table.concat(KM.previousKeys(1300, 600, 3), ",") == "T-1,T0,T1"
@@ -3717,7 +3843,7 @@ do
 		"previousKeys: periode pendek"
 	)
 	check(
-		KM.periodStartsAt(ts(2026, 11, 29, 5)) == ts(2026, 11, 1, 0)
+		KM.periodStartsAt(ts(2026, 11, 29, 5)) == ts(2026, 11, 23, 0)
 			and KM.periodStartsAt(1300, 600) == 1200,
 		"periodStartsAt"
 	)
@@ -4367,16 +4493,30 @@ do
 	local function isRange(r)
 		return type(r) == "table" and #r == 2 and type(r[1]) == "number" and type(r[2]) == "number"
 	end
-	local kinds = { emitter = true, orbit = true, trail = true, statue = true, bolt = true }
-	local shapes = { ball = true, dash = true, blade = true, petal = true }
+	local kinds = AuD.Kinds
+	local shapes = { ball = true, dash = true, blade = true, petal = true, pillar = true }
+	local AssetsD = shared("Data/Assets")
+	local BeastsD = shared("Data/Beasts")
+	local function isGrow(v)
+		return type(v) == "number" or isRange(v)
+	end
+	local shapeNames = {}
 	local statueShapes = { ball = true, block = true, cylinder = true }
 	for id, spec in AuD.Tiers do
 		check(
 			spec.name == RealmsD.getTier(id).name,
 			`aura tingkat {id}: nama sama dengan Realms ({spec.name})`
 		)
+		check(
+			type(spec.shape) == "string" and spec.shape ~= "" and shapeNames[spec.shape] == nil,
+			`tingkat {id}: wujud bernama unik ({tostring(spec.shape)})`
+		)
+		shapeNames[spec.shape] = true
 		if id == 1 then
-			check(#spec.layers == 0, "Mortal belum punya aura")
+			check(
+				#spec.layers == 1 and spec.layers[1].kind == "emitter" and spec.light == nil,
+				"Mortal: hanya uap napas, tanpa cahaya"
+			)
 		else
 			check(#spec.layers >= 2, `tingkat {id}: aura punya >= 2 lapisan`)
 			check(
@@ -4387,9 +4527,180 @@ do
 				`tingkat {id}: cahaya aura valid`
 			)
 		end
+		-- M26: wujud dirakit bertahap dan siluetnya tetap terlihat pada detail ringan.
+		if id >= 2 then
+			local liteShape, open1, open10, grows = 0, 0, 0, false
+			local size1, size10 = 0, 0 -- ukuran wujud: lapisan terbuka + benda + diameter/skala
+			for _, layer in spec.layers do
+				if layer.lite == true and layer.kind ~= "emitter" then
+					liteShape += 1
+				end
+				if AuD.unlocked(layer, 1) then
+					open1 += 1
+				end
+				if AuD.unlocked(layer, 10) then
+					open10 += 1
+				end
+				check(
+					not (layer.headOfGhost and layer.lite),
+					`tingkat {id}: halo kepala tidak digambar di detail ringan (salinannya tidak ada di sana)`
+				)
+				for _, lv in { 1, 10 } do
+					local size = 0
+					if AuD.unlocked(layer, lv) then
+						size += 1
+						if layer.countPerLevels ~= nil then
+							size += AuD.orbitCount(layer, lv)
+						end
+						if type(layer.diameter) == "table" and layer.kind == "ring" then
+							size += AuD.grow(layer.diameter, lv)
+						end
+						if type(layer.scale) == "table" then
+							size += AuD.grow(layer.scale, lv)
+						end
+					end
+					if lv == 1 then
+						size1 += size
+					else
+						size10 += size
+					end
+				end
+				if
+					layer.countPerLevels ~= nil
+					or type(layer.diameter) == "table" and layer.kind == "ring"
+					or type(layer.scale) == "table"
+				then
+					grows = true
+				end
+			end
+			check(liteShape >= 1, `tingkat {id}: punya lapisan siluet untuk detail ringan`)
+			check(
+				open1 >= 2 and grows and size10 >= size1 + 3,
+				`tingkat {id}: wujud tumbuh dari level 1 ({open1} lapisan) ke 10 ({open10})`
+			)
+		end
+		-- Anggaran: perkiraan instance aura satu pemain di level 10 (docs/budgets.md: dunia <= 3.000).
+		do
+			local cost = 0
+			for _, layer in spec.layers do
+				local k = layer.kind
+				if k == "emitter" then
+					cost += 2
+				elseif k == "orbit" then
+					cost += 2 * AuD.orbitCount(layer, 10)
+				elseif k == "trail" then
+					cost += 3
+				elseif k == "statue" then
+					cost += 2 * #layer.parts
+				elseif k == "bolt" then
+					cost += 3
+				elseif k == "ring" then
+					cost += 6
+				elseif k == "ribbon" then
+					cost += 3 + 2 * AuD.orbitCount(layer, 10)
+				elseif k == "fan" then
+					cost += 2 + 2 * AuD.orbitCount(layer, 10)
+				elseif k == "ghost" then
+					cost += 16 + 15 + 1 -- 16 bagian R15 + sendi Motor6D + las (Attachment dibuang)
+				elseif k == "beast" then
+					local most = 0
+					for _, beast in BeastsD.List do
+						most = math.max(most, #beast.visual.parts)
+					end
+					cost += most
+				end
+			end
+			cost += 3 -- cahaya + titik dan emitter meditasi
+			check(cost <= 110, `tingkat {id}: aura level 10 <= 110 instance per pemain ({cost})`)
+		end
 		for i, layer in spec.layers do
 			local where = `tingkat {id} lapisan {i}`
 			check(kinds[layer.kind] == true, `{where}: jenis dikenal ({tostring(layer.kind)})`)
+			check(
+				layer.minLevel == nil
+					or (
+						type(layer.minLevel) == "number"
+						and layer.minLevel >= 2
+						and layer.minLevel <= 10
+						and layer.minLevel == math.floor(layer.minLevel)
+					),
+				`{where}: minLevel bilangan bulat 2-10`
+			)
+			if layer.kind == "ring" then
+				check(
+					AssetsD.Textures[layer.texture] ~= nil
+						and isColor(layer.color)
+						and isGrow(layer.diameter)
+						and type(layer.spin) == "number"
+						and type(layer.transparency) == "number"
+						and (layer.headOfGhost == true or type(layer.ground) == "number" or isVec(
+							layer.offset
+						))
+						and (layer.angles == nil or isVec(layer.angles)),
+					`{where}: cakram lengkap dan teksturnya ada di Data/Assets`
+				)
+				if layer.headOfGhost then
+					local hasGhost = false
+					for _, other in spec.layers do
+						hasGhost = hasGhost or other.kind == "ghost"
+					end
+					check(hasGhost, `{where}: halo kepala butuh lapisan ghost di tingkat yang sama`)
+				end
+			elseif layer.kind == "ribbon" then
+				check(
+					isColor(layer.color)
+						and isGrow(layer.radius)
+						and type(layer.y0) == "number"
+						and type(layer.y1) == "number"
+						and layer.y1 > layer.y0
+						and layer.width > 0
+						and type(layer.curve) == "number"
+						and type(layer.speed) == "number"
+						and AuD.orbitCount(layer, 10) <= 8,
+					`{where}: pita lengkap`
+				)
+			elseif layer.kind == "fan" then
+				check(
+					isColor(layer.color)
+						and isVec(layer.offset)
+						and isVec(layer.size)
+						and layer.radius > 0
+						and type(layer.speed) == "number"
+						and AuD.orbitCount(layer, 10) >= AuD.orbitCount(layer, 1)
+						and AuD.orbitCount(layer, 10) <= 12,
+					`{where}: roda lengkap`
+				)
+			elseif layer.kind == "ghost" or layer.kind == "beast" then
+				check(
+					isColor(layer.color)
+						and isRange(layer.scale)
+						and layer.scale[1] >= 1
+						and layer.scale[2] > layer.scale[1]
+						and layer.scale[2] <= 8
+						and isGrow(layer.back)
+						and type(layer.lift) == "number"
+						and isRange(layer.transparency)
+						and layer.transparency[2] < layer.transparency[1],
+					`{where}: salinan/roh membesar dan makin pekat per level`
+				)
+				if layer.kind == "beast" then
+					check(
+						BeastsD.ById[layer.fallback] ~= nil,
+						`{where}: binatang cadangan '{tostring(layer.fallback)}' ada`
+					)
+				end
+			elseif layer.kind == "footstep" then
+				check(
+					AssetsD.Textures[layer.texture] ~= nil
+						and isColor(layer.color)
+						and isRange(layer.diameter)
+						and layer.diameter[2] > layer.diameter[1]
+						and layer.lifetime > 0
+						and layer.lifetime <= 3
+						and layer.stride >= 2,
+					`{where}: jejak langkah lengkap (langkah >= 2 stud supaya tidak menumpuk)`
+				)
+			end
 			if layer.kind == "emitter" then
 				check(
 					isVec(layer.offset)
@@ -4460,6 +4771,36 @@ do
 		end
 	end
 	-- Aura makin kaya per tingkat: jumlah lapisan dan kecerahan tidak menurun drastis
+	-- Tiap jenis lapisan di data harus punya cabang pembangun di AuraController (jenis tanpa cabang
+	-- lolos semua uji data tetapi tidak menggambar apa pun).
+	do
+		local source = fs.readFile("src/client/AuraController.luau")
+		for kind in AuD.Kinds do
+			check(
+				string.find(source, `layer.kind == "{kind}"`, 1, true) ~= nil,
+				`AuraController membangun jenis lapisan '{kind}'`
+			)
+		end
+	end
+	-- Raksasa tingkat 8 jauh lebih besar dari kembaran tingkat 5 (makin tinggi makin diinginkan).
+	do
+		local function ghostOf(id)
+			for _, layer in AuD.Tiers[id].layers do
+				if layer.kind == "ghost" then
+					return layer
+				end
+			end
+			return nil
+		end
+		local twin, dharma = ghostOf(5), ghostOf(8)
+		check(
+			twin ~= nil
+				and dharma ~= nil
+				and AuD.scaleOf(dharma, 10) >= 4 * AuD.scaleOf(twin, 10)
+				and AuD.scaleOf(dharma, 10) * 5.5 >= 38,
+			"Dharma Agung level 10 ~40 stud dan >= 4x Jiwa Kembar"
+		)
+	end
 	for id = 3, AuD.Tiers and #AuD.Tiers or 0 do
 		local prev, cur = AuD.Tiers[id - 1], AuD.Tiers[id]
 		check(
@@ -5076,10 +5417,36 @@ do
 	print("")
 	print("UiScale")
 	local USM = shared("UiScaleMath")
+	-- Harus ada begitu modul dimuat, sebelum fungsi apa pun dipanggil (audit M24: sempat tersarang di menuWidth
+	-- sehingga Hotbar gagal di require dan klien tidak pernah mulai). Blok ini pemakai pertama modul di berkas uji.
 	check(
-		USM.scaleFor(1920, 1080) == 1 and USM.scaleFor(900, 620) == 1,
-		"layar desain/besar: skala 1"
+		type(USM.Hud) == "table"
+			and type(USM.toastY) == "function"
+			and type(USM.hotbarWidth) == "function"
+			and type(USM.floatBottom) == "function",
+		"UiScaleMath.Hud dan pembantu tata letak ada saat modul dimuat"
 	)
+	check(
+		USM.scaleFor(1920, 1080) == USM.MaxScale
+			and USM.scaleFor(900, 620) == 1
+			and approx(USM.scaleFor(1366, 768), 768 / USM.UpscaleHeight, 1e-9)
+			and USM.scaleFor(1100, 700) == 1
+			and USM.MaxScale > 1
+			and USM.MaxScale <= 1.6,
+		"layar desain: skala 1; membesar hanya bila panel tertinggi tetap muat, sampai MaxScale"
+	)
+	-- Panel tertinggi (Elder 560, di tengah 0,45 tinggi) + inset bilah atas 58 px harus muat saat diperbesar.
+	do
+		local fits = true
+		for _, vp in { { 1280, 720 }, { 1366, 768 }, { 1600, 900 }, { 1920, 1080 }, { 2560, 1440 } } do
+			local usable = (vp[2] - 58) / USM.scaleFor(vp[1], vp[2])
+			if usable * 0.45 - 560 / 2 < 0 then
+				fits = false
+				print(`        panel 560 terpotong di {vp[1]}x{vp[2]} (tinggi pakai {usable})`)
+			end
+		end
+		check(fits, "skala naik tidak memotong panel tertinggi di monitor umum")
+	end
 	check(
 		approx(USM.scaleFor(800, 360), 360 / 620, 1e-9),
 		"ponsel landscape 800x360: skala mengikuti tinggi"
@@ -5276,51 +5643,68 @@ do
 		return (c[1] + c[2] + c[3]) / 3
 	end
 
+	-- Senja abadi (M23): matahari rendah tetapi belum terbenam, cukup terang untuk membaca aset peta.
 	check(
-		WT.Lighting.clockTime >= 9 and WT.Lighting.clockTime <= 16,
-		`waktu dunia siang cerah ({WT.Lighting.clockTime})`
-	)
-	check(WT.Lighting.brightness >= 2, `kecerahan matahari siang >= 2 ({WT.Lighting.brightness})`)
-	check(
-		validRgb(WT.Lighting.ambient) and meanRgb(WT.Lighting.ambient) >= 120,
-		"ambient siang terang dan valid"
+		WT.Lighting.clockTime >= 17
+			and WT.Lighting.clockTime <= 17.7
+			and WT.Lighting.geographicLatitude == 0,
+		`senja: matahari 4-15 derajat di atas cakrawala pada lintang 0 ({WT.Lighting.clockTime})`
 	)
 	check(
-		validRgb(WT.Lighting.outdoorAmbient) and meanRgb(WT.Lighting.outdoorAmbient) >= 140,
-		"outdoorAmbient siang terang dan valid"
+		WT.Lighting.brightness >= 1.5 and WT.Lighting.brightness <= 2.6,
+		`kecerahan senja 1,5-2,6 ({WT.Lighting.brightness})`
 	)
-	check(validRgb(WT.Lighting.colorShiftTop), "colorShiftTop valid")
+	check(
+		validRgb(WT.Lighting.ambient)
+			and meanRgb(WT.Lighting.ambient) >= 90
+			and meanRgb(WT.Lighting.ambient) <= 130,
+		"ambient senja: tidak gelap gulita, tidak seterang siang"
+	)
+	check(
+		validRgb(WT.Lighting.outdoorAmbient)
+			and meanRgb(WT.Lighting.outdoorAmbient) >= 110
+			and meanRgb(WT.Lighting.outdoorAmbient) <= 150,
+		"outdoorAmbient senja dalam rentang terbaca"
+	)
+	check(
+		validRgb(WT.Lighting.colorShiftTop)
+			and WT.Lighting.colorShiftTop[1] > WT.Lighting.colorShiftTop[3],
+		"colorShiftTop hangat (merah > biru)"
+	)
 	check(
 		WT.Sky.sunAngularSize > 0 and WT.Sky.celestialBodiesShown == true,
-		"matahari langit siang ditampilkan"
+		"matahari senja ditampilkan"
 	)
 	check(
-		WT.Atmosphere.density <= 0.25 and WT.Atmosphere.haze <= 0.6,
-		`atmosfer siang bebas kabut pekat (density={WT.Atmosphere.density}, haze={WT.Atmosphere.haze})`
+		WT.Atmosphere.density <= 0.42 and WT.Atmosphere.haze <= 2.1,
+		`atmosfer senja tidak menutupi peta (density={WT.Atmosphere.density}, haze={WT.Atmosphere.haze})`
 	)
 	check(
 		validRgb(WT.Atmosphere.color)
-			and meanRgb(WT.Atmosphere.color) >= 160
 			and validRgb(WT.Atmosphere.decay)
-			and meanRgb(WT.Atmosphere.decay) >= 140,
-		"warna atmosfer siang terang dan valid"
+			and WT.Atmosphere.color[1] > WT.Atmosphere.color[3],
+		"warna atmosfer senja hangat dan valid"
 	)
 	check(
-		WT.Bloom.intensity >= 0
-			and WT.Bloom.intensity <= 0.5
+		WT.Bloom.intensity >= 0.3
+			and WT.Bloom.intensity <= 1
 			and WT.Bloom.size > 0
-			and WT.Bloom.threshold >= 0.9,
-		"pengaturan Bloom siang tidak menyilaukan"
+			and WT.Bloom.threshold >= 1
+			and WT.Bloom.threshold <= 1.5,
+		"Bloom senja: hanya Neon/aura berpendar (ambang 1-1.5), permukaan putih biasa tidak memutih"
 	)
 	check(
-		WT.ColorCorrection.brightness >= 0
+		WT.ColorCorrection.brightness >= -0.05
+			and WT.ColorCorrection.brightness <= 0.05
 			and validRgb(WT.ColorCorrection.tintColor)
 			and meanRgb(WT.ColorCorrection.tintColor) >= 220,
-		"ColorCorrection siang terang dan valid"
+		"ColorCorrection senja netral dan valid"
 	)
 	check(
-		WT.Lamp.lightEnabled == false and WT.Lamp.lightBrightness == 0,
-		"sorot lampu jalan dimatikan di siang hari"
+		WT.Lamp.lightEnabled == true
+			and WT.Lamp.lightBrightness > 0
+			and WT.Lamp.lightBrightness <= 3,
+		"lentera menyala di senja"
 	)
 	check(validRgb(WT.Lamp.postColor) and validRgb(WT.Lamp.bulbColor), "warna lentera valid")
 	for key, rgb in WT.Palette do
@@ -5330,6 +5714,21 @@ do
 		WT.Terrain.decoration == false and validRgb(WT.Terrain.grassColor),
 		"Terrain: helai rumput dimatikan dan warna Grass valid (petak harus terlihat)"
 	)
+	-- Tanah = Grass (tekstur rumput; LeafyGrass ditolak di Studio karena bintik daun). Helai 3D dicegah oleh
+	-- Decoration = false di tema + Rojo project (diuji di bawah), jadi keduanya harus tetap berpasangan.
+	do
+		local WLg = shared("Data/WorldLayout")
+		local grassOps = 0
+		for _, op in shared("WorldMath").terrainOps(WLg) do
+			if op.material == "Grass" then
+				grassOps += 1
+			end
+		end
+		check(
+			WLg.ground.material == "Grass" and grassOps > 0 and WT.Terrain.decoration == false,
+			`tanah Grass tanpa helai: Decoration tema harus false ({grassOps} operasi Grass)`
+		)
+	end
 	-- Script tidak boleh menulis Terrain.Decoration (uji Studio M16.7: galatnya menghentikan World.start
 	-- setelah Baseplate dihapus, pemain jatuh terus). Nilainya harus datang dari Rojo project.
 	local project = require("@lune/serde").decode("json", fs.readFile("default.project.json"))
@@ -5442,21 +5841,311 @@ do
 	local Cfg = shared("Config")
 	local Realms15 = shared("Data/SecretRealms")
 
-	-- Angka lama yang dipakai onOwnIsland, jangkauan panen 48, dan pencarian klien: tidak boleh bergeser.
+	-- Pulau gabungan: satu dek di selatan hub (lebih rendah) berisi 8 halaman 56x56 dalam kisi; bedeng 4x4 muat.
+	do
+		local I = L.islands
+		check(L.hub.radius == 70 and I.size == 56, "hub 70 / halaman 56")
+		check(
+			I.count == Cfg.MaxPlayers and #I.columnsX * #I.rowsZ == I.count,
+			"satu halaman per pemain: kolom x baris = MaxPlayers"
+		)
+		local c1, c8 = WM.islandCenter(L, 1), WM.islandCenter(L, I.count)
+		check(
+			c1.x == I.columnsX[1]
+				and c1.z == I.rowsZ[1]
+				and c8.x == I.columnsX[#I.columnsX]
+				and c8.z == I.rowsZ[#I.rowsZ],
+			"halaman 1 di kolom/baris pertama, halaman terakhir di kolom/baris terakhir"
+		)
+		local centersDistinct = true
+		for i = 1, I.count do
+			for j = i + 1, I.count do
+				local a, b = WM.islandCenter(L, i), WM.islandCenter(L, j)
+				if a.x == b.x and a.z == b.z then
+					centersDistinct = false
+				end
+			end
+		end
+		check(centersDistinct, "tiap halaman punya pusat sendiri")
+		check(I.deckY <= L.surfaceY - 10, `pulau lebih rendah dari hub (dek Y {I.deckY})`)
+		-- Seluruh pulau di selatan hub (+Z = bawah pada peta playground), di luar sungai cincin.
+		check(
+			I.commons.minZ > L.moat.outerRadius and I.commons.minX < 0 and I.commons.maxX > 0,
+			"dek pulau di selatan hub, di luar sungai cincin"
+		)
+		local inDeck, facesStreet, spawnOnStreetSide = true, true, true
+		for i = 1, I.count do
+			for _, corner in WM.islandCorners(L, i) do
+				if not WM.pointOnCommons(L, corner, 0) then
+					inDeck = false
+				end
+			end
+			local c, f = WM.islandCenter(L, i), WM.islandForward(L, i)
+			if f.x ~= 0 or f.z * (I.streetZ - c.z) <= 0 then
+				facesStreet = false
+			end
+			-- Titik muncul (lokal z = spawnZ < 0 = arah hadap) harus di sisi jalan dan di dalam halaman.
+			local spawn = { x = c.x - f.x * I.spawnZ, z = c.z - f.z * I.spawnZ }
+			if
+				math.abs(spawn.z - I.streetZ) >= math.abs(c.z - I.streetZ)
+				or not WM.pointInIsland(L, i, spawn, -3)
+			then
+				spawnOnStreetSide = false
+			end
+			-- Halaman tidak menutup jalan tengah maupun jalan dari kaki tangga.
+			check(
+				not WM.pointInIsland(L, i, { x = c.x, z = I.streetZ }, 3)
+					and not WM.pointInIsland(L, i, { x = 0, z = c.z }, 3),
+				`halaman {i} tidak menutup jalan tengah / jalan tangga`
+			)
+		end
+		check(
+			I.streetZ > I.rowsZ[1] + I.size / 2 + 4
+				and I.streetZ < I.rowsZ[#I.rowsZ] - I.size / 2 - 4,
+			"jalan tengah di antara baris halaman (lebar >= 8)"
+		)
+		check(inDeck, "semua halaman (termasuk Rim) di atas dek pulau")
+		check(facesStreet, "tiap halaman menghadap jalan tengah")
+		check(spawnOnStreetSide, "titik muncul halaman di sisi jalan, di dalam halaman")
+		check(
+			I.commons.drop > 0 and I.commons.drop <= 0.5,
+			"dek sedikit di bawah Base halaman (tanpa Z-fight)"
+		)
+		for _, p in I.streetLamps do
+			check(
+				WM.pointOnCommons(L, p, -1)
+					and not WM.pointInAnyIsland(L, p, 1)
+					and math.abs(p.x) > 4,
+				"lampu jalan di dek, di luar halaman, tidak di tengah jalan tangga"
+			)
+		end
+
+		-- Danau: mengelilingi dek, terpisah dari sungai cincin oleh tanggul, lebih rendah dari dek.
+		local K = L.lake
+		check(
+			K.minX <= I.commons.minX - 8
+				and K.maxX >= I.commons.maxX + 8
+				and K.maxZ >= I.commons.maxZ + 8
+				and K.minZ < I.commons.minZ,
+			"danau mengelilingi dek (air di semua sisi kecuali kaki tangga)"
+		)
+		check(K.minZ - L.moat.outerRadius >= 8, "tanggul >= 8 stud antara sungai cincin dan danau")
+		check(
+			WM.insideGround(L, { x = K.minX, z = K.maxZ }, 20)
+				and WM.insideGround(L, { x = K.maxX, z = K.maxZ }, 20),
+			"danau di dalam tanah"
+		)
+		check(
+			K.waterTopY < I.deckY - I.commons.drop and K.waterTopY - (K.floorY + 1) >= 3,
+			"air danau di bawah dek dan cukup dalam untuk berenang"
+		)
+		check(K.waterTopY < L.moat.waterTopY, "air danau lebih rendah dari sungai cincin")
+		check(
+			K.floorY > L.terrainTopY - L.ground.depth
+				and K.floorY < I.deckY - I.commons.thickness + 0.01,
+			"dasar danau di dalam blok tanah; lempeng dek tidak menembus dasar"
+		)
+		-- Penghalang keliling danau: tiap titik tepi tertutup kecuali tapak tangga; tidak menimpa dek.
+		do
+			local walls = WM.lakeBarriers(L)
+			local function covered(p): boolean
+				for _, w in walls do
+					if
+						math.abs(p.x - w.x) <= w.sx / 2 + 0.01
+						and math.abs(p.z - w.z) <= w.sz / 2 + 0.01
+					then
+						return true
+					end
+				end
+				return false
+			end
+			local open, openOutsideStair = 0, 0
+			local function sample(p)
+				if not covered(p) then
+					open += 1
+					if not WM.pointOnStair(L, p, 0) then
+						openOutsideStair += 1
+					end
+				end
+			end
+			for x = K.minX, K.maxX, 0.5 do
+				sample({ x = x, z = K.minZ })
+				sample({ x = x, z = K.maxZ })
+			end
+			for z = K.minZ, K.maxZ, 0.5 do
+				sample({ x = K.minX, z = z })
+				sample({ x = K.maxX, z = z })
+			end
+			check(
+				openOutsideStair == 0,
+				`tepi danau tertutup penghalang ({openOutsideStair} titik terbuka)`
+			)
+			check(open > 0, "penghalang danau tidak menutup Tangga Agung")
+			local clear = true
+			for _, w in walls do
+				for _, corner in
+					{
+						{ x = w.x - w.sx / 2, z = w.z - w.sz / 2 },
+						{ x = w.x + w.sx / 2, z = w.z + w.sz / 2 },
+					}
+				do
+					if WM.pointOnCommons(L, corner, 4) then
+						clear = false
+					end
+				end
+			end
+			check(clear, "penghalang danau jauh dari dek pulau")
+			check(
+				K.barrierHeight >= 10 and K.barrierDepth >= 2,
+				"penghalang danau lebih tinggi dari lompatan dan menutup lereng tepi"
+			)
+			check(
+				L.grandStair.damWallTopY + L.grandStair.damBarrierHeight >= K.barrierHeight,
+				"penghalang tanggul tangga setinggi penghalang danau (tanpa celah di sambungan)"
+			)
+			check(
+				L.grandStair.width / 2 + L.grandStair.wallThickness < K.maxX,
+				"celah tangga di dalam sisi utara danau"
+			)
+		end
+		check(#K.ramps >= 2, "danau punya ramp keluar air")
+		for _, ramp in K.ramps do
+			local onEdge = (ramp.dirX == 1 and ramp.x == I.commons.maxX)
+				or (ramp.dirX == -1 and ramp.x == I.commons.minX)
+			check(
+				onEdge
+					and ramp.z - K.rampWidth / 2 >= I.commons.minZ
+					and ramp.z + K.rampWidth / 2 <= I.commons.maxZ
+					and not WM.pointInAnyIsland(L, { x = ramp.x - ramp.dirX * 4, z = ramp.z }, 0)
+					and WM.pointInLake(L, { x = ramp.x + ramp.dirX * K.rampRun, z = ramp.z }, -1),
+				"ramp danau menempel tepi dek di ujung jalan, turun ke dalam danau"
+			)
+		end
+		check(
+			I.deckY - I.commons.drop - K.rampDepth < K.waterTopY - 1,
+			"ujung bawah ramp danau di bawah permukaan air"
+		)
+
+		-- Tangga Agung: satu-satunya penghubung hub <-> pulau.
+		local S = L.grandStair
+		local steps, landings, foot = WM.stairSteps(L), WM.stairLandings(L), WM.stairEnd(L)
+		check(#steps == S.flights * S.stepsPerFlight, `jumlah anak tangga ({#steps})`)
+		check(foot.y == I.deckY, `tangga turun tepat ke dek ({foot.y} == {I.deckY})`)
+		check(foot.z == I.commons.minZ, `kaki tangga di tepi utara dek ({foot.z})`)
+		check(
+			landings[1].z0 < L.hub.radius
+				and landings[1].z1 == S.startZ
+				and landings[1].y == L.surfaceY,
+			"bordes atas bertumpu di lantai hub dan menyambung anak tangga pertama"
+		)
+		local stairOk = true
+		local prevY, prevEdge = L.surfaceY, S.startZ
+		local nextLanding = 2
+		for i, step in steps do
+			local z0 = step.z - step.run / 2
+			if z0 ~= prevEdge then
+				-- celah hanya boleh berupa bordes tengah setinggi anak tangga sebelumnya
+				local landing = landings[nextLanding]
+				if
+					not landing
+					or landing.z0 ~= prevEdge
+					or landing.z1 ~= z0
+					or landing.y ~= prevY
+				then
+					stairOk = false
+				end
+				nextLanding += 1
+			end
+			if prevY - step.y <= 0 or prevY - step.y > 0.5 or step.run < 1.5 then
+				stairOk = false
+			end
+			prevY, prevEdge = step.y, step.z + step.run / 2
+			if i == #steps and (prevEdge ~= foot.z or step.y ~= foot.y) then
+				stairOk = false
+			end
+		end
+		check(stairOk, "anak tangga turun terus <= 0,5 stud, tanpa celah; jeda hanya bordes")
+		check(
+			nextLanding == #landings + 1 and #landings == S.flights,
+			"tiap jeda rangkaian punya bordes"
+		)
+		check(
+			S.width >= 2 * L.pilgrimRoad.bridgeWidth,
+			`Tangga Agung megah: lebar {S.width} >= 2x jembatan utara`
+		)
+		check(
+			S.baseY < L.moat.floorY and S.baseY < K.waterTopY,
+			"badan tangga pejal sampai di bawah dasar sungai"
+		)
+		check(
+			WM.pointOnBridge(L, { x = 0, z = 90 }, 0)
+				and WM.pointOnStair(L, { x = S.width / 2, z = foot.z }, 0)
+				and not WM.pointOnStair(L, { x = S.width / 2 + S.wallThickness + 1, z = 90 }, 0)
+				and not WM.pointOnStair(L, { x = 0, z = foot.z + 1 }, 0),
+			"tapak tangga = lebar + dinding, dari bordes atas sampai kaki"
+		)
+		-- Hanya dua penyeberangan sungai: Tangga Agung (selatan) dan jembatan utara. Keliling tengah sungai disapu.
+		local crossings, wasOn = 0, WM.pointOnBridge(L, WM.ringPoint(96, 359.5), 0)
+		for a = 0, 359.5, 0.5 do
+			local on = WM.pointOnBridge(L, WM.ringPoint(96, a), 0)
+			if on and not wasOn then
+				crossings += 1
+			end
+			wasOn = on
+		end
+		check(
+			crossings == 2,
+			`hanya tangga dan jembatan utara yang menyeberangi sungai ({crossings})`
+		)
+		check(
+			not WM.pointOnStair(L, { x = L.hub.stand.x, z = L.hub.stand.z }, 6)
+				and not WM.pointOnStair(L, WM.hubBuildingPoint(L.hub.eventStage), 14),
+			"mulut tangga di hub tidak tertutup lapak atau panggung"
+		)
+		local deepCuts, topCuts = 0, 0
+		local plugAt, cutAt = 0, 0
+		for index, op in WM.terrainOps(L) do
+			if
+				op.kind == "cylinder"
+				and op.material == L.ground.material
+				and op.radius == L.moat.innerRadius
+			then
+				plugAt = index
+			end
+			if
+				op.material == "Air"
+				and op.kind == "block"
+				and op.sx == S.width + 2 * S.wallThickness
+			then
+				local z0, z1, y0 = op.z - op.sz / 2, op.z + op.sz / 2, op.y - op.sy / 2
+				if z0 <= L.hub.radius and z1 >= K.minZ and y0 <= S.baseY then
+					deepCuts += 1
+					cutAt = index
+				elseif z0 <= S.topLandingZ and z1 >= L.hub.radius and y0 >= L.surfaceY then
+					topCuts += 1 -- di atas lantai hub: tidak boleh menggali lantai/pilar hub
+				end
+			end
+		end
+		check(deepCuts == 1, "satu galian Terrain dari tepi hub sampai danau, sedalam badan tangga")
+		check(
+			plugAt > 0 and cutAt > plugAt,
+			"galian tangga dilakukan setelah pilar hub diisi (tidak tertimbun lagi)"
+		)
+		-- Tanggul bukan jalan pintas: dinding penahan di atas tanah, penghalang lebih tinggi dari lompatan (7,2).
+		check(
+			S.damWallTopY > L.surfaceY + 2 and S.damBarrierHeight >= 8,
+			"ruas tangga di tanggul berdinding penahan + penghalang di atas tinggi lompat"
+		)
+		check(topCuts == 1, "Terrain di atas bordes atas dikosongkan tanpa menggali lantai hub")
+	end
+	-- Inti hub lama (r < 35) tidak bergeser: gerbang Realm, lampu, kios, lapak, gazebo, titik muncul.
 	check(
-		L.hub.radius == 35 and L.islands.ringRadius == 105 and L.islands.size == 46,
-		"hub 35 / cincin 105 / pulau 46 dipertahankan"
+		L.hub.lampRadius == 28
+			and L.hub.kiosk.z == -14
+			and L.hub.stand.z == 14
+			and L.hub.spawn.z == 9,
+		"inti hub lama tidak berubah (lampu r28, kios z-14, lapak z14, spawn z9)"
 	)
-	check(
-		L.islands.count == Cfg.MaxPlayers and L.islands.angleStepDeg == 45,
-		"8 pulau, langkah 45 derajat"
-	)
-	local c1 = WM.islandCenter(L, 1)
-	check(
-		approx(c1.x, 0, 1e-6) and approx(c1.z, 105, 1e-6),
-		"pulau 1 di (0, 105) seperti sebelumnya"
-	)
-	check(WM.islandAngleDeg(L, 5) == 180, "pulau 5 di 180 derajat")
 
 	-- Tanah dan permukaan.
 	check(
@@ -5468,18 +6157,14 @@ do
 		"dasar sungai di dalam blok tanah (tidak menembus void)"
 	)
 
-	-- Sungai cincin: antara hub dan pulau, hanya jembatan yang menyeberang.
+	-- Sungai cincin mengelilingi hub.
 	check(L.moat.innerRadius >= L.hub.radius + 2, "tepi dalam sungai di luar hub")
-	check(
-		L.moat.outerRadius <= L.islands.ringRadius - L.islands.size / 2 - 4,
-		"tepi luar sungai sebelum pulau"
-	)
 	check(
 		L.surfaceY - L.moat.waterTopY >= 8,
 		"permukaan air cukup rendah: tidak bisa melompat keluar tanpa ramp"
 	)
 	check(L.moat.rampBottomY < L.moat.waterTopY, "ujung bawah ramp di bawah air")
-	check(#WM.moatRamps(L) == L.islands.count, "satu ramp per jembatan")
+	check(#WM.moatRamps(L) >= 4, "sungai punya ramp keluar di beberapa sisi")
 	for _, ramp in WM.moatRamps(L) do
 		check(
 			not WM.pointOnBridge(L, { x = ramp.x, z = ramp.z }, 1)
@@ -5514,8 +6199,12 @@ do
 	check(not overlap, "tidak ada pulau yang tumpang tindih")
 
 	-- Hutan liar dan jalur berkelok.
-	local longest = 0
+	local BeastsD = shared("Data/Beasts")
+	local GMw = shared("GuardianMath")
 	local grovesSeen = {}
+	local prevGrove = nil
+	-- Tata letak lama (cincin r215): pusat sarang ~95,6 stud dari pusat pulau terdekat. Yang baru harus lebih jauh.
+	local OLD_ISLAND_DISTANCE = 95.6
 	for _, grove in L.groves.list do
 		grovesSeen[grove.beastId] = true
 		local gc = WM.groveCenter(L, grove)
@@ -5535,17 +6224,64 @@ do
 				`hutan {grove.beastId} bebas pulau {i}`
 			)
 		end
+		for i = 1, L.islands.count do
+			check(
+				WM.distance(gc, WM.islandCenter(L, i)) > OLD_ISLAND_DISTANCE + 10,
+				`hutan {grove.beastId} lebih jauh dari pulau {i} daripada tata letak lama`
+			)
+		end
+		if prevGrove then
+			local pc = WM.groveCenter(L, prevGrove)
+			local o = { x = 0, z = 0 }
+			check(
+				BeastsD.ById[grove.beastId].unlockTier > BeastsD.ById[prevGrove.beastId].unlockTier,
+				`hutan {grove.beastId} tingkat buka lebih tinggi dari {prevGrove.beastId}`
+			)
+			check(
+				WM.distance(gc, o) > WM.distance(pc, o) and gc.z < pc.z,
+				`hutan {grove.beastId} lebih jauh dari pusat dan lebih ke utara daripada {prevGrove.beastId}`
+			)
+			check(
+				GMw.giveUpDistance(grove.beastId) > GMw.giveUpDistance(prevGrove.beastId),
+				`penjaga {grove.beastId} mengejar lebih jauh daripada {prevGrove.beastId}`
+			)
+		end
 		local path = WM.nestPath(L, grove)
 		local len = WM.polylineLength(path)
-		longest = math.max(longest, len)
+		-- Ruas panjang (>= 150): penjaga hanya mengejar bagian awalnya, tidak sampai sarang sebelumnya.
+		check(
+			GMw.giveUpDistance(grove.beastId) >= 0.35 * len
+				and GMw.giveUpDistance(grove.beastId) <= 0.8 * len,
+			`penjaga {grove.beastId} menyerah di 0,35..0,8 x ruas masuknya ({string.format(
+				"%.1f",
+				len
+			)})`
+		)
 		check(
 			len >= L.paths.minLength and len <= L.paths.maxLength,
 			`jalur {grove.beastId} panjang {string.format("%.1f", len)} dalam [{L.paths.minLength}, {L.paths.maxLength}]`
 		)
-		check(
-			WM.pointInIsland(L, grove.islandIndex, path[1], 3),
-			`awal jalur {grove.beastId} menempel pulau {grove.islandIndex}`
-		)
+		if prevGrove then
+			local pc = WM.groveCenter(L, prevGrove)
+			check(
+				approx(WM.distance(path[1], pc), L.groves.padSize / 2, 0.01)
+					and approx(
+						WM.distance(path[1], gc),
+						WM.distance(pc, gc) - L.groves.padSize / 2,
+						0.01
+					),
+				`awal jalur {grove.beastId} di tepi alas {prevGrove.beastId} yang menghadap sarang ini`
+			)
+		else
+			check(
+				path[1].x == L.groves.trailStart.x and path[1].z == L.groves.trailStart.z,
+				`awal jalur {grove.beastId} di awal jejak`
+			)
+			check(
+				WM.pointOnRoad(L, path[1], 14) or WM.pointInShrine(L, path[1], 6),
+				"awal jejak menempel jalan peziarah / kuil"
+			)
+		end
 		check(
 			WM.distance(path[#path], gc) <= L.groves.padSize / 2 + 0.01,
 			`akhir jalur {grove.beastId} di tepi alas hutan`
@@ -5555,12 +6291,32 @@ do
 				not WM.pointInMoat(L, p, 0) and not WM.pointInHollow(L, p, 0),
 				`titik {k} jalur {grove.beastId} bebas sungai/lubang`
 			)
-			if k > 1 then
+			check(not WM.pointInAnyIsland(L, p, 0), `titik {k} jalur {grove.beastId} bebas pulau`)
+			check(
+				not WM.pointInMountain(L, p, L.paths.width),
+				`titik {k} jalur {grove.beastId} bebas gunung`
+			)
+		end
+		for _, seg in WM.pathSegments(L, grove) do
+			for _, shrine in WM.shrines(L) do
 				check(
-					not WM.pointInAnyIsland(L, p, 0),
-					`titik {k} jalur {grove.beastId} bebas pulau`
+					WM.distanceToSegment({ x = shrine.x, z = shrine.z }, seg.from, seg.to)
+						>= L.pilgrimRoad.shrinePadRadius + L.paths.width / 2,
+					`jalur {grove.beastId} tidak menembus kuil {shrine.id}`
 				)
 			end
+			for i = 1, L.islands.count do
+				check(
+					WM.distanceToSegment(WM.islandCenter(L, i), seg.from, seg.to)
+						>= L.islands.size * 0.7072 + L.paths.width / 2,
+					`jalur {grove.beastId} tidak menembus pulau {i}`
+				)
+			end
+			check(
+				WM.distanceToSegment(L.hollow.center, seg.from, seg.to)
+					>= L.hollow.wallOuterRadius + L.paths.width / 2,
+				`jalur {grove.beastId} tidak menembus dinding lubang Realm`
+			)
 		end
 		for _, hill in WM.hillsAlongPath(L, grove) do
 			local minD = math.huge
@@ -5578,6 +6334,17 @@ do
 				not WM.pointInAnyIsland(L, { x = hill.x, z = hill.z }, hill.radius),
 				`bukit {grove.beastId} bebas pulau`
 			)
+			local hp = { x = hill.x, z = hill.z }
+			check(
+				WM.distance(hp, L.hollow.center) >= L.hollow.wallOuterRadius + hill.radius
+					and not WM.pointInMountain(L, hp, hill.radius),
+				`bukit {grove.beastId} bebas dinding lubang Realm dan gunung`
+			)
+			check(
+				not WM.pointOnRoad(L, hp, hill.radius) and not WM.pointInShrine(L, hp, hill.radius),
+				`bukit {grove.beastId} bebas jalan peziarah dan kuil`
+			)
+			check(WM.insideGround(L, hp, hill.radius), `bukit {grove.beastId} di dalam tanah`)
 		end
 		check(
 			#WM.pathLanterns(L, grove) == L.paths.lanterns,
@@ -5588,13 +6355,38 @@ do
 			WM.distance(path[#path], home) + 2 <= Cfg.NestInteractDistance,
 			`ujung jalur {grove.beastId} dalam jangkauan ambil telur`
 		)
+		check(
+			approx(WM.distance(path[#path], home), 10.66, 0.05),
+			`rumah penjaga {grove.beastId} ~10,7 stud dari ujung jalur (setara tata letak lama)`
+		)
+		local props = WM.nestProps(L, grove)
+		for k, p in { props.totem, props.lamps[1], props.lamps[2] } do
+			check(
+				WM.nestPropClearance(L, grove, p) >= 2 and WM.pointInGrove(L, grove, p, 0),
+				`lampu/totem {k} sarang {grove.beastId} di alas, lega dari jalur dan patroli`
+			)
+		end
+		-- Pencuri yang lari menjauhi penjaga tidak boleh sampai ke tepi dunia sebelum penjaga menyerah.
+		check(
+			WM.insideGround(L, gc, GMw.giveUpDistance(grove.beastId) + 10),
+			`lingkaran kejar {grove.beastId} di dalam tanah (sisa >= 10 stud)`
+		)
+		prevGrove = grove
 	end
 	for _, beastId in NestD.BeastIds do
 		check(grovesSeen[beastId], `setiap binatang sarang punya hutan liar ({beastId})`)
 	end
+	local pathOps, hillOps = 0, 0
+	for _, op in WM.terrainOps(L) do
+		if op.material == L.paths.material and op.sx == L.paths.width then
+			pathOps += 1
+		elseif op.kind == "ball" and op.material == L.paths.hill.material then
+			hillOps += 1
+		end
+	end
 	check(
-		NestD.Guardian.GiveUpDistance >= 0.8 * longest,
-		`penjaga menyerah >= 0,8 x jalur terpanjang ({string.format("%.1f", longest)})`
+		pathOps == 3 * #L.groves.list and hillOps == 2 * #L.groves.list,
+		`Terrain memuat semua ruas jalur ({pathOps}) dan bukit ({hillOps}) tiap sarang`
 	)
 
 	-- Lubang Realm mengelilingi zona realm; masuk hanya lewat teleport.
@@ -5663,12 +6455,19 @@ do
 		if not materials[op.material] or not WM.insideGround(L, { x = op.x, z = op.z }, 0) then
 			allOk = false
 		end
-		if op.material == "Water" and (op.radius or math.huge) > L.moat.outerRadius then
-			waterOk = false
+		if op.material == "Water" then
+			local inMoat = op.kind == "cylinder" and op.radius <= L.moat.outerRadius
+			local inLake = op.kind == "block"
+				and WM.pointInLake(L, { x = op.x - op.sx / 2, z = op.z - op.sz / 2 }, 0)
+				and WM.pointInLake(L, { x = op.x + op.sx / 2, z = op.z + op.sz / 2 }, 0)
+				and op.y + op.sy / 2 <= L.lake.waterTopY
+			if not (inMoat or inLake) then
+				waterOk = false
+			end
 		end
 	end
 	check(allOk, "semua operasi Terrain memakai material terdaftar dan berada di dalam tanah")
-	check(waterOk, "air hanya di sungai cincin")
+	check(waterOk, "air hanya di sungai cincin dan danau pulau")
 
 	-- Dekorasi deterministik, tidak di area terpakai, dalam anggaran.
 	local decos = WM.decorations(L)
@@ -5683,8 +6482,11 @@ do
 	check(same, "dekorasi deterministik (seed sama = identik)")
 	local counts = {}
 	local reservedHit, spacingHit = false, false
+	local expected = {}
 	for _, zone in L.decor.zones do
 		counts[zone.kind] = 0
+		expected[zone.kind] = (expected[zone.kind] or 0)
+			+ zone.count * (if zone.aroundGroves then #L.groves.list else 1)
 	end
 	for i, d in decos do
 		counts[d.kind] += 1
@@ -5694,10 +6496,12 @@ do
 		for j = i + 1, #decos do
 			local e = decos[j]
 			if e.kind == d.kind then
-				local zoneMin = 0
+				-- Penempatan memeriksa titik baru terhadap semua dekorasi sejenis dengan jarak zonanya sendiri,
+				-- jadi jarak terkecil yang dijamin = minSpacing terkecil di antara zona sejenis.
+				local zoneMin = math.huge
 				for _, zone in L.decor.zones do
 					if zone.kind == d.kind then
-						zoneMin = zone.minSpacing
+						zoneMin = math.min(zoneMin, zone.minSpacing)
 					end
 				end
 				if WM.distance({ x = d.x, z = d.z }, { x = e.x, z = e.z }) < zoneMin then
@@ -5706,12 +6510,23 @@ do
 			end
 		end
 	end
-	for _, zone in L.decor.zones do
-		check(counts[zone.kind] == zone.count, `dekorasi {zone.kind} = {zone.count}`)
+	for kind, n in expected do
+		check(counts[kind] == n, `dekorasi {kind} = {n}`)
+	end
+	-- Hutan liar: setiap sarang dikelilingi pohon (dulu 0 pohon dalam 60 stud di tiga sarang terjauh).
+	for _, grove in L.groves.list do
+		local gc = WM.groveCenter(L, grove)
+		local trees = 0
+		for _, d in decos do
+			if d.kind == "tree" and WM.distance({ x = d.x, z = d.z }, gc) <= 60 then
+				trees += 1
+			end
+		end
+		check(trees >= 12, `hutan {grove.beastId} dikelilingi pohon ({trees} dalam 60 stud)`)
 	end
 	check(
 		not reservedHit,
-		"tidak ada dekorasi di hub/sungai/pulau/jembatan/hutan/jalur/lubang/gunung"
+		"tidak ada dekorasi di hub/sungai/danau pulau/tangga/jembatan/hutan/jalur/lubang/gunung"
 	)
 	check(not spacingHit, "jarak antar-dekorasi sejenis terjaga")
 	local altSeed = table.clone(L.decor)
@@ -5724,10 +6539,8 @@ do
 	)
 	local fixed = WM.fixedDecorations(L)
 	check(
-		#fixed
-			== L.islands.count * (2 + L.decor.bannersPerBridge)
-				+ #L.groves.list * L.paths.lanterns,
-		"dekorasi tetap: torii + spanduk + lentera jalur"
+		#fixed == 1 + #L.groves.list * L.paths.lanterns + #WM.roadLanterns(L),
+		"dekorasi tetap: tori agung + lentera jalur + lentera jalan peziarah"
 	)
 	local estimate = WM.instanceEstimate(L, decos, fixed)
 	check(
@@ -5746,6 +6559,329 @@ do
 			~= nil,
 		"server gerbang Realm membaca WorldLayout.realmGate (bukan angka kembar)"
 	)
+
+	-- M21: ruang event hub (r35-70): bangunan di poros tengah antar-jembatan, tidak menutup jembatan, tidak bertumpuk.
+	do
+		local H = L.hub
+		local bridgeAxes = { 0, L.pilgrimRoad.angleDeg } -- Tangga Agung (selatan) dan jembatan utara
+		local function angularGap(a: number, b: number): number
+			local d = math.abs(a - b) % 360
+			return math.min(d, 360 - d)
+		end
+		local entries = { H.eventStage }
+		for _, b in H.buildings do
+			table.insert(entries, b)
+		end
+		check(#entries >= 7, `hub punya panggung + bangunan event ({#entries})`)
+		check(#H.eventLots.anglesDeg == 5, "5 lahan event kosong bertanda")
+		local PropsM21 = shared("Data/Props")
+		local inRing, clearOfBridges, known = true, true, true
+		for _, b in entries do
+			if b.radius < 35 or b.radius + 8 > H.radius - 4 then
+				inRing = false
+			end
+			for _, axis in bridgeAxes do
+				if angularGap(b.angleDeg, axis) < 15 then
+					clearOfBridges = false
+				end
+			end
+			if not pcall(PropsM21.get, b.prop) then
+				known = false
+			end
+		end
+		check(inRing, "bangunan hub di cincin event (r35 sampai tepi - 12)")
+		check(clearOfBridges, "bangunan hub >= 15 derajat dari poros jembatan mana pun")
+		check(known, "semua bangunan hub memakai properti yang ada di Data/Props")
+		local lots = WM.eventLotPoints(L)
+		local lotsOk = #lots == 5
+		for i, a in lots do
+			if WM.distance(a, { x = 0, z = 0 }) + H.eventLots.size / 2 > H.radius - 4 then
+				lotsOk = false
+			end
+			for _, axis in bridgeAxes do
+				if angularGap(H.eventLots.anglesDeg[i], axis) < 15 then
+					lotsOk = false
+				end
+			end
+			for j = i + 1, #lots do
+				if WM.distance(a, lots[j]) < H.eventLots.size + 2 then
+					lotsOk = false
+				end
+			end
+			for _, b in entries do
+				local bp = WM.hubBuildingPoint(b)
+				if WM.distance(a, bp) < H.eventLots.size / 2 + 6 then
+					lotsOk = false
+				end
+			end
+		end
+		check(lotsOk, "lahan event di dalam hub, jauh dari jembatan, bangunan, dan satu sama lain")
+		local buildingsOk = true
+		for i, a in entries do
+			for j = i + 1, #entries do
+				if WM.distance(WM.hubBuildingPoint(a), WM.hubBuildingPoint(entries[j])) < 12 then
+					buildingsOk = false
+				end
+			end
+		end
+		check(buildingsOk, "bangunan hub tidak bertumpuk (>= 12 stud)")
+		check(
+			L.moat.innerRadius >= H.radius + 2 and L.moat.innerRadius == 76,
+			"tepi dalam sungai 76 (hub 70 + 6)"
+		)
+	end
+
+	-- Tori agung: lebar bersih >= jembatan utara, berdiri di tanah hub (bukan di jembatan).
+	do
+		local PropsToriiHalf = L.torii.postHalfSpan -- setengah jarak tiang tori pada skala 1 (dibaca World.torii)
+		check(L.torii.grandScale >= 3.2, "tori agung skala >= 3,2")
+		check(
+			(PropsToriiHalf * 2 - 0.8) * L.torii.grandScale > L.pilgrimRoad.bridgeWidth,
+			"lebar bersih tori agung melewati jembatan utara"
+		)
+		check(L.pilgrimRoad.bridgeWidth == 12, "jembatan utara 12 stud")
+		local grand = 0
+		local toriiOk = true
+		for _, d in WM.fixedDecorations(L) do
+			if d.kind == "torii" then
+				local r = WM.distance({ x = d.x, z = d.z }, { x = 0, z = 0 })
+				local onHubSide = r < L.moat.innerRadius
+				local onIslandSide = r > L.moat.outerRadius
+				if not (onHubSide or onIslandSide) then
+					toriiOk = false
+				end
+				if onHubSide and r > L.hub.radius then
+					toriiOk = false
+				end
+				if d.scale == L.torii.grandScale then
+					grand += 1
+				end
+			end
+		end
+		check(
+			toriiOk,
+			"tori berdiri di tanah hub atau di luar sungai (tiang tidak melayang di air)"
+		)
+		check(grand == 1, "satu tori agung di jembatan utara")
+	end
+
+	-- M21: jalan peziarah dan 4 kuil.
+	do
+		local road = L.pilgrimRoad
+		local pb = WM.pilgrimBridge(L)
+		check(
+			road.angleDeg == 180
+				and WM.distance(pb.from, { x = 0, z = -L.hub.radius }) < 1e-6
+				and WM.distance(pb.to, road.points[1]) < 1e-6
+				and WM.distance(pb.to, { x = 0, z = 0 }) > L.moat.outerRadius,
+			"jembatan utara: dari tepi hub sampai melewati sungai, menyambung titik pertama jalan"
+		)
+		check(
+			WM.pointOnBridge(L, { x = 0, z = -90 }, 0) and not WM.pointInMoat(L, road.points[1], 0),
+			"jembatan utara dihitung sebagai jembatan; ujungnya di luar sungai"
+		)
+		local roadOk = true
+		for k, p in road.points do
+			if
+				WM.pointInAnyIsland(L, p, road.width / 2)
+				or WM.pointInHollow(L, p, road.width / 2)
+				or WM.pointInMoat(L, p, road.width / 2)
+			then
+				roadOk = false
+			end
+			for _, grove in L.groves.list do
+				if WM.pointInGrove(L, grove, p, road.width / 2) then
+					roadOk = false
+				end
+			end
+		end
+		for _, seg in WM.roadSegments(L) do
+			-- tidak menembus cekungan Realm di tengah ruas (titik tengah dan seperempat)
+			for _, t in { 0.25, 0.5, 0.75 } do
+				local q = {
+					x = seg.from.x + (seg.to.x - seg.from.x) * t,
+					z = seg.from.z + (seg.to.z - seg.from.z) * t,
+				}
+				if
+					WM.pointInHollow(L, q, road.width / 2)
+					or WM.pointInAnyIsland(L, q, road.width / 2)
+				then
+					roadOk = false
+				end
+			end
+		end
+		check(roadOk, "jalan peziarah bebas pulau, cekungan Realm, sungai, dan hutan liar")
+		local last = road.points[#road.points]
+		local trail1 = WM.mountainTrail(L)[1]
+		check(
+			WM.distance(last, { x = trail1.x, z = trail1.z }) <= 2,
+			"jalan berakhir di awal jejak gunung"
+		)
+		check(
+			WM.distance({ x = trail1.x, z = trail1.z }, { x = 0, z = 0 })
+				< WM.distance(L.mountain.center, { x = 0, z = 0 }),
+			"jejak gunung mulai di sisi yang menghadap hub"
+		)
+
+		local shrines = WM.shrines(L)
+		check(#shrines == 4, "4 kuil")
+		local prevDist, prevTier = 0, 0
+		local shrinesOk = true
+		for _, sh in shrines do
+			local d = WM.shrineDistance(L, sh)
+			if d <= prevDist or sh.minTier <= prevTier then
+				shrinesOk = false
+			end
+			prevDist, prevTier = d, sh.minTier
+			local p = { x = sh.x, z = sh.z }
+			local pad = road.shrinePadRadius
+			if
+				WM.pointInAnyIsland(L, p, pad)
+				or WM.pointInHollow(L, p, pad)
+				or WM.pointInMoat(L, p, pad)
+				or WM.pointOnBridge(L, p, pad)
+			then
+				shrinesOk = false
+			end
+			for _, grove in L.groves.list do
+				if WM.pointInGrove(L, grove, p, pad) then
+					shrinesOk = false
+				end
+			end
+			-- di tepi jalan, bukan di atasnya (jalan tidak terhalang), tapi dekat (<= 30 stud)
+			local nearest = math.huge
+			for _, seg in WM.roadSegments(L) do
+				nearest = math.min(nearest, WM.distanceToSegment(p, seg.from, seg.to))
+			end
+			if sh.id < 4 and (nearest > 30 or nearest < road.width / 2 + 1) then
+				shrinesOk = false
+			end
+			if sh.id < 4 and WM.pointInMountain(L, p, 0) then
+				shrinesOk = false
+			end
+		end
+		check(
+			shrinesOk,
+			"kuil: jarak dan minTier naik ketat, di luar pulau/cekungan/hutan, di tepi jalan"
+		)
+		check(
+			WM.pointInMountain(L, { x = shrines[4].x, z = shrines[4].z }, 0)
+				and shrines[4].y > L.terrainTopY + 10,
+			"kuil 4 berdiri di lereng gunung (di atas tanah)"
+		)
+		check(shrines[1].minTier == 3 and shrines[4].minTier == 7, "kuil minTier 3, 4, 5, 7")
+		local plazaOk = true
+		for _, d in WM.decorations(L) do
+			if
+				WM.pointOnRoad(L, { x = d.x, z = d.z }, 0)
+				or WM.pointInShrine(L, { x = d.x, z = d.z }, 0)
+			then
+				plazaOk = false
+			end
+		end
+		check(plazaOk, "dekorasi acak tidak menimpa jalan peziarah atau kuil")
+		local opsRoad = 0
+		for _, op in WM.terrainOps(L) do
+			if
+				op.material == road.material
+				and op.kind == "block"
+				and op.sz
+				and op.sx == road.width
+			then
+				opsRoad += 1
+			end
+		end
+		check(opsRoad == #road.points - 1, "satu operasi Terrain per ruas jalan peziarah")
+		check(#WM.roadLanterns(L) >= 6, "jalan peziarah berlentera")
+	end
+
+	-- M21: bedeng tunggal. Slot tidak berpindah saat kapasitas naik; bedeng muat di pulau tanpa menabrak tungku/altar.
+	do
+		local shapes =
+			{ [4] = { 2, 2 }, [6] = { 3, 2 }, [9] = { 3, 3 }, [12] = { 4, 3 }, [16] = { 4, 4 } }
+		for cap, dims in shapes do
+			local g = WM.plotGrid(cap)
+			check(
+				g.cols == dims[1] and g.rows == dims[2] and #g.slots == cap,
+				`plotGrid({cap}) = {dims[1]}x{dims[2]} dengan {cap} slot`
+			)
+		end
+		local stable = true
+		local big = WM.plotGrid(16)
+		for cap = 1, 16 do
+			local g = WM.plotGrid(cap)
+			for i, slot in g.slots do
+				if slot.x ~= big.slots[i].x or slot.z ~= big.slots[i].z then
+					stable = false
+				end
+			end
+		end
+		check(stable, "posisi slot i sama untuk semua kapasitas (tanaman tidak berpindah)")
+		local distinct, inside = true, true
+		for cap = 1, 16 do
+			local g = WM.plotGrid(cap)
+			for i, a in g.slots do
+				if
+					math.abs(a.x - g.bedCenterX) > g.bedWidth / 2 - g.cell / 2 + 0.01
+					or math.abs(a.z - g.bedCenterZ) > g.bedDepth / 2 - g.cell / 2 + 0.01
+				then
+					inside = false
+				end
+				for j = i + 1, #g.slots do
+					local b = g.slots[j]
+					if
+						math.abs(a.x - b.x) < g.cell - 0.01
+						and math.abs(a.z - b.z) < g.cell - 0.01
+					then
+						distinct = false
+					end
+				end
+			end
+		end
+		check(distinct and inside, "slot tidak bertumpuk dan semuanya di dalam bedeng")
+		check(
+			WM.plotGrid(5).cols == 3
+				and #WM.plotGrid(5).slots == 5
+				and #WM.plotGrid(99).slots == 16
+				and #WM.plotGrid(0).slots == 1,
+			"plotGrid: kapasitas 5 memakai tahap 3x2; dijepit 1..16"
+		)
+		check(WM.MaxPlots == 16, "maksimum 16 slot (4x4)")
+		-- Bedeng 4x4 tidak menabrak tungku, altar, titik muncul, atau lampu (koordinat lokal pulau).
+		local anchor = WM.plotAnchor(L)
+		local minX, maxX =
+			anchor.x + big.bedCenterX - big.bedWidth / 2,
+			anchor.x + big.bedCenterX + big.bedWidth / 2
+		local minZ, maxZ =
+			anchor.z + big.bedCenterZ - big.bedDepth / 2,
+			anchor.z + big.bedCenterZ + big.bedDepth / 2
+		local function discHitsBed(cx: number, cz: number, r: number): boolean
+			local nx, nz = math.clamp(cx, minX, maxX), math.clamp(cz, minZ, maxZ)
+			return math.sqrt((cx - nx) ^ 2 + (cz - nz) ^ 2) < r
+		end
+		local F, A = L.islands.furnace, L.islands.altar
+		check(
+			not discHitsBed(F.x, F.z, F.radius + 1),
+			"bedeng 4x4 tidak menabrak tungku (jarak >= 1)"
+		)
+		check(
+			not discHitsBed(A.x, A.z, A.half * 1.4143) and A.x - A.half > maxX,
+			"bedeng 4x4 tidak menabrak altar"
+		)
+		check(
+			maxZ < L.islands.spawnZ + 40 and minZ > L.islands.spawnZ + 3 + 1,
+			"bedeng 4x4 tidak menabrak titik muncul pulau"
+		)
+		check(
+			math.abs(F.x) + F.radius < L.islands.size / 2 and A.x + A.half < L.islands.size / 2,
+			"tungku dan altar di dalam pulau"
+		)
+		-- Muat di pulau: bedeng 4x4 + sisa ruang (sumbu lokal pulau; anchor = pusat sel pertama).
+		check(
+			big.bedWidth <= L.islands.size - 20 and big.bedDepth <= L.islands.size - 20,
+			`bedeng 4x4 ({big.bedWidth} x {big.bedDepth}) muat di pulau {L.islands.size} dengan ruang tepi`
+		)
+	end
 
 	-- Ekspor peta playground: berjalan, tiap item lengkap, dan salinan posisi hardcode server belum usang
 	-- (tools/map_export.luau `expect` gagal bila literal di World.luau/KingPlaza.luau berubah).
@@ -5971,7 +7107,7 @@ do
 	NestD.GuardianOverrides.spirit_chicken = { GiveUpDistance = 55 }
 	check(GM.giveUpDistance("spirit_chicken") == 55, "override GiveUpDistance dipakai")
 	check(
-		GM.giveUpDistance("spirit_wolf") == g.GiveUpDistance,
+		GM.giveUpDistance("spirit_wolf") == NestD.GuardianOverrides.spirit_wolf.GiveUpDistance,
 		"override tidak bocor ke sarang lain"
 	)
 	NestD.GuardianOverrides.spirit_chicken = nil
@@ -6096,6 +7232,7 @@ do
 	check(FD.Speed > 16 and FD.VerticalSpeed > 0, "terbang lebih cepat dari lari (16)")
 	check(FD.MaxY > WL.surfaceY + WL.mountain.height, "batas tinggi di atas puncak gunung")
 	check(FD.MinY < WL.moat.floorY, "batas bawah di bawah dasar sungai")
+	check(FD.MinY < WL.lake.floorY, "batas bawah di bawah dasar danau pulau")
 	check(string.find(RemotesSrc, '"SetFlying"', 1, true) ~= nil, "remote SetFlying terdaftar")
 
 	local function state(over)
@@ -6916,8 +8053,15 @@ do
 		Furnace = "Furnace",
 		Altar = "Altar",
 		KingPlaceholder = "KingPlaceholder",
+		EventStage = "EventStage",
+		NoticeBoard = "NoticeBoard",
+		FestivalStall = "FestivalStall",
+		Shrine = "Shrine",
+		Paifang = "Paifang",
+		StoneLion = "StoneLion",
+		IncenseBurner = "IncenseBurner",
 	}
-	check(#PropsD.List == 5, "5 properti")
+	check(#PropsD.List == 12, "12 properti")
 	for _, id in PropsD.List do
 		local prop = PropsD.get(id)
 		local ok = prop.main == MAIN[id] and #prop.parts >= 6 and prop.parts[1].name == prop.main
@@ -6953,7 +8097,21 @@ do
 		check(ok, `properti {id}: utama pertama, nama unik, ukuran/warna/material sah`)
 	end
 	-- Bagian utama kios, lapak, tungku, altar tetap padat (prompt dan jarak interaksi mengandalkannya).
-	for _, id in { "ShopKiosk", "SellStand", "Furnace", "Altar" } do
+	for _, id in
+		{
+			"ShopKiosk",
+			"SellStand",
+			"Furnace",
+			"Altar",
+			"EventStage",
+			"NoticeBoard",
+			"FestivalStall",
+			"Shrine",
+			"Paifang",
+			"StoneLion",
+			"IncenseBurner",
+		}
+	do
 		check(PropsD.get(id).parts[1].collide == true, `properti {id}: bagian utama padat`)
 	end
 	local badGet = pcall(PropsD.get, "nope")
@@ -7714,12 +8872,89 @@ print("M19 layar muat, layar pendek, gamepad")
 do
 	local USM = shared("UiScaleMath")
 	check(USM.menuFit(900, 10) == 1, "menuFit: layar tinggi tidak mengecilkan kolom")
-	local short = USM.menuFit(400, 10)
+	local short = USM.menuFit(300, 10)
 	check(
 		short < 1 and short >= USM.MenuMinFit,
 		"menuFit: layar pendek mengecilkan, tidak di bawah batas"
 	)
-	local content = 10 * USM.MenuButtonSize + 9 * USM.MenuGap
+	-- M24: kisi dua kolom. 10 tombol = 5 baris; 9 tombol tetap 5 baris; 1 tombol = 1 baris.
+	check(
+		USM.MenuColumns == 2
+			and USM.menuRows(10) == 5
+			and USM.menuRows(9) == 5
+			and USM.menuRows(1) == 1
+			and USM.menuRows(0) == 0
+			and USM.menuHeight(0) == 0
+			and USM.menuWidth() == 2 * USM.MenuButtonSize + USM.MenuGap,
+		"kisi menu: baris dan ukuran dihitung dari 2 kolom"
+	)
+	local content = 5 * USM.MenuButtonSize + 4 * USM.MenuGap
+	check(USM.menuHeight(10) == content, "kisi menu: tinggi 10 tombol = 5 baris")
+	-- M24: tata letak HUD tidak saling tumpang pada ukuran desain.
+	do
+		local H = USM.Hud
+		local W, Hh = USM.DesignWidth, USM.DesignHeight
+		-- Review pemilik 2026-12-09: tengah layar hanya notifikasi; status di kolom kiri, aksi di kanan bawah.
+		local y, stacked = 0, true
+		for _, slot in USM.LeftOrder do
+			stacked = stacked and USM.leftY(slot) == y
+			y += USM.leftHeight(slot) + H.gap
+		end
+		check(
+			stacked and #USM.LeftOrder == 4 and USM.LeftOrder[1] == "card",
+			"HUD kiri: kartu, chip, pelacak, banner bertumpuk tanpa tumpang, kartu paling atas"
+		)
+		-- Pada lebar desain kolom kiri dan toast berbagi rentang X, jadi pemisahnya vertikal: wadah toast
+		-- (3 entri dalam toastHeight) selesai sebelum kolom kiri mulai.
+		check(
+			USM.toastY() + H.toastHeight + H.gap <= H.leftTopScale * Hh,
+			"HUD kiri: kolom status mulai di bawah wadah toast pada tinggi desain"
+		)
+		check(
+			H.leftTopScale >= 0.3 and H.leftTopScale * Hh + y - H.gap <= Hh - H.bottom,
+			"HUD kiri: mulai di sepertiga layar dan seluruh kolom muat pada tinggi desain (tinggi chat tidak diuji)"
+		)
+		check(
+			USM.toastY() == H.margin and USM.toastY() + H.toastHeight <= Hh - USM.floatBottom() - 60,
+			"HUD tengah: toast di atas, tidak turun ke teks melayang di atas hotbar"
+		)
+		check(USM.floatBottom() >= H.bottom + H.slot, "HUD: teks melayang mulai di atas hotbar")
+		local stack = USM.actionStackHeight(H.actionSlots)
+		check(
+			stack == 3 * H.actionHeight + 2 * H.gap and USM.actionStackHeight(0) == 0,
+			"tumpukan aksi: tinggi 3 tombol + 2 celah"
+		)
+		check(
+			USM.actionRight(false, 0.6) == H.margin
+				and USM.actionRight(true, 1) * 1 >= 170
+				and USM.actionRight(true, 0.5) * 0.5 >= 170
+				and USM.actionRight(true, 0 / 0) == USM.actionRight(true, 1),
+			"tumpukan aksi: tepi kanan; di sentuh >= 170 piksel layar untuk tombol lompat pada skala berapa pun"
+		)
+		-- Kisi menu terpusat vertikal: setelah menuFit, tepi bawahnya harus di atas tumpukan aksi.
+		for _, height in { Hh, 760, 560 } do
+			local fit = USM.menuFit(USM.menuAvailable(height), 10)
+			local menuBottom = height / 2 + USM.menuHeight(10) * fit / 2
+			check(
+				fit >= USM.MenuMinFit and menuBottom <= height - H.bottom - stack,
+				`kisi menu tidak menabrak tumpukan aksi pada tinggi {height}`
+			)
+		end
+		local hotbarRight = W / 2 + USM.hotbarWidth(10) / 2
+		check(
+			USM.actionBottom(false) == H.bottom and USM.actionBottom(true) >= H.bottom + H.slot,
+			"tumpukan aksi: di sentuh berada di atas hotbar (bisa bergeser ke atasnya)"
+		)
+		check(
+			hotbarRight <= W - USM.actionRight(false, 1) - 170,
+			"tumpukan aksi (lebar ~170) tidak menabrak hotbar pada lebar desain"
+		)
+		check(
+			USM.hotbarWidth(10) == 10 * H.slot + 9 * H.slotGap
+				and USM.hotbarWidth(10) <= W - 2 * (H.margin + USM.menuWidth()),
+			"HUD: hotbar 10 slot muat di antara kisi menu pada lebar desain"
+		)
+	end
 	check(
 		USM.menuFit(content + USM.MenuMargin, 10) == 1 and USM.menuFit(100, 10) == USM.MenuMinFit,
 		"menuFit: pas dan batas bawah"
@@ -7831,6 +9066,432 @@ do
 		"toko: tanda segar mencakup pedang terpilih"
 	)
 end
+
+------------------------------------------------------------------ M22: upgrade stasiun
+print("")
+print("M22 upgrade stasiun")
+local function testM22()
+	local UD = shared("Data/Upgrades")
+	local UM = shared("UpgradeMath")
+	local GM = shared("GardenMath")
+	local FM = shared("FurnaceMath")
+	local EM = shared("EggMath")
+	local WLd = shared("Data/WorldLayout")
+	local WMu = shared("WorldMath")
+	local Cfgu = shared("Config")
+	local FDu = shared("Data/Furnace")
+	local NDu = shared("Data/Nest")
+	local ISu = shared("InventorySanitize")
+
+	-- Integritas data: level 1 gratis, biaya dan tier naik, kapasitas tidak turun, tepat 5 level.
+	for _, kind in UD.Kinds do
+		local levels = UD.get(kind).levels
+		local ok = #levels == UD.MaxLevel and levels[1].cost == 0
+		for i = 2, #levels do
+			if
+				levels[i].cost <= levels[i - 1].cost
+				or levels[i].minTier < levels[i - 1].minTier
+				or levels[i].capacity < levels[i - 1].capacity
+				or levels[i].minTier < 1
+				or levels[i].minTier > 8
+			then
+				ok = false
+			end
+		end
+		check(
+			ok,
+			`upgrade {kind}: 5 level, level 1 gratis, biaya naik ketat, tier/kapasitas tidak turun`
+		)
+	end
+	check(
+		UD.get("garden").levels[5].capacity == Cfgu.PlotsPerIsland
+			and Cfgu.PlotsPerIsland == WMu.MaxPlots,
+		"petak level 5 = 16 = slot fisik per pulau = WorldMath.MaxPlots"
+	)
+	check(
+		UD.maxCapacity("furnace") == FDu.MaxSlots and UD.maxCapacity("altar") == NDu.HatchSlotsMax,
+		"kapasitas maksimum tungku/altar (level 5 + pass) = batas data (Furnace.MaxSlots, Nest.HatchSlotsMax)"
+	)
+	local altarOk = true
+	for i, lv in UD.get("altar").levels do
+		if i == 1 then
+			altarOk = altarOk and lv.shrine == nil
+		else
+			local sh = WLd.pilgrimRoad.shrines[i - 1]
+			altarOk = altarOk and sh ~= nil and lv.shrine == sh.id and lv.minTier == sh.minTier
+		end
+	end
+	check(altarOk, "altar level 2-5 memakai kuil 1-4 dan minTier sama dengan kuil")
+	check(
+		UD.get("furnace").levels[3].batch == 3
+			and UD.get("furnace").levels[5].batch == 5
+			and UD.get("furnace").levels[5].speed == 1.2
+			and UD.get("altar").levels[3].speed == 1.15
+			and UD.get("altar").levels[5].speed == 1.3,
+		"efek: tungku borongan 3/5 + 20% cepat, altar 15% / 30% cepat"
+	)
+	local noRobux = true
+	for _, kind in UD.Kinds do
+		for _, lv in UD.get(kind).levels do
+			if (lv :: any).robux ~= nil or (lv :: any).robloxId ~= nil then
+				noRobux = false
+			end
+		end
+	end
+	check(noRobux, "upgrade hanya dengan Spirit Stone (tanpa Robux)")
+
+	-- Level dan efek.
+	check(
+		UM.level({ tier = 1 }, "garden") == 1 and UM.level({ tier = 4 }, "garden") == 2,
+		"tanpa data upgrades: level setara kapasitas lama (tier >= 4 = level 2)"
+	)
+	check(
+		UM.level({ tier = 1, upgrades = { garden = 99 } }, "garden") == 5
+			and UM.level({ tier = 1, upgrades = { garden = 0 / 0 } }, "garden") == 1
+			and UM.level({ tier = 1, upgrades = { garden = -3 } }, "garden") == 1,
+		"level dijepit 1..5, NaN -> bawaan"
+	)
+	check(
+		UM.furnaceBatch({ tier = 4, upgrades = { furnace = 3 } }) == 3
+			and UM.furnaceBatch({ tier = 4, upgrades = { furnace = 2 } }) == 1
+			and UM.speed({ tier = 7, upgrades = { altar = 5 } }, "altar") == 1.3
+			and UM.speed({ tier = 7, upgrades = { altar = 1 } }, "altar") == 1,
+		"borongan dan kecepatan dari level"
+	)
+
+	-- check / purchase: tiap alasan, urutan, dan efek.
+	local function mk(tier: number, stones: number, ups: any)
+		return {
+			tier = tier,
+			spiritStones = stones,
+			upgrades = ups or { garden = 1, furnace = 1, altar = 1 },
+		}
+	end
+	local d = mk(3, 100, nil)
+	local ok1, why1 = UM.purchase(d, "garden")
+	check(
+		not ok1 and why1 == "not_enough_stones" and d.spiritStones == 100 and d.upgrades.garden == 1,
+		"Stone 100 < biaya 400: ditolak, Stone dan level tidak berubah"
+	)
+	d = mk(1, 999, nil)
+	local ok2, why2 = UM.purchase(d, "garden")
+	check(
+		not ok2 and why2 == "tier_too_low" and d.spiritStones == 999 and d.upgrades.garden == 1,
+		"tier kurang: ditolak, Stone dan level tidak berubah"
+	)
+	d = mk(2, 399, nil)
+	local ok3, why3 = UM.purchase(d, "garden")
+	check(
+		not ok3 and why3 == "not_enough_stones" and d.spiritStones == 399,
+		"Stone kurang 1: ditolak"
+	)
+	d = mk(2, 400, nil)
+	local ok4, why4, lv4 = UM.purchase(d, "garden")
+	check(
+		ok4 and why4 == nil and lv4 == 2 and d.spiritStones == 0 and d.upgrades.garden == 2,
+		"Stone pas: level naik, Stone terpotong biaya"
+	)
+	check(GM.plotCapacity(UM.level(d, "garden")) == 6, "petak level 2 = 6 petak")
+	local ok5, why5 = UM.purchase(mk(8, 1e9, { garden = 5, furnace = 1, altar = 1 }), "garden")
+	check(not ok5 and why5 == "max_level", "level maksimum: ditolak")
+	local ok6, why6 = UM.purchase(mk(8, 1e9, nil), "bogus" :: any)
+	check(not ok6 and why6 == "bad_kind", "jenis tidak dikenal: ditolak")
+	local ok7, why7 = UM.purchase(mk(8, 1e9, nil), 5 :: any)
+	check(not ok7 and why7 == "bad_kind", "jenis bukan string: ditolak")
+	d = mk(3, 1e9, nil)
+	local ok8, why8 = UM.purchase(d, "altar", nil)
+	check(
+		not ok8 and why8 == "wrong_shrine" and d.upgrades.altar == 1,
+		"altar tanpa dekat kuil: ditolak"
+	)
+	local ok9, why9 = UM.purchase(d, "altar", 2)
+	check(not ok9 and why9 == "wrong_shrine", "altar di kuil yang salah: ditolak")
+	local ok10, _, lv10 = UM.purchase(d, "altar", 1)
+	check(
+		ok10 and lv10 == 2 and EM.hatchSlots(UM.level(d, "altar")) == 2,
+		"altar di kuil 1: level 2 = 2 slot tetas"
+	)
+	local ok11, why11 = UM.purchase(d, "altar", 2)
+	check(not ok11 and why11 == "tier_too_low", "altar L3 butuh tier 4 walau di kuil 2")
+	d.tier = 4
+	local ok12, _, lv12 = UM.purchase(d, "altar", 2)
+	check(
+		ok12 and lv12 == 3 and UM.speed(d, "altar") == 1.15,
+		"altar L3 di kuil 2 + tier 4: 15% lebih cepat"
+	)
+	-- Tiap pembelian hanya menyentuh satu stasiun.
+	check(
+		d.upgrades.garden == 1 and d.upgrades.furnace == 1,
+		"pembelian altar tidak mengubah stasiun lain"
+	)
+	-- Stone NaN tidak lolos.
+	local ok13, why13 = UM.purchase(mk(8, 0 / 0, nil), "garden")
+	check(not ok13 and why13 == "not_enough_stones", "Stone NaN: ditolak")
+	-- Tanpa tabel upgrades (profil mentah): pembelian membuatnya dari level lama.
+	local raw = { tier = 4, spiritStones = 1e6 }
+	local okr = UM.purchase(raw, "furnace")
+	check(
+		okr and raw.upgrades.furnace == 3 and raw.upgrades.garden == 2,
+		"tanpa tabel upgrades: dibuat dari level setara kapasitas lama lalu naik"
+	)
+
+	-- Migrasi v1 -> v2: kapasitas sesudah >= sebelum untuk semua tier dan pass; idempoten.
+	local function oldPlots(tier: number, pass: boolean)
+		return math.min(4 + ((tier >= 4 or pass) and 2 or 0), 6)
+	end
+	local function oldFurnace(tier: number, pass: boolean)
+		if tier < 2 then
+			return 0
+		end
+		return 1 + ((tier >= 4 or pass) and 1 or 0)
+	end
+	local function oldHatch(tier: number, pass: boolean)
+		return 1 + ((tier >= 4 or pass) and 1 or 0)
+	end
+	local migrated = true
+	for tier = 1, 8 do
+		for _, pass in { false, true } do
+			local lv = UM.legacyLevels(tier)
+			local again = UM.legacyLevels(tier)
+			if
+				GM.plotCapacity(lv.garden, pass) < oldPlots(tier, pass)
+				or FM.slotCapacity(tier, lv.furnace, pass) < oldFurnace(tier, pass)
+				or EM.hatchSlots(lv.altar, pass) < oldHatch(tier, pass)
+				or again.garden ~= lv.garden
+				or again.furnace ~= lv.furnace
+				or again.altar ~= lv.altar
+			then
+				migrated = false
+			end
+		end
+	end
+	check(
+		migrated,
+		"legacyLevels: kapasitas sesudah >= sebelum (tier 1-8, dengan/tanpa pass); fungsi murni, hasil sama bila diulang"
+	)
+	local initSrc = fs.readFile("src/server/PlayerData/init.luau")
+	local tmplSrc = fs.readFile("src/server/PlayerData/Template.luau")
+	check(
+		string.find(initSrc, "data.dataVersion < 2", 1, true) ~= nil
+			and string.find(initSrc, "UpgradeMath.legacyLevels(data.tier)", 1, true) ~= nil
+			and string.find(tmplSrc, "dataVersion = 2", 1, true) ~= nil
+			and string.find(
+					tmplSrc,
+					"upgrades = { garden = 1, furnace = 1, altar = 1 }",
+					1,
+					true
+				)
+				~= nil,
+		"sumber memuat: dataVersion 2 + migrasi legacyLevels + Template default level 1 (hanya cek teks)"
+	)
+
+	-- Sanitasi: level rusak dijepit; kunci slot sampai batas baru.
+	local dirtyU =
+		{ tier = 5, upgrades = { garden = 7.8, furnace = "x", altar = -2 }, spiritStones = 1 }
+	local repsU = ISu.repair(dirtyU)
+	check(
+		dirtyU.upgrades.garden == 5
+			and dirtyU.upgrades.furnace == 2
+			and dirtyU.upgrades.altar == 1
+			and #repsU >= 3,
+		"sanitasi upgrades: angka dijepit 1..5, bukan angka -> level setara kapasitas lama (tier >= 4 = 2)"
+	)
+	local dirtyU2 = { tier = 1, upgrades = "rusak", spiritStones = 1 }
+	ISu.repair(dirtyU2)
+	check(
+		type(dirtyU2.upgrades) == "table" and dirtyU2.upgrades.garden == 1,
+		"sanitasi upgrades: bukan tabel -> level bawaan"
+	)
+	local plotsU = { tier = 1, spiritStones = 1, plots = {} }
+	plotsU.plots["16"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 }
+	plotsU.plots["17"] = { herbId = "moonleaf", plantedAt = 1, readyAt = 2, sizeId = 3 }
+	ISu.repair(plotsU)
+	check(
+		plotsU.plots["16"] ~= nil and plotsU.plots["17"] == nil,
+		"sanitasi petak: slot 16 sah, 17 dibuang"
+	)
+
+	-- Borongan tungku (level 3: 3 herbal sejenis per slot; level 5: 5). Waktu x jumlah, Qi per jam tetap.
+	local FAu = shared("FurnaceActions")
+	local key = "moonleaf|3|none"
+	local function furn(level: number, herbs: number)
+		return {
+			tier = 5,
+			level = 1,
+			qi = 0,
+			upgrades = { garden = 1, furnace = level, altar = 1 },
+			herbs = { [key] = herbs },
+			pills = {},
+			furnace = {},
+		}
+	end
+	local f1 = furn(3, 5)
+	local okb, whyb = FAu.brewQi(f1, 1, key, 1000, 1, 3)
+	local brewed = f1.furnace["1"]
+	check(
+		okb and whyb == nil and f1.herbs[key] == 2 and brewed.count == 3,
+		"borongan 3: 3 herbal terpakai, brew.count = 3"
+	)
+	check(
+		brewed.readyAt - brewed.startedAt == FM.brewSeconds("moonleaf", 3, 1, 3)
+			and brewed.readyAt - brewed.startedAt == FM.brewSeconds("moonleaf", 3, 1, 1) * 3,
+		"borongan 3: waktu seduh = 3 x satu herbal (tanpa Qi/jam tambahan)"
+	)
+	check(FAu.collect(f1, 1, 1000) == nil, "borongan: belum siap di awal")
+	check(
+		FAu.collect(f1, 1, brewed.readyAt) == brewed.output
+			and f1.pills[brewed.output] == 3
+			and f1.furnace["1"] == nil,
+		"borongan: hasil 3 pil Qi sejenis saat siap, slot kosong"
+	)
+	local f2 = furn(3, 5)
+	local okc, whyc = FAu.brewQi(f2, 1, key, 1000, 1, 4)
+	check(
+		not okc and whyc == "bad_count" and f2.herbs[key] == 5 and next(f2.furnace) == nil,
+		"borongan 4 di level 3 (batas 3): bad_count, herbal utuh"
+	)
+	for _, bad in { 0, -1, 1.5, 0 / 0, math.huge, "3" } do
+		local fb = furn(5, 9)
+		local okd, whyd = FAu.brewQi(fb, 1, key, 1000, 1, bad :: any)
+		check(
+			not okd and whyd == "bad_count" and fb.herbs[key] == 9 and next(fb.furnace) == nil,
+			`borongan count {tostring(bad)}: bad_count, tak ada yang terpakai`
+		)
+	end
+	local f3 = furn(2, 9)
+	local oke, whye = FAu.brewQi(f3, 1, key, 1000, 1, 2)
+	check(
+		not oke and whye == "bad_count" and f3.herbs[key] == 9,
+		"level 2 tidak punya borongan: count 2 ditolak"
+	)
+	local f4 = furn(5, 2)
+	local okf, whyf = FAu.brewQi(f4, 1, key, 1000, 1, 5)
+	check(
+		not okf and whyf == "no_herb" and f4.herbs[key] == 2,
+		"borongan 5 dengan 2 herbal: no_herb, herbal utuh"
+	)
+	local okg = FAu.brewQi(furn(5, 9), 1, key, 1000, 1, 5)
+	check(okg, "borongan 5 di level 5 berhasil")
+	local f5 = furn(1, 3)
+	FAu.brewQi(f5, 1, key, 1000, 1, nil)
+	check(
+		f5.herbs[key] == 2 and f5.furnace["1"].count == nil,
+		"tanpa count: 1 herbal, brew.count = nil (profil lama sah)"
+	)
+	local f6 = furn(5, 9)
+	FAu.brewQi(f6, 1, key, 1000, 1.2, 5)
+	check(
+		f6.furnace["1"].readyAt - 1000 < FM.brewSeconds("moonleaf", 3, 1, 5),
+		"tungku level 5: kecepatan 1,2 memperpendek borongan"
+	)
+	local furnaceSrc = fs.readFile("src/server/Furnace.luau")
+	check(
+		string.find(furnaceSrc, 'UpgradeMath.speed(data, "furnace")', 1, true) ~= nil
+			and string.find(
+					fs.readFile("src/server/Hatch.luau"),
+					'UpgradeMath.speed(data, "altar")',
+					1,
+					true
+				)
+				~= nil,
+		"sumber memuat: kecepatan upgrade tungku dan altar dipakai saat seduh/tetas (hanya cek teks)"
+	)
+	local egg = { beastId = "spirit_chicken", rarity = 1, sizeId = 3 }
+	check(
+		EM.hatchSeconds(egg, 1.3) < EM.hatchSeconds(egg, 1)
+			and EM.hatchSeconds(egg, 1.3) >= math.floor(EM.hatchSeconds(egg, 1) / 1.3),
+		"altar level 5: tetas 30% lebih cepat"
+	)
+	-- Sanitasi seduhan borongan.
+	local sb = {
+		tier = 5,
+		spiritStones = 1,
+		furnace = {
+			["1"] = { kind = "qi", startedAt = 1, readyAt = 5, output = "qi|20", count = 3 },
+			["2"] = { kind = "qi", startedAt = 1, readyAt = 5, output = "qi|20", count = 9 },
+			["3"] = {
+				kind = "breakthrough",
+				startedAt = 1,
+				readyAt = 5,
+				output = "breakthrough",
+				count = 2,
+			},
+			["4"] = { kind = "qi", startedAt = 1, readyAt = 5, output = "qi|20", count = 1.5 },
+		},
+	}
+	ISu.repair(sb)
+	check(
+		sb.furnace["1"] ~= nil
+			and sb.furnace["2"] == nil
+			and sb.furnace["3"] == nil
+			and sb.furnace["4"] == nil,
+		"sanitasi seduhan: count 2..5 untuk pil Qi sah; 9, pecahan, atau pada Pil Terobosan dibuang"
+	)
+
+	-- FinishTimer (Robux) ditolak untuk seduhan borongan: satu pembelian tidak boleh menghasilkan sampai 5 pil.
+	local PMu = shared("ProductMath")
+	local function robuxData()
+		return {
+			tier = 5,
+			spiritStones = 0,
+			plots = {},
+			hatchery = {},
+			breakthroughReadyAt = 0,
+			monetization = PMu.newState(),
+			upgrades = { garden = 1, furnace = 5, altar = 1 },
+			furnace = {
+				["1"] = { kind = "qi", startedAt = 0, readyAt = 5000, output = "qi|20", count = 5 },
+				["2"] = { kind = "qi", startedAt = 0, readyAt = 3000, output = "qi|20" },
+			},
+		}
+	end
+	local rd = robuxData()
+	local okx, whyx = PMu.canGrant(rd, "FinishTimer", { kind = "furnace", slot = 1 }, 100)
+	check(
+		not okx and whyx == "batch_brew",
+		"FinishTimer pada seduhan borongan: ditolak (batch_brew)"
+	)
+	local oky = PMu.canGrant(rd, "FinishTimer", { kind = "furnace", slot = 2 }, 100)
+	check(oky, "FinishTimer pada seduhan biasa tetap sah")
+	local timersX = PMu.runningTimers(rd, 100)
+	check(#timersX == 1 and timersX[1].slot == "2", "runningTimers tidak memuat seduhan borongan")
+	PMu.grant(rd, "FinishAllTimers", nil, 100)
+	check(
+		rd.furnace["1"].readyAt == 5000 and rd.furnace["2"].readyAt == 100,
+		"FinishAllTimers melewati seduhan borongan, menyelesaikan yang biasa"
+	)
+	local rd2 = robuxData()
+	rd2.furnace["2"] = nil
+	check(
+		not PMu.canGrant(rd2, "FinishAllTimers", nil, 100)
+			and not PMu.canGrant(rd2, "FinishTimer", nil, 100),
+		"hanya seduhan borongan berjalan: tidak ada timer untuk dibeli (Robux tidak terbuang)"
+	)
+	local okz = PMu.canGrant(rd2, "FinishTimer", { kind = "furnace", slot = 1 }, 6000)
+	check(not okz, "seduhan borongan yang sudah selesai: tidak ada timer")
+
+	-- Remote dan modul server terdaftar (kontrak tidak boleh hilang diam-diam).
+	check(
+		string.find(fs.readFile("src/shared/Remotes.luau"), '"StationUpgrade"', 1, true) ~= nil
+			and string.find(
+					fs.readFile("src/server/Main.server.luau"),
+					"Upgrades.start()",
+					1,
+					true
+				)
+				~= nil,
+		"sumber memuat: StationUpgrade di Remotes dan Upgrades.start di Main.server (hanya cek teks)"
+	)
+	local srvSrc = fs.readFile("src/server/Upgrades.luau")
+	check(
+		string.find(srvSrc, "Limiter.consume", 1, true) ~= nil
+			and string.find(srvSrc, "UpgradeMath.purchase", 1, true) ~= nil
+			and string.find(srvSrc, "World.isNear", 1, true) ~= nil
+			and string.find(srvSrc, "too_far", 1, true) ~= nil,
+		"sumber memuat: Upgrades server memakai laju + jarak + purchase murni (hanya cek teks)"
+	)
+end
+testM22()
 
 print("")
 if failures > 0 then

@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Data = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Data")
+local Assets = require(Data:WaitForChild("Assets"))
 local Herbs = require(Data:WaitForChild("Herbs"))
 local Rarities = require(Data:WaitForChild("Rarities"))
 local UiScaleMath = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiScaleMath"))
@@ -72,6 +73,18 @@ UiKit.Font = {
 	black = Enum.Font.GothamBlack,
 }
 UiKit.StrokeTransparency = 0.85
+-- Jarak baku (M24): pakai ini, bukan angka tulis tangan, untuk padding dan sela antar-elemen.
+UiKit.Space = { xs = 4, sm = 8, md = 12, lg = 16 }
+
+-- Layar sentuh tanpa papan ketik (ponsel/tablet): petunjuk tombol keyboard disembunyikan.
+function UiKit.isTouch(): boolean
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
+
+-- Petunjuk tombol keyboard, mis. keyHint("Meditate", "M") = "Meditate (M)"; di layar sentuh hanya namanya.
+function UiKit.keyHint(text: string, key: string): string
+	return if UiKit.isTouch() then text else `{text} ({key})`
+end
 
 -- Alias lama (M3-M15) agar modul yang belum dirombak tetap jalan.
 UiKit.PANEL_BG = UiKit.Theme.bg
@@ -141,6 +154,273 @@ local function pressFeedback(button: GuiButton)
 	end)
 end
 
+-- Komponen M24 ---------------------------------------------------------------------------------
+
+-- Dialog konfirmasi yang sedang terbuka (paling banyak satu). Ditutup oleh hide/show/closeAll.
+local activeDialog: Instance? = nil
+local function closeDialog()
+	local dialog = activeDialog
+	if dialog == nil then
+		return
+	end
+	activeDialog = nil
+	local selected = GuiService.SelectedObject
+	if selected and selected:IsDescendantOf(dialog) then
+		GuiService.SelectedObject = nil
+	end
+	dialog:Destroy()
+end
+
+-- Ikon dari Data/Assets. Bila gambar belum diunggah (id kosong) memakai teks pengganti, sehingga tata
+-- letak sama sebelum dan sesudah unggah. Mengembalikan ImageLabel atau TextLabel berukuran `size`.
+function UiKit.icon(
+	parent: Instance,
+	name: string,
+	fallback: string,
+	size: number,
+	color: Color3,
+	props: { [string]: any }?
+): GuiObject
+	local image = Assets.icon(name)
+	local base: { [string]: any } = {
+		Name = "Icon",
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+	}
+	if props then
+		for key, value in props do
+			base[key] = value
+		end
+	end
+	if image ~= "" then
+		base.Image = image
+		base.ImageColor3 = color
+		base.ScaleType = Enum.ScaleType.Fit
+		return create("ImageLabel", base, parent)
+	end
+	base.Font = UiKit.Font.black
+	base.TextScaled = true
+	base.TextColor3 = color
+	base.Text = fallback
+	local label = create("TextLabel", base, parent)
+	create("UITextSizeConstraint", { MaxTextSize = math.max(8, math.floor(size * 0.6)) }, label)
+	return label
+end
+
+export type ProgressBar = {
+	frame: Frame,
+	fill: Frame,
+	set: (fraction: number, animate: boolean?) -> (),
+}
+
+-- Bar progres: jalur + isi. set(f) naik dengan tween, turun langsung (ganti level tidak terlihat "mundur").
+function UiKit.progressBar(parent: Instance, props: { [string]: any }, color: Color3): ProgressBar
+	local base: { [string]: any } = { BackgroundColor3 = Theme.track, BorderSizePixel = 0 }
+	for key, value in props do
+		base[key] = value
+	end
+	local frame = create("Frame", base, parent)
+	corner(frame, UiKit.Radius.chip)
+	local fill = create("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = color,
+		BorderSizePixel = 0,
+	}, frame)
+	corner(fill, UiKit.Radius.chip)
+	sheen(fill, 0.25)
+	local function set(fraction: number, animate: boolean?)
+		local target = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
+		if animate == false or target.X.Scale < fill.Size.X.Scale then
+			fill.Size = target
+		else
+			TweenService:Create(fill, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Size = target })
+				:Play()
+		end
+	end
+	return { frame = frame, fill = fill, set = set }
+end
+
+-- Denyut singkat (membesar lalu kembali): angka mata uang berubah, hadiah siap, dsb.
+function UiKit.pop(target: GuiObject)
+	local scale = target:FindFirstChild("PopPulse")
+	if not (scale and scale:IsA("UIScale")) then
+		scale = create("UIScale", { Name = "PopPulse", Scale = 1 }, target)
+	end
+	local pulse = scale :: UIScale
+	pulse.Scale = 1.18
+	TweenService:Create(
+		pulse,
+		TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Scale = 1 }
+	):Play()
+end
+
+-- Lencana angka di pojok kanan atas (hadiah siap klaim, dsb.). count <= 0 menyembunyikannya.
+function UiKit.setBadge(target: GuiObject, count: number)
+	local badge = target:FindFirstChild("Badge")
+	if count <= 0 then
+		if badge and badge:IsA("GuiObject") then
+			badge.Visible = false
+		end
+		return
+	end
+	if not (badge and badge:IsA("TextLabel")) then
+		badge = create("TextLabel", {
+			Name = "Badge",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 5, 0, -5),
+			Size = UDim2.fromOffset(20, 20),
+			BackgroundColor3 = Theme.danger,
+			Font = UiKit.Font.title,
+			TextSize = 11,
+			TextColor3 = Theme.text,
+			ZIndex = target.ZIndex + 3,
+		}, target)
+		corner(badge :: Instance, UiKit.Radius.chip)
+		stroke(badge :: Instance, Theme.bg, 0, 2)
+	end
+	local label = badge :: TextLabel
+	local text = if count > 9 then "9+" else tostring(count)
+	if not label.Visible or label.Text ~= text then
+		label.Text = text
+		label.Visible = true
+		UiKit.pop(label)
+	end
+end
+
+-- Tombol aksi HUD (Meditate, Harvest, Fly): ikon + teks, lebar mengikuti isi, umpan balik tekan + suara.
+function UiKit.actionButton(
+	parent: Instance,
+	name: string,
+	iconName: string,
+	text: string,
+	color: Color3,
+	order: number,
+	height: number
+): (TextButton, TextLabel)
+	local b = create("TextButton", {
+		Name = name,
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(0, height),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundColor3 = color,
+		Text = "",
+	}, parent)
+	corner(b, UiKit.Radius.card)
+	sheen(b, 0.2)
+	stroke(b, Theme.stroke, 0.7, 1.5)
+	create("UIPadding", {
+		PaddingLeft = UDim.new(0, UiKit.Space.md),
+		PaddingRight = UDim.new(0, UiKit.Space.md),
+	}, b)
+	create("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, UiKit.Space.sm),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, b)
+	if Assets.icon(iconName) ~= "" then
+		UiKit.icon(b, iconName, "", height - 22, Theme.text, { LayoutOrder = 1 })
+	end
+	local label = create("TextLabel", {
+		Name = "Label",
+		LayoutOrder = 2,
+		Size = UDim2.fromOffset(0, height),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		Font = UiKit.Font.title,
+		TextSize = 14,
+		TextColor3 = Theme.text,
+		Text = text,
+	}, b)
+	pressFeedback(b)
+	return b, label
+end
+
+-- Dialog konfirmasi modal untuk aksi yang tidak bisa dibatalkan (jual semua, makan semua).
+function UiKit.confirm(
+	gui: ScreenGui,
+	title: string,
+	message: string,
+	confirmText: string,
+	onConfirm: () -> ()
+)
+	closeDialog()
+	local shade = create("TextButton", {
+		Selectable = false,
+		Name = "ConfirmDialog",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		AutoButtonColor = false,
+		Text = "",
+		ZIndex = 40,
+	}, gui)
+	local box = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.fromOffset(360, 170),
+		BackgroundColor3 = Theme.bg,
+		BorderSizePixel = 0,
+		ZIndex = 41,
+	}, shade)
+	corner(box, UiKit.Radius.card)
+	stroke(box, Theme.stroke, 0.7, 1)
+	create("TextLabel", {
+		Position = UDim2.fromOffset(UiKit.Space.lg, UiKit.Space.md),
+		Size = UDim2.new(1, -2 * UiKit.Space.lg, 0, 26),
+		BackgroundTransparency = 1,
+		Font = UiKit.Font.title,
+		TextSize = 18,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Theme.text,
+		Text = title,
+		ZIndex = 42,
+	}, box)
+	create("TextLabel", {
+		Position = UDim2.fromOffset(UiKit.Space.lg, 44),
+		Size = UDim2.new(1, -2 * UiKit.Space.lg, 0, 60),
+		BackgroundTransparency = 1,
+		Font = UiKit.Font.body,
+		TextSize = 14,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Theme.muted,
+		Text = message,
+		ZIndex = 42,
+	}, box)
+	activeDialog = shade
+	local close = closeDialog
+	local cancel = UiKit.button(
+		box,
+		"Cancel",
+		UDim2.new(0, UiKit.Space.lg, 1, -52),
+		UDim2.new(0.5, -UiKit.Space.lg - UiKit.Space.xs, 0, 38),
+		Theme.card,
+		true,
+		close
+	)
+	cancel.ZIndex = 42
+	local ok = UiKit.button(
+		box,
+		confirmText,
+		UDim2.new(0.5, UiKit.Space.xs, 1, -52),
+		UDim2.new(0.5, -UiKit.Space.lg - UiKit.Space.xs, 0, 38),
+		Theme.danger,
+		true,
+		function()
+			close()
+			onConfirm()
+		end
+	)
+	ok.ZIndex = 42
+	if UserInputService:GetLastInputType().Name:sub(1, 7) == "Gamepad" then
+		GuiService.SelectedObject = cancel
+	end
+end
+
 -- Panel ----------------------------------------------------------------------------------------
 
 local function usingGamepad(): boolean
@@ -162,6 +442,7 @@ local function focusFirst(container: Instance)
 end
 
 function UiKit.hide(frame: Frame)
+	closeDialog() -- dialog konfirmasi tidak boleh tertinggal tanpa panelnya
 	frame.Visible = false
 	local selected = GuiService.SelectedObject
 	if selected and selected:IsDescendantOf(frame) then
@@ -173,11 +454,13 @@ function UiKit.closeAll()
 	for _, panel in panels do
 		panel.Visible = false
 	end
+	closeDialog()
 	GuiService.SelectedObject = nil
 end
 
 -- Menampilkan satu panel (menutup panel lain) dengan animasi muncul singkat.
 function UiKit.show(frame: Frame)
+	closeDialog()
 	for _, panel in panels do
 		if panel ~= frame then
 			panel.Visible = false
@@ -455,7 +738,13 @@ function UiKit.button(
 end
 
 -- Chip bulat (ikon teks + nilai), mis. Spirit Stone di kiri atas.
-function UiKit.chip(parent: Instance, icon: string, color: Color3, position: UDim2): TextLabel
+function UiKit.chip(
+	parent: Instance,
+	icon: string,
+	color: Color3,
+	position: UDim2,
+	iconName: string?
+): TextLabel
 	local chip = create("Frame", {
 		Position = position,
 		Size = UDim2.fromOffset(170, 34),
@@ -465,16 +754,10 @@ function UiKit.chip(parent: Instance, icon: string, color: Color3, position: UDi
 	}, parent)
 	corner(chip, UiKit.Radius.chip)
 	stroke(chip)
-	create("TextLabel", {
-		Position = UDim2.fromOffset(10, 0),
-		Size = UDim2.fromOffset(22, 34),
-		BackgroundTransparency = 1,
-		Font = UiKit.Font.black,
-		TextSize = 16,
-		TextColor3 = color,
-		Text = icon,
+	UiKit.icon(chip, iconName or "stone", icon, 22, color, {
+		Position = UDim2.fromOffset(9, 6),
 		ZIndex = 2,
-	}, chip)
+	})
 	return create("TextLabel", {
 		Position = UDim2.fromOffset(36, 0),
 		Size = UDim2.new(1, -46, 1, 0),
@@ -488,42 +771,64 @@ function UiKit.chip(parent: Instance, icon: string, color: Color3, position: UDi
 	}, chip)
 end
 
--- Kolom menu di tepi kanan (dibuat sekali per ScreenGui): tombol panel bertumpuk, tanpa celah
--- bila ada yang disembunyikan (UIListLayout).
+-- Kisi menu di tepi kanan (dibuat sekali per ScreenGui, M24): dua kolom tombol berikon, tanpa celah
+-- bila ada yang disembunyikan (UIGridLayout melewati tombol tak tampak).
+local MENU_ICONS: { [string]: string } = {
+	Bag = "bag",
+	Quests = "quests",
+	Store = "store",
+	Ranking = "ranking",
+	Realm = "realm",
+	Season = "season",
+	Elder = "elder",
+	Train = "train",
+	Album = "album",
+	Settings = "settings",
+}
+
 local function menuColumn(gui: ScreenGui): Frame
 	local existing = gui:FindFirstChild("MenuColumn")
 	if existing and existing:IsA("Frame") then
 		return existing
 	end
 	menuGui = gui
+	local cell = UiScaleMath.MenuButtonSize
 	local column = create("Frame", {
 		Name = "MenuColumn",
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(64, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.new(1, -UiScaleMath.Hud.margin, 0.5, 0),
+		Size = UDim2.fromOffset(UiScaleMath.menuWidth(), 0),
 		BackgroundTransparency = 1,
 		ZIndex = 4,
 	}, gui)
-	create("UIListLayout", {
-		Padding = UDim.new(0, UiScaleMath.MenuGap),
+	create("UIGridLayout", {
+		CellSize = UDim2.fromOffset(cell, cell),
+		CellPadding = UDim2.fromOffset(UiScaleMath.MenuGap, UiScaleMath.MenuGap),
+		FillDirectionMaxCells = UiScaleMath.MenuColumns,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		HorizontalAlignment = Enum.HorizontalAlignment.Right,
 	}, column)
-	-- Layar pendek (ponsel landscape): kolom mengecil agar semua tombol menu tetap terlihat.
+	-- Layar pendek (ponsel landscape): kisi mengecil agar semua tombol menu tetap terlihat.
 	local fit = create("UIScale", { Name = "FitScale" }, column)
 	local function refit()
 		local responsive = gui:FindFirstChild("ResponsiveScale")
 		local outer = if responsive and responsive:IsA("UIScale") then responsive.Scale else 1
 		local count = 0
 		for _, child in column:GetChildren() do
-			if child:IsA("GuiButton") then
+			if child:IsA("GuiButton") and child.Visible then
 				count += 1
 			end
 		end
-		fit.Scale = UiScaleMath.menuFit(gui.AbsoluteSize.Y / outer, count)
+		column.Size = UDim2.fromOffset(UiScaleMath.menuWidth(), UiScaleMath.menuHeight(count))
+		fit.Scale =
+			UiScaleMath.menuFit(UiScaleMath.menuAvailable(gui.AbsoluteSize.Y / outer), count)
 	end
-	column.ChildAdded:Connect(refit)
+	column.ChildAdded:Connect(function(child)
+		if child:IsA("GuiButton") then
+			child:GetPropertyChangedSignal("Visible"):Connect(refit)
+		end
+		refit()
+	end)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
 	local function watchScale(child: Instance)
 		if child.Name == "ResponsiveScale" and child:IsA("UIScale") then
@@ -538,7 +843,8 @@ local function menuColumn(gui: ScreenGui): Frame
 	return column
 end
 
--- Tombol menu 60x60: nama panel, petunjuk tombol, pita warna. Pemanggil menyambung Activated.
+-- Tombol menu: ikon (atau nama panel bila ikon belum diunggah), nama kecil, petunjuk tombol (bukan di
+-- layar sentuh), pita warna. Pemanggil menyambung Activated; lencana lewat UiKit.setBadge.
 function UiKit.menuButton(
 	gui: ScreenGui,
 	name: string,
@@ -549,7 +855,6 @@ function UiKit.menuButton(
 	local b = create("TextButton", {
 		Name = name,
 		LayoutOrder = order,
-		Size = UDim2.fromOffset(60, 60),
 		BackgroundColor3 = Theme.card,
 		BackgroundTransparency = 0.1,
 		Text = "",
@@ -559,35 +864,48 @@ function UiKit.menuButton(
 	stroke(b)
 	sheen(b, 0.12)
 	local band = create("Frame", {
-		Position = UDim2.fromOffset(8, 7),
-		Size = UDim2.new(1, -16, 0, 4),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -4),
+		Size = UDim2.new(1, -20, 0, 3),
 		BackgroundColor3 = color,
 		BorderSizePixel = 0,
 		ZIndex = 5,
 	}, b)
 	corner(band, UiKit.Radius.chip)
+	local iconName = MENU_ICONS[name]
+	local hasIcon = iconName ~= nil and Assets.icon(iconName) ~= ""
+	if hasIcon then
+		UiKit.icon(b, iconName, "", 28, color, {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 6),
+			ZIndex = 5,
+		})
+	end
 	create("TextLabel", {
-		Position = UDim2.fromOffset(2, 14),
-		Size = UDim2.new(1, -4, 0, 30),
+		Position = if hasIcon then UDim2.fromOffset(2, 35) else UDim2.fromOffset(2, 12),
+		Size = if hasIcon then UDim2.new(1, -4, 0, 14) else UDim2.new(1, -4, 0, 30),
 		BackgroundTransparency = 1,
 		Font = UiKit.Font.title,
-		TextSize = 12,
+		TextSize = if hasIcon then 10 else 12,
 		TextWrapped = true,
 		TextColor3 = Theme.text,
 		Text = name,
 		ZIndex = 5,
 	}, b)
-	create("TextLabel", {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -5),
-		Size = UDim2.fromOffset(40, 12),
-		BackgroundTransparency = 1,
-		Font = UiKit.Font.small,
-		TextSize = 10,
-		TextColor3 = Theme.muted,
-		Text = key,
-		ZIndex = 5,
-	}, b)
+	if not UiKit.isTouch() then
+		create("TextLabel", {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -5, 0, 3),
+			Size = UDim2.fromOffset(14, 12),
+			BackgroundTransparency = 1,
+			Font = UiKit.Font.small,
+			TextSize = 10,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = Theme.muted,
+			Text = key,
+			ZIndex = 5,
+		}, b)
+	end
 	pressFeedback(b)
 	return b
 end

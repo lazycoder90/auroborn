@@ -5,8 +5,7 @@
 local Furnace = {}
 
 Furnace.UnlockTier = 2 -- tungku terbuka di Qi Gathering
-Furnace.ExtraSlotTier = 4 -- slot kedua di Golden Core
-Furnace.MaxSlots = 2
+Furnace.MaxSlots = 4 -- level 5 (3 slot) + bonus game pass; kapasitas nyata dari Data/Upgrades
 
 -- Waktu seduh pil Qi = growSeconds x faktor x size.timeMult. Faktor 0,6 membuat satu slot menghasilkan
 -- Qi/jam yang mendekati target tingkat tempat kelangkaan herbal itu relevan (lihat uji pacing).

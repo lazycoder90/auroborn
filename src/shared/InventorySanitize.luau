@@ -23,6 +23,8 @@ local SeasonMath = require(script.Parent.SeasonMath)
 local TrainingData = require(script.Parent.Data.Training)
 local CodesMath = require(script.Parent.CodesMath)
 local SettingsMath = require(script.Parent.SettingsMath)
+local UpgradeMath = require(script.Parent.UpgradeMath)
+local Upgrades = require(script.Parent.Data.Upgrades)
 local TrainingMath = require(script.Parent.TrainingMath)
 local SecretRealms = require(script.Parent.Data.SecretRealms)
 local Furnace = require(script.Parent.Data.Furnace)
@@ -104,7 +106,25 @@ local function validBrew(brew: any): boolean
 		end
 	end
 	local info = FurnaceMath.parsePillKey(brew.output)
-	return info ~= nil and info.kind == brew.kind
+	if info == nil or info.kind ~= brew.kind then
+		return false
+	end
+	-- Borongan (M22): count hanya untuk pil Qi, bilangan bulat 2..batas tertinggi tungku.
+	local count = brew.count
+	if count ~= nil then
+		local levels = Upgrades.get("furnace").levels
+		local maxBatch = levels[#levels].batch or 1
+		if
+			brew.kind ~= "qi"
+			or type(count) ~= "number"
+			or count ~= math.floor(count)
+			or count < 2
+			or count > maxBatch
+		then
+			return false
+		end
+	end
+	return true
 end
 
 -- Memperbaiki `data` di tempat. Mengembalikan daftar perbaikan (kosong bila data sudah bersih).
@@ -163,6 +183,27 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 	data.herbs = sanitizeCountMap(data.herbs, function(k)
 		return ItemKey.parse(k) ~= nil
 	end, "herbs", repairs)
+
+	-- Level upgrade stasiun (M22): bilangan bulat 1..MaxLevel per stasiun; bentuk rusak -> level setara kapasitas lama.
+	if data.upgrades ~= nil then
+		local legacy =
+			UpgradeMath.legacyLevels(if type(data.tier) == "number" then data.tier else 1)
+		if type(data.upgrades) ~= "table" then
+			data.upgrades = legacy
+			table.insert(repairs, "upgrades: bukan tabel, diganti level bawaan")
+		else
+			for _, kind in Upgrades.Kinds do
+				local v = data.upgrades[kind]
+				local fixed = if type(v) == "number" and v == v
+					then math.clamp(math.floor(v), 1, Upgrades.MaxLevel)
+					else legacy[kind]
+				if fixed ~= v then
+					data.upgrades[kind] = fixed
+					table.insert(repairs, `upgrades.{kind}: level tidak valid diperbaiki`)
+				end
+			end
+		end
+	end
 
 	local plots: { [string]: any } = {}
 	if type(data.plots) == "table" then
@@ -285,7 +326,7 @@ function InventorySanitize.repair(data: { [string]: any }): { string }
 				and index ~= nil
 				and index == math.floor(index)
 				and index >= 1
-				and index <= Nest.HatchSlotsExtra
+				and index <= Nest.HatchSlotsMax
 				and key == tostring(index)
 				and type(inc) == "table"
 				and EggMath.isValidEgg(inc.egg)

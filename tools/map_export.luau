@@ -14,6 +14,8 @@ return function(shared, readSource: (string) -> string)
 	local Training = shared("Data/Training")
 	local TrainingMath = shared("TrainingMath")
 	local Beasts = shared("Data/Beasts")
+	local NestData = shared("Data/Nest")
+	local GuardianMath = shared("GuardianMath")
 	local SecretRealms = shared("Data/SecretRealms")
 	local Config = shared("Config")
 
@@ -29,6 +31,7 @@ return function(shared, readSource: (string) -> string)
 		WorldLayout = "src/shared/Data/WorldLayout.luau",
 		SpiritVein = "src/shared/Data/SpiritVein.luau",
 		Training = "src/shared/Data/Training.luau",
+		Nest = "src/shared/Data/Nest.luau",
 	}
 	local WORLD = "src/server/World.luau"
 	local KING = "src/server/KingPlaza.luau"
@@ -56,29 +59,22 @@ return function(shared, readSource: (string) -> string)
 	end
 
 	local PIN =
-		"Dikunci tes (tools/test/run.luau) dan dipakai onOwnIsland, jarak panen 48, pencarian klien; ubah hanya lewat keputusan desain."
+		"Dikunci tes (tools/test/run.luau) dan dipakai onOwnIsland, jarak panen 48, jalan peziarah, tata letak hub M21; ubah hanya lewat keputusan desain."
 	local pHub = P("WorldLayout", "hub.radius", L.hub.radius, "Radius hub", { lock = PIN })
-	local pRing = P(
+	local pDeck = P(
 		"WorldLayout",
-		"islands.ringRadius",
-		L.islands.ringRadius,
-		"Radius cincin pulau",
-		{ lock = PIN }
+		"islands.deckY",
+		L.islands.deckY,
+		"Tinggi dek pulau gabungan (Y)",
+		{ lock = "Harus = -(tinggi total Tangga Agung); dijaga tes." }
 	)
-	local pSize = P("WorldLayout", "islands.size", L.islands.size, "Sisi pulau", { lock = PIN })
+	local pSize = P("WorldLayout", "islands.size", L.islands.size, "Sisi halaman", { lock = PIN })
 	P(
 		"WorldLayout",
 		"islands.count",
 		L.islands.count,
-		"Jumlah pulau",
+		"Jumlah halaman",
 		{ unit = "buah", lock = "Harus sama dengan Config.MaxPlayers (tes)." }
-	)
-	P(
-		"WorldLayout",
-		"islands.angleStepDeg",
-		L.islands.angleStepDeg,
-		"Langkah sudut pulau",
-		{ unit = "derajat", lock = PIN }
 	)
 	local pMoatIn = P(
 		"WorldLayout",
@@ -88,7 +84,10 @@ return function(shared, readSource: (string) -> string)
 		{ min = L.hub.radius + 2 }
 	)
 	local pMoatOut = P("WorldLayout", "moat.outerRadius", L.moat.outerRadius, "Sungai: radius luar")
-	local pGroveR = P("WorldLayout", "groves.radius", L.groves.radius, "Radius cincin hutan sarang")
+	local pTrailX =
+		P("WorldLayout", "groves.trailStart.x", L.groves.trailStart.x, "Awal Jejak Binatang X")
+	local pTrailZ =
+		P("WorldLayout", "groves.trailStart.z", L.groves.trailStart.z, "Awal Jejak Binatang Z")
 	local pPad = P("WorldLayout", "groves.padSize", L.groves.padSize, "Sisi alas sarang")
 	local pBend =
 		P("WorldLayout", "paths.bendOffset", L.paths.bendOffset, "Simpangan belokan jalur")
@@ -132,14 +131,22 @@ return function(shared, readSource: (string) -> string)
 		"Sudut start lintasan",
 		{ unit = "derajat" }
 	)
-	local groveAngle = {}
+	-- Sarang: posisi bebas (x, z) per sarang + jarak kejar penjaganya (umum atau override per sarang).
+	local groveX, groveZ, groveChase = {}, {}, {}
 	for i, g in L.groves.list do
-		groveAngle[i] = P(
-			"WorldLayout",
-			`groves.list[{i}].angleDeg`,
-			g.angleDeg,
-			`Sudut hutan {g.beastId}`,
-			{ unit = "derajat", step = 0.5 }
+		groveX[i] = P("WorldLayout", `groves.list[{i}].x`, g.x, `Hutan {g.beastId} X`)
+		groveZ[i] = P("WorldLayout", `groves.list[{i}].z`, g.z, `Hutan {g.beastId} Z`)
+		local key = if NestData.GuardianOverrides[g.beastId]
+			then `GuardianOverrides.{g.beastId}.GiveUpDistance`
+			else "Guardian.GiveUpDistance"
+		groveChase[i] = P(
+			"Nest",
+			key,
+			GuardianMath.giveUpDistance(g.beastId),
+			if NestData.GuardianOverrides[g.beastId]
+				then `Jarak kejar penjaga {g.beastId}`
+				else `Jarak kejar penjaga umum (dipakai {g.beastId})`,
+			{ min = 20 }
 		)
 	end
 	local zoneParam = {}
@@ -148,7 +155,9 @@ return function(shared, readSource: (string) -> string)
 			"WorldLayout",
 			`decor.zones[{i}].count`,
 			z.count,
-			`Jumlah dekor {z.kind}`,
+			if z.aroundGroves
+				then `Jumlah dekor {z.kind} per hutan sarang`
+				else `Jumlah dekor {z.kind}`,
 			{ unit = "buah" }
 		)
 	end
@@ -186,7 +195,11 @@ return function(shared, readSource: (string) -> string)
 		layer = "dasar",
 		name = "Tanah Lembah",
 		desc = "Dataran rumput Terrain seluas peta; semua hal lain berdiri di atasnya.",
-		instance = "Workspace.Terrain (blok Grass, kedalaman " .. L.ground.depth .. ")",
+		instance = "Workspace.Terrain (blok "
+			.. L.ground.material
+			.. ", kedalaman "
+			.. L.ground.depth
+			.. ")",
 		source = "WorldLayout.ground",
 		lock = "Ukuran tanah: ubah di WorldLayout.ground.halfSize (belum disediakan di playground).",
 		shape = { t = "poly", pts = rectPts(0, 0, L.ground.halfSize * 2, L.ground.halfSize * 2, 0) },
@@ -195,7 +208,7 @@ return function(shared, readSource: (string) -> string)
 		id = "moat",
 		layer = "dasar",
 		name = "Sungai Cincin",
-		desc = "Air antara hub dan pulau; hanya jembatan yang menyeberang. Pemain yang jatuh berenang ke ramp.",
+		desc = "Air mengelilingi hub; hanya jembatan utara dan Tangga Agung yang menyeberang. Pemain yang jatuh berenang ke ramp.",
 		instance = "Workspace.Terrain (Water, dasar Sand)",
 		source = "WorldLayout.moat",
 		params = { pMoatIn, pMoatOut },
@@ -234,64 +247,69 @@ return function(shared, readSource: (string) -> string)
 		"Kios Bibit",
 		"Toko bibit (membeli benih); menghadap selatan.",
 		"Workspace.World.ShopKiosk (Kind=ShopKiosk)",
-		0,
-		-14,
+		L.hub.kiosk.x,
+		L.hub.kiosk.z,
 		12,
 		4,
-		"server/World.luau buildHub",
+		"server/World.luau buildHub + WorldLayout.hub.kiosk",
 		WORLD,
-		"CFrame.new(0, 0, -14)"
+		"CFrame.new(H.kiosk.x, 0, H.kiosk.z)"
 	)
 	hubItem(
 		"stand",
 		"Lapak Jual",
 		"Menjual herbal dan hasil panen.",
 		"Workspace.World.SellStand (Kind=SellStand)",
-		0,
-		14,
+		L.hub.stand.x,
+		L.hub.stand.z,
 		12,
 		4,
-		"server/World.luau buildHub",
+		"server/World.luau buildHub + WorldLayout.hub.stand",
 		WORLD,
-		"CFrame.new(0, 0, 14)"
+		"CFrame.new(H.stand.x, 0, H.stand.z)"
 	)
 	hubItem(
 		"spawn_hub",
 		"Titik Muncul Hub",
 		"Muncul cadangan untuk pemain tanpa pulau; tak terlihat.",
 		"Workspace.World.HubSpawn",
-		0,
-		9,
+		L.hub.spawn.x,
+		L.hub.spawn.z,
 		6,
 		6,
-		"server/World.luau buildHub",
+		"server/World.luau buildHub + WorldLayout.hub.spawn",
 		WORLD,
-		"CFrame.new(0, 0.5, 9)"
+		"CFrame.new(H.spawn.x, 0.5, H.spawn.z)"
 	)
-	expect(WORLD, "math.sin(a) * 28")
-	for i = 0, 5 do
-		local a = i * math.pi / 3 + math.pi / 6
+	expect(WORLD, "math.sin(a) * H.lampRadius")
+	for i = 0, L.hub.lampCount - 1 do
+		local a = (i + 0.5) * 2 * math.pi / L.hub.lampCount
 		add({
 			id = `hublamp_{i + 1}`,
 			layer = "hub",
 			name = `Lampu Hub {i + 1}`,
-			desc = "Lampu penerang tepi hub (6 buah, radius 28).",
+			desc = `Lampu penerang hub ({L.hub.lampCount} buah, radius {L.hub.lampRadius}).`,
 			instance = "Workspace.World (lampu, Part tanpa nama khusus)",
-			source = "server/World.luau buildHub",
+			source = "server/World.luau buildHub + WorldLayout.hub.lampRadius",
 			lock = HARD,
-			shape = { t = "circle", x = math.sin(a) * 28, z = math.cos(a) * 28, r = 1.2 },
+			shape = {
+				t = "circle",
+				x = math.sin(a) * L.hub.lampRadius,
+				z = math.cos(a) * L.hub.lampRadius,
+				r = 1.2,
+			},
 		})
 	end
-	expect(WORLD, 'pavilion(folder, "KingGazebo", Vector3.new(0, SURFACE_Y, 0), 9, 12)')
+	expect(WORLD, "H.gazebo.radius")
 	add({
 		id = "gazebo",
 		layer = "hub",
 		name = "Gazebo King",
 		desc = "Paviliun di atas alas King; atapnya melindungi patung Cultivation King.",
 		instance = "Workspace.World.KingGazebo (Model)",
-		source = "server/World.luau buildHub (radius 9)",
+		source = "server/World.luau buildHub + WorldLayout.hub.gazebo",
 		lock = HARD,
-		shape = { t = "circle", x = 0, z = 0, r = 9 },
+		shape = { t = "circle", x = L.hub.gazebo.x, z = L.hub.gazebo.z, r = L.hub.gazebo.radius },
 	})
 	expect(KING, "Vector3.new(-6, 0, 0), 2.2, 0.8")
 	for i, e in { { 0, 0, 3.6 }, { -6, 0, 2.2 }, { 6, 0, 2.2 } } do
@@ -342,6 +360,65 @@ return function(shared, readSource: (string) -> string)
 		drag = { xy = { x = pGx, z = pGz } },
 	})
 
+	-- Ruang event hub (M21): panggung, bangunan, 5 lahan kosong.
+	expect(WORLD, "WorldMath.eventLotPoints")
+	local function hubBuilding(id, name, desc, inst, b, w, d)
+		local p = WorldMath.hubBuildingPoint(b)
+		add({
+			id = id,
+			layer = "hub",
+			name = name,
+			desc = desc,
+			instance = inst,
+			source = "WorldLayout.hub.buildings / eventStage -> server/World.luau buildHub",
+			deps = { "WorldLayout.hub" },
+			lock = "Data hub: ubah sudut/radius di WorldLayout.hub (dijaga tes), belum bisa diseret.",
+			shape = { t = "poly", pts = rectPts(p.x, p.z, w, d, b.angleDeg + 180) },
+		})
+	end
+	hubBuilding(
+		"event_stage",
+		"Panggung Event",
+		"Panggung kayu untuk acara; sistem event belum ada (hanya bangunan).",
+		"Workspace.World.EventSpace.EventStage (Kind=EventStage)",
+		L.hub.eventStage,
+		24,
+		12
+	)
+	for i, b in L.hub.buildings do
+		hubBuilding(
+			`event_building_{i}`,
+			`{b.prop} {i}`,
+			"Bangunan ruang event (primitif dari Data/Props).",
+			`Workspace.World.EventSpace.{b.prop} (Kind={b.prop})`,
+			b,
+			if b.prop == "FestivalStall" then 7.6 else 9.6,
+			if b.prop == "FestivalStall" then 4.2 else 2.4
+		)
+	end
+	for i, p in WorldMath.eventLotPoints(L) do
+		add({
+			id = `event_lot_{i}`,
+			layer = "hub",
+			name = `Lahan Event {i}`,
+			desc = "Lahan kosong bertanda untuk bangunan event masa depan.",
+			instance = `Workspace.World.EventSpace.EventLot_{i}`,
+			source = "WorldLayout.hub.eventLots",
+			deps = { "WorldLayout.hub" },
+			lock = "Data hub: ubah di WorldLayout.hub.eventLots (dijaga tes).",
+			shape = {
+				t = "poly",
+				pts = rectPts(
+					p.x,
+					p.z,
+					L.hub.eventLots.size,
+					L.hub.eventLots.size,
+					L.hub.eventLots.anglesDeg[i] + 180
+				),
+			},
+		})
+	end
+
 	-- Titik Urat Roh dan lintasan latihan (dalam hub)
 	for spot = 1, #SpiritVein.AnglesDegrees do
 		local x, z = SpiritVeinMath.position(spot)
@@ -376,12 +453,91 @@ return function(shared, readSource: (string) -> string)
 		})
 	end
 
-	-- Pulau (8): isi dalam kerangka lokal pulau, sumbu lokal x = u, z = v (v menjauh dari hub).
-	expect(WORLD, "local rows = { -4, 10 }")
-	expect(WORLD, "local columns = { -12, 0, 12 }")
-	expect(WORLD, "CFrame.new(0, 0.5, -16)")
-	expect(WORLD, "CFrame.new(-17, 0, 17)")
-	expect(WORLD, "CFrame.new(19.5, 0, 19.5)")
+	-- Pulau gabungan: dek, danau, Tangga Agung, ramp danau.
+	expect(WORLD, "buildCommons(root)")
+	expect(WORLD, "buildGrandStair(root)")
+	do
+		local K, C, S = L.lake, L.islands.commons, L.grandStair
+		local foot = WorldMath.stairEnd(L)
+		local function box(minX, maxX, minZ, maxZ)
+			return rectPts((minX + maxX) / 2, (minZ + maxZ) / 2, maxX - minX, maxZ - minZ, 0)
+		end
+		add({
+			id = "lake",
+			layer = "dasar",
+			name = "Danau Pulau",
+			desc = `Cekungan air di selatan hub (air Y {K.waterTopY}, dasar Y {K.floorY}), lebih rendah dari sungai cincin; tanah di antaranya menjadi tanggul.`,
+			instance = "Workspace.Terrain (air)",
+			source = "WorldLayout.lake -> WorldMath.terrainOps",
+			lock = PIN,
+			shape = { t = "poly", pts = box(K.minX, K.maxX, K.minZ, K.maxZ) },
+		})
+		add({
+			id = "commons",
+			layer = "pulau",
+			name = "Pulau Gabungan (dek)",
+			desc = `Satu pulau untuk semua pemain, {-L.islands.deckY} stud di bawah hub. Berisi {L.islands.count} halaman, jalan tengah timur-barat, dan jalan dari kaki tangga.`,
+			instance = "Workspace.World.Commons.Commons",
+			source = "WorldLayout.islands.commons -> server/World.luau buildCommons",
+			params = { pDeck },
+			lock = PIN,
+			shape = { t = "poly", pts = box(C.minX, C.maxX, C.minZ, C.maxZ) },
+		})
+		local halfW = S.width / 2 + S.wallThickness
+		add({
+			id = "grand_stair",
+			layer = "pulau",
+			name = "Tangga Agung",
+			desc = `Satu-satunya jalan hub <-> pulau: {#WorldMath.stairSteps(L)} anak tangga batu selebar {S.width} stud, paifang di bordes atas, paviliun di bordes tengah, lentera merah, singa batu dan pembakar dupa di kaki.`,
+			instance = "Workspace.World.GrandStair (Model; Step, Landing, Wall, Paifang, StairPavilion)",
+			source = "WorldLayout.grandStair -> WorldMath.stairSteps -> server/World.luau buildGrandStair",
+			params = { pHub, pDeck },
+			lock = PIN,
+			shape = { t = "poly", pts = box(-halfW, halfW, S.topLandingZ, foot.z) },
+		})
+		for i, landing in WorldMath.stairLandings(L) do
+			add({
+				id = `stair_landing_{i}`,
+				layer = "pulau",
+				name = if i == 1
+					then "Bordes Atas (Paifang)"
+					else `Bordes Tengah {i - 1} (Paviliun)`,
+				desc = `Bordes tangga di Y {landing.y}.`,
+				instance = "Workspace.World.GrandStair",
+				source = "WorldMath.stairLandings",
+				lock = PIN,
+				shape = { t = "poly", pts = box(-S.width / 2, S.width / 2, landing.z0, landing.z1) },
+			})
+		end
+		for i, ramp in K.ramps do
+			local x0 = ramp.x
+			local x1 = ramp.x + ramp.dirX * K.rampRun
+			add({
+				id = `lake_ramp_{i}`,
+				layer = "pulau",
+				name = `Ramp Danau {i}`,
+				desc = "Tanjakan batu dari air danau ke dek, di ujung jalan tengah.",
+				instance = `Workspace.World.Commons.LakeRamp_{i}`,
+				source = "WorldLayout.lake.ramps -> server/World.luau buildCommons",
+				lock = PIN,
+				shape = {
+					t = "poly",
+					pts = box(
+						math.min(x0, x1),
+						math.max(x0, x1),
+						ramp.z - K.rampWidth / 2,
+						ramp.z + K.rampWidth / 2
+					),
+				},
+			})
+		end
+	end
+
+	-- Halaman pemain (8): isi dalam kerangka lokal halaman, sumbu lokal x = u, z = v (v menjauh dari jalan tengah).
+	expect(WORLD, "WorldMath.plotAnchor(WorldLayout)")
+	expect(WORLD, "WorldLayout.islands.spawnZ")
+	expect(WORLD, "WorldLayout.islands.furnace.x")
+	expect(WORLD, "WorldLayout.islands.altar.x")
 	expect(WORLD, "CFrame.new(0, 3, 21)")
 	expect(WORLD, "CFrame.new(-19, 0, -19)")
 	local function local2world(c, aDeg, lx, lz)
@@ -390,15 +546,16 @@ return function(shared, readSource: (string) -> string)
 	end
 	for i = 1, L.islands.count do
 		local c = WorldMath.islandCenter(L, i)
-		local a = WorldMath.islandAngleDeg(L, i)
+		-- Sudut +Z lokal (menjauhi jalan tengah) dalam konvensi (sin a, cos a).
+		local a = if WorldMath.islandForward(L, i).z > 0 then 180 else 0
 		add({
 			id = `island_{i}`,
 			layer = "pulau",
-			name = `Pulau {i}`,
-			desc = `Pulau pemain ke-{i} (sudut {a} derajat dari +Z). Isi: 6 petak kebun ({Config.StartingPlots} terbuka awal), titik muncul, tungku pil, altar tetas, papan nama, 2 lampu. Sumbu -Z lokal menghadap hub.`,
+			name = `Halaman {i}`,
+			desc = `Halaman pemain ke-{i} di pulau gabungan. Isi: bedeng tunggal (slot tumbuh dari {Config.StartingPlots} sampai {WorldMath.MaxPlots}), titik muncul, tungku pil, altar tetas, papan nama, 2 lampu. Sumbu -Z lokal menghadap jalan tengah.`,
 			instance = `Workspace.World.Islands.Island_{i} (Model; Base, Rim)`,
 			source = "WorldLayout.islands + WorldMath.islandCenter",
-			params = { pRing, pSize },
+			params = { pSize },
 			lock = PIN,
 			shape = { t = "poly", pts = rectPts(c.x, c.z, L.islands.size, L.islands.size, a) },
 		})
@@ -407,39 +564,56 @@ return function(shared, readSource: (string) -> string)
 			add({
 				id = `{id}_{i}`,
 				layer = "pulau",
-				name = `{name} (pulau {i})`,
+				name = `{name} (halaman {i})`,
 				desc = desc,
 				instance = `Workspace.World.Islands.Island_{i}.{inst}`,
-				source = "server/World.luau buildIsland (offset lokal dari pusat pulau)",
+				source = "server/World.luau buildIsland (offset lokal dari pusat halaman)",
 				lock = HARD,
 				shape = { t = "poly", pts = rectPts(x, z, w, d, a) },
 			})
 		end
-		local rows, cols = { -4, 10 }, { -12, 0, 12 }
-		for r = 1, 2 do
-			for k = 1, 3 do
-				local n = (r - 1) * 3 + k
-				inIsland(
-					`plot{n}`,
-					`Petak {n}`,
-					n <= Config.StartingPlots and "Petak kebun terbuka sejak awal."
-						or "Petak kebun terkunci; dibuka dengan Stone.",
-					`Plot_{n}`,
-					cols[k],
-					rows[r],
-					9,
-					9
-				)
-			end
+		local anchor = WorldMath.plotAnchor(L)
+		local big = WorldMath.plotGrid(WorldMath.MaxPlots)
+		inIsland(
+			"bed",
+			"Bedeng Kebun",
+			"Bedeng tunggal; melebar menurut kapasitas petak (WorldMath.plotGrid).",
+			"Plot",
+			anchor.x + big.bedCenterX,
+			anchor.z + big.bedCenterZ,
+			big.bedWidth,
+			big.bedDepth
+		)
+		for n, slot in big.slots do
+			inIsland(
+				`plot{n}`,
+				`Petak {n}`,
+				n <= Config.StartingPlots and "Slot tanam terbuka sejak awal."
+					or "Slot tanam tersembunyi sampai kapasitas bertambah.",
+				`Plot_{n}`,
+				anchor.x + slot.x,
+				anchor.z + slot.z,
+				WorldMath.PlotCell - 1,
+				WorldMath.PlotCell - 1
+			)
 		end
-		inIsland("spawn", "Titik Muncul", "Tempat pemilik pulau muncul.", "Spawn", 0, -16, 6, 6)
+		inIsland(
+			"spawn",
+			"Titik Muncul",
+			"Tempat pemilik halaman muncul.",
+			"Spawn",
+			0,
+			L.islands.spawnZ,
+			6,
+			6
+		)
 		inIsland(
 			"furnace",
 			"Tungku Pil",
 			"Meracik pil dari herbal.",
 			"Furnace (Kind=Furnace)",
-			-17,
-			17,
+			L.islands.furnace.x,
+			L.islands.furnace.z,
 			6,
 			6
 		)
@@ -448,44 +622,30 @@ return function(shared, readSource: (string) -> string)
 			"Altar Tetas",
 			"Menetaskan telur binatang roh.",
 			"Altar (Kind=Altar)",
-			19.5,
-			19.5,
+			L.islands.altar.x,
+			L.islands.altar.z,
 			6,
 			6
 		)
 		inIsland(
 			"sign",
 			"Papan Nama",
-			"Papan nama pemilik pulau (SignText).",
+			"Papan nama pemilik halaman (SignText).",
 			"SignText",
 			0,
 			21,
 			8,
 			1
 		)
-		inIsland("lampA", "Lampu A", "Lampu sudut pulau.", "(lampu)", -19, -19, 2, 2)
-		inIsland("lampB", "Lampu B", "Lampu sudut pulau.", "(lampu)", 19, -19, 2, 2)
-		local span = WorldMath.bridgeSpan(L, i)
-		local mx, mz = (span.from.x + span.to.x) / 2, (span.from.z + span.to.z) / 2
-		local len = math.sqrt((span.to.x - span.from.x) ^ 2 + (span.to.z - span.from.z) ^ 2)
-		add({
-			id = `bridge_{i}`,
-			layer = "pulau",
-			name = `Jembatan {i}`,
-			desc = "Satu-satunya jalan dari hub ke pulau melewati sungai; dilengkapi 2 torii dan spanduk.",
-			instance = `Workspace.World.Islands.Bridge_{i} (+ BridgeRail_{i})`,
-			source = "WorldMath.bridgeSpan",
-			params = { pHub, pRing, pSize },
-			lock = PIN,
-			shape = { t = "poly", pts = rectPts(mx, mz, span.width, len, span.angleDeg) },
-		})
+		inIsland("lampA", "Lampu A", "Lampu sudut halaman.", "(lampu)", -19, -19, 2, 2)
+		inIsland("lampB", "Lampu B", "Lampu sudut halaman.", "(lampu)", 19, -19, 2, 2)
 	end
 	for i, r in WorldMath.moatRamps(L) do
 		add({
 			id = `ramp_{i}`,
 			layer = "dasar",
 			name = `Ramp Sungai {i}`,
-			desc = "Tanjakan Terrain di samping jembatan agar pemain yang jatuh ke air bisa naik lagi.",
+			desc = "Tanjakan Terrain agar pemain yang jatuh ke sungai cincin bisa naik lagi ke hub.",
 			instance = "Workspace.Terrain (wedge)",
 			source = "WorldMath.moatRamps",
 			deps = { "WorldLayout.moat", "WorldLayout.hub", "WorldLayout.islands" },
@@ -496,12 +656,77 @@ return function(shared, readSource: (string) -> string)
 		})
 	end
 
-	-- Hutan sarang (4)
-	local nestDeps =
-		{ "WorldLayout.groves", "WorldLayout.paths", "WorldLayout.islands", "WorldLayout.hub" }
-	local polarGrove = function(i, rAdd)
-		return { polar = { r = { p = pGroveR, add = rAdd }, a = { p = groveAngle[i] } } }
+	-- Jalan peziarah utara dan kuil (M21).
+	local road = L.pilgrimRoad
+	local pb = WorldMath.pilgrimBridge(L)
+	local pbLen = math.sqrt((pb.to.x - pb.from.x) ^ 2 + (pb.to.z - pb.from.z) ^ 2)
+	add({
+		id = "bridge_north",
+		layer = "jalan",
+		name = "Jembatan Utara",
+		desc = "Jembatan di poros utara dari tepi hub melewati sungai; awal jalan peziarah, dengan tori agung.",
+		instance = "Workspace.World.PilgrimRoad.Bridge_North (+ BridgeRail_North)",
+		source = "WorldMath.pilgrimBridge",
+		deps = { "WorldLayout.pilgrimRoad", "WorldLayout.moat", "WorldLayout.hub" },
+		lock = "Data jalan peziarah: ubah di WorldLayout.pilgrimRoad (dijaga tes).",
+		shape = {
+			t = "poly",
+			pts = rectPts(
+				(pb.from.x + pb.to.x) / 2,
+				(pb.from.z + pb.to.z) / 2,
+				pb.width,
+				pbLen,
+				pb.angleDeg
+			),
+		},
+	})
+	local roadPts = {}
+	for _, q in road.points do
+		table.insert(roadPts, { q.x, q.z })
 	end
+	add({
+		id = "pilgrim_road",
+		layer = "jalan",
+		name = "Jalan Peziarah",
+		desc = "Jalan batu Terrain dari jembatan utara memutar sisi timur cekungan Realm ke kaki gunung dan jejak gunung.",
+		instance = "Workspace.Terrain (Cobblestone)",
+		source = "WorldLayout.pilgrimRoad.points + WorldMath.roadSegments",
+		deps = { "WorldLayout.pilgrimRoad", "WorldLayout.hollow", "WorldLayout.mountain" },
+		lock = "Data jalan peziarah: ubah di WorldLayout.pilgrimRoad (dijaga tes).",
+		shape = { t = "line", pts = roadPts, w = road.width },
+	})
+	for _, sh in WorldMath.shrines(L) do
+		add({
+			id = `shrine_{sh.id}`,
+			layer = "jalan",
+			name = `{sh.name} (tier {sh.minTier})`,
+			desc = "Kuil di jalan peziarah; makin tinggi levelnya makin jauh dari hub. Ritual upgrade altar datang di M22.",
+			instance = `Workspace.World.PilgrimRoad.Shrine_{sh.id} (Kind=Shrine)`,
+			source = "WorldLayout.pilgrimRoad.shrines + WorldMath.shrines",
+			deps = { "WorldLayout.pilgrimRoad" },
+			lock = "Data kuil: ubah di WorldLayout.pilgrimRoad.shrines (dijaga tes).",
+			shape = { t = "circle", x = sh.x, z = sh.z, r = road.shrinePadRadius },
+		})
+	end
+
+	-- Hutan sarang (4)
+	local nestDeps = { "WorldLayout.groves", "WorldLayout.paths" }
+	local groveAnchor = function(i)
+		return { xy = { x = { p = groveX[i] }, z = { p = groveZ[i] } } }
+	end
+	local trailAnchor = { xy = { x = { p = pTrailX }, z = { p = pTrailZ } } }
+	add({
+		id = "trail_start",
+		layer = "hutan",
+		name = "Awal Jejak Binatang",
+		desc = "Titik berangkat jalur ke sarang pertama (di sisi Gate Shrine). Sarang berikutnya disambung dari sarang sebelumnya.",
+		instance = "Workspace.Terrain (awal jalur Cobblestone)",
+		source = "WorldLayout.groves.trailStart",
+		params = { pTrailX, pTrailZ },
+		shape = { t = "circle", x = L.groves.trailStart.x, z = L.groves.trailStart.z, r = 4 },
+		anchor = trailAnchor,
+		drag = { xy = { x = pTrailX, z = pTrailZ } },
+	})
 	local function beastName(id)
 		for _, b in Beasts.List do
 			if b.id == id then
@@ -510,24 +735,24 @@ return function(shared, readSource: (string) -> string)
 		end
 		return id
 	end
-	expect(WORLD, "lamp(model, center + Vector3.new(10, 0, 10))")
-	expect(WORLD, "CFrame.new(center.X - 10, 4.5, center.Z + 10)")
+	expect(WORLD, "WorldMath.nestProps(WorldLayout, grove)")
 	for i, g in L.groves.list do
 		local c = WorldMath.groveCenter(L, g)
 		local home = WorldMath.nestHome(L, g)
+		local props = WorldMath.nestProps(L, g)
 		local bn = beastName(g.beastId)
 		local gid = g.beastId
 		add({
 			id = `grove_{gid}`,
 			layer = "hutan",
 			name = `Hutan {bn}`,
-			desc = `Alas hutan liar tempat sarang {bn} (pulau asal {g.islandIndex}). Pemain mencuri telur di sini; penjaga berpatroli.`,
+			desc = `Alas hutan liar tempat sarang {bn} (buka di tingkat {Beasts.ById[gid].unlockTier}). Pemain mencuri telur di sini; penjaga berpatroli.`,
 			instance = `Workspace.World.Nest_{gid}.NestBase`,
 			source = `WorldLayout.groves.list[{i}]`,
-			params = { groveAngle[i], pGroveR, pPad },
+			params = { groveX[i], groveZ[i], groveChase[i], pPad },
 			shape = { t = "poly", pts = rectPts(c.x, c.z, L.groves.padSize, L.groves.padSize, 0) },
-			anchor = polarGrove(i, 0),
-			drag = { polar = { a = groveAngle[i] } },
+			anchor = groveAnchor(i),
+			drag = { xy = { x = groveX[i], z = groveZ[i] } },
 			deps = { "WorldLayout.groves.padSize" },
 		})
 		add({
@@ -537,9 +762,8 @@ return function(shared, readSource: (string) -> string)
 			desc = "Gundukan berisi telur (sumber Qi kedua). Prompt curi telur ada di sini.",
 			instance = `Workspace.World.Nest_{gid}.NestMound_{gid} (Kind=Nest)`,
 			source = "server/World.luau buildNest",
-			params = { groveAngle[i], pGroveR },
 			shape = { t = "poly", pts = rectPts(c.x, c.z, 7, 7, 0) },
-			anchor = polarGrove(i, 0),
+			anchor = groveAnchor(i),
 			lock = "Mengikuti hutan: seret alas hutan.",
 		})
 		add({
@@ -548,10 +772,10 @@ return function(shared, readSource: (string) -> string)
 			name = `Rumah Penjaga {bn}`,
 			desc = "Titik tinggal induk penjaga (rig binatang skala besar); menyerang pencuri, bergantian terjaga dan tidur.",
 			instance = `Workspace.World.Nest_{gid}.GuardianRig / Guardian_{gid}`,
-			source = "WorldMath.nestHome (8 stud dari gundukan ke arah hub)",
-			params = { groveAngle[i], pGroveR },
+			source = "WorldMath.nestHome (8 stud dari gundukan, 55 derajat di samping arah datang jalur)",
 			shape = { t = "circle", x = home.x, z = home.z, r = 2.5 },
-			anchor = polarGrove(i, -8),
+			anchor = groveAnchor(i),
+			deps = nestDeps,
 			lock = "Mengikuti hutan: seret alas hutan.",
 		})
 		add({
@@ -560,26 +784,45 @@ return function(shared, readSource: (string) -> string)
 			name = `Totem {bn}`,
 			desc = "Tiang penanda hutan liar, berwarna sesuai binatang.",
 			instance = `Workspace.World.Nest_{gid}.Totem`,
-			source = "server/World.luau buildNest",
+			source = "WorldMath.nestProps (sudut alas terlega dari jalur dan patroli)",
 			lock = "Mengikuti hutan: seret alas hutan.",
-			shape = { t = "circle", x = c.x - 10, z = c.z + 10, r = 1 },
-			anchor = polarGrove(i, 0),
-			anchorOff = { -10, 10 },
+			shape = { t = "circle", x = props.totem.x, z = props.totem.z, r = 1 },
+			anchor = groveAnchor(i),
+			deps = nestDeps,
 		})
 		add({
 			id = `path_{gid}`,
 			layer = "hutan",
 			name = `Jalur ke Sarang {bn}`,
-			desc = `Jalur berkelok dari pulau {g.islandIndex} ke hutan; panjang {math.floor(
+			desc = `Jalur berkelok dari {if i == 1 then "awal jejak" else "sarang sebelumnya"} ke hutan; panjang {math.floor(
 				WorldMath.polylineLength(WorldMath.nestPath(L, g)) + 0.5
 			)} stud. Penjaga menyerah bila pencuri terlalu jauh dari sarang.`,
 			instance = "Workspace.Terrain (Cobblestone) + bukit Rock + lentera",
 			source = "WorldMath.nestPath / pathSegments",
-			params = { pBend, pPathW, groveAngle[i], pGroveR },
+			params = { pBend, pPathW },
+			link = {
+				from = if i == 1 then trailAnchor else groveAnchor(i - 1),
+				to = groveAnchor(i),
+				sub = L.groves.padSize / 2 * (if i == 1 then 1 else 2),
+			},
 			shape = { t = "line", pts = pts(WorldMath.nestPath(L, g)), w = L.paths.width },
 			wb = { p = pPathW },
 			deps = nestDeps,
-			lock = "Turunan: berubah saat sudut/radius hutan diubah; tidak diseret langsung.",
+			lock = "Turunan: dihitung ulang saat posisi sarang diterapkan; tidak diseret langsung.",
+		})
+		local chase = GuardianMath.giveUpDistance(gid)
+		add({
+			id = `chase_{gid}`,
+			layer = "hutan",
+			name = `Jarak Kejar Penjaga {bn}`,
+			desc = "Penjaga berhenti mengejar pencuri di luar lingkaran ini (diukur dari gundukan). Uji meminta 0,35 sampai 0,8 x panjang jalur masuk dan naik per tingkat.",
+			instance = "(tak terlihat di permainan)",
+			source = "Data/Nest Guardian.GiveUpDistance / GuardianOverrides",
+			params = { groveChase[i] },
+			shape = { t = "ring", x = c.x, z = c.z, r0 = chase - 1.5, r1 = chase },
+			rb = { r1 = { p = groveChase[i] }, r0 = { p = groveChase[i], add = -1.5 } },
+			anchor = groveAnchor(i),
+			lock = "Mengikuti hutan: seret alas hutan. Ubah jarak lewat angkanya.",
 		})
 		local hills = {}
 		for _, h in WorldMath.hillsAlongPath(L, g) do
@@ -741,9 +984,12 @@ return function(shared, readSource: (string) -> string)
 		tree = { "Pohon", "Pohon acak (batang + tajuk), 3 part tiap pohon.", 3 },
 		rock = { "Batu", "Batu acak Slate.", 1.4 },
 		flower = { "Bunga", "Bunga kecil Neon di tepi sungai, tanpa kolisi.", 0.8 },
-		torii = { "Gerbang Torii", "Dua torii di tiap jembatan.", 2 },
-		banner = { "Spanduk", "Spanduk di sepanjang jembatan.", 1 },
-		lantern = { "Lentera Jalur", "Lentera dekor sepanjang jalur sarang.", 1 },
+		torii = {
+			"Gerbang Torii",
+			"Tori agung di jembatan utara.",
+			6,
+		},
+		lantern = { "Lentera Jalur", "Lentera dekor sepanjang jalur sarang dan jalan peziarah.", 1 },
 	}
 	local function decorGroup(kind, list, zoneIdx)
 		local ps = {}
@@ -769,7 +1015,15 @@ return function(shared, readSource: (string) -> string)
 			instance = "Workspace.World.Decor",
 			source = zoneIdx and `WorldMath.decorations (zona {kind}) + decor.seed`
 				or "WorldMath.fixedDecorations",
-			params = zoneIdx and { pSeed, zoneParam[zoneIdx] } or nil,
+			params = if zoneIdx
+				then (function()
+					local ps2 = { pSeed }
+					for _, zi in zoneIdx do
+						table.insert(ps2, zoneParam[zi])
+					end
+					return ps2
+				end)()
+				else nil,
 			shape = { t = "dots", pts = ps, r = k[3] },
 			deps = {
 				"WorldLayout.decor",
@@ -785,10 +1039,19 @@ return function(shared, readSource: (string) -> string)
 				or "Turunan: ikut jembatan/jalur.",
 		})
 	end
+	-- Satu item per jenis; zona sejenis (sabuk pohon + pohon sekitar sarang) berbagi item, angkanya digabung.
+	local kindZones, kindOrder = {}, {}
 	for i, z in L.decor.zones do
-		decorGroup(z.kind, decos, i)
+		if not kindZones[z.kind] then
+			kindZones[z.kind] = {}
+			table.insert(kindOrder, z.kind)
+		end
+		table.insert(kindZones[z.kind], i)
 	end
-	for _, kind in { "torii", "banner", "lantern" } do
+	for _, kind in kindOrder do
+		decorGroup(kind, decos, kindZones[kind])
+	end
+	for _, kind in { "torii", "lantern" } do
 		decorGroup(kind, fixed, nil)
 	end
 
@@ -817,7 +1080,8 @@ return function(shared, readSource: (string) -> string)
 			{ id = "dasar", name = "Tanah, sungai, ramp" },
 			{ id = "hub", name = "Hub (toko, King)" },
 			{ id = "sistem", name = "Urat Roh dan Latihan" },
-			{ id = "pulau", name = "Pulau, isi, jembatan" },
+			{ id = "pulau", name = "Pulau gabungan, halaman, Tangga Agung" },
+			{ id = "jalan", name = "Jalan peziarah dan kuil" },
 			{ id = "hutan", name = "Hutan sarang dan jalur" },
 			{ id = "gunung", name = "Gunung dan Puncak" },
 			{ id = "realm", name = "Lubang Realm dan gerbang" },

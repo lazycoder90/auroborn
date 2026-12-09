@@ -70,6 +70,7 @@ local function shared(name: string)
 end
 
 local Realms = shared("Data/Realms")
+local UpgradeMath = shared("UpgradeMath")
 local Herbs = shared("Data/Herbs")
 local Sizes = shared("Data/Sizes")
 local Rarities = shared("Data/Rarities")
@@ -129,7 +130,7 @@ do
 end
 
 local function bestGardenQiPerHour(tier)
-	local plots = GardenMath.plotCapacity(tier)
+	local plots = GardenMath.plotCapacity(UpgradeMath.legacyLevels(tier).garden) -- kapasitas lama (tanpa upgrade)
 	local rotationsPerHour = 3600 / Config.ShopRotationSeconds
 	-- daftar kandidat: Qi pil per detik petak, dibatasi stok
 	local candidates = {}

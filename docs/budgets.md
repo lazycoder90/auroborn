@@ -12,9 +12,14 @@ LOD aura ponsel maksimal 3 penuh + 4 ringan. Server 8 pemain, peta satu zona ("L
 | creature | 1500 | 10 | 0 | binatang roh dewasa (pendamping 0,45x, penjaga 1,6x: geometri sama) |
 | guardian | 3000 | 16 | 0 | varian penjaga dengan aksen Neon (hanya bila berbeda dari creature) |
 | building | 5000 | 12 | 60 | Paviliun Puncak, gerbang Realm, torii |
-| plant | 150 | 3 | 0 | tanaman 3 tahap per petak (8 pulau x `Config.PlotsPerIsland` 6 = 48 petak x 3 tahap) |
+| plant | 150 | 3 | 0 | tanaman 3 tahap per petak (8 pulau x kapasitas petak; M21 membuat slot sampai 16 per pulau tetapi hanya yang terbuka yang digambar, maksimum 8 x 16 = 128 petak x 3 tahap) |
 
 ## Per zona dan perangkat
+- M21 `[proposal]` perkiraan tambahan sebelum diukur di Studio: dekor tetap 650 -> 678 (tori 2,2x, lentera jalan peziarah),
+  ruang event + kuil + jembatan utara ~110 part, bedeng tunggal 1 + 16 slot x 8 pulau = 136 part (dulu 48): sekitar +230
+  dari dasar M16 satu pemain 1.540. Angka sebenarnya diukur lewat Studio MCP (`execute_luau`).
+- Pulau gabungan `[proposal]`: Tangga Agung + dek ~160 instance (belum diukur dengan 8 pemain); 8 jembatan pulau
+  (24 part), 16 torii (64), 16 spanduk (32) dihapus.
 - Instance dunia total <= 3.000 (dasar M11 2.646 sudah termasuk aura 8 pemain); dekorasi seeded 120 pohon + 60 batu +
   80 bunga tetap primitif sampai model pohon <= 150 tri.
 - Satu MeshPart per warna per model (studkit); `CollisionFidelity = Box`; outline tanpa collide/bayangan.

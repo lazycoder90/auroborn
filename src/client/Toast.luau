@@ -7,6 +7,8 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local UiKit = require(script.Parent.UiKit)
+local UiScaleMath =
+	require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiScaleMath"))
 local Theme = UiKit.Theme
 local UiScale = require(script.Parent.UiScale)
 
@@ -14,11 +16,15 @@ local Toast = {}
 
 export type Kind = "info" | "good" | "bad"
 
-local COLORS: { [string]: Color3 } = {
-	info = Theme.gold,
-	good = Theme.successText,
-	bad = Theme.dangerText,
-}
+-- Dibaca saat toast dibuat (bukan saat modul dimuat) agar palet buta warna dari UiKit.applyPalette berlaku.
+local function colorOf(kind: string?): Color3
+	if kind == "good" then
+		return Theme.successText
+	elseif kind == "bad" then
+		return Theme.dangerText
+	end
+	return Theme.gold
+end
 
 local HOLD_SECONDS = 3.2
 local MERGE_SECONDS = 1
@@ -84,7 +90,7 @@ function Toast.show(text: string, kind: Kind?)
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamMedium,
 		TextSize = 17,
-		TextColor3 = COLORS[kind or "info"] or COLORS.info,
+		TextColor3 = colorOf(kind),
 		TextStrokeTransparency = 1,
 		TextTransparency = 1,
 		Text = text,
@@ -119,8 +125,8 @@ function Toast.start()
 	local frame = UiKit.create("Frame", {
 		Name = "Toasts",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 112), -- di bawah kartu kultivasi atas tengah (8 + 96 + 8), M16
-		Size = UDim2.fromOffset(560, 90),
+		Position = UDim2.new(0.5, 0, 0, UiScaleMath.toastY()), -- atas tengah
+		Size = UDim2.fromOffset(UiScaleMath.Hud.toastWidth, UiScaleMath.Hud.toastHeight),
 		BackgroundTransparency = 1,
 	}, gui)
 	UiKit.create("UIListLayout", {

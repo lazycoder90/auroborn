@@ -36,7 +36,7 @@ function KingUi.start()
 		UiKit.clearList(list)
 		local order = 1
 		local left = math.max(0, s.endsAt - os.time())
-		subtitle.Text = `{s.label} - the month closes in {NumberFormat.clock(left)}`
+		subtitle.Text = `{s.label} - the week closes in {NumberFormat.clock(left)}`
 
 		if s.king then
 			local r = row(list, order, Theme.gold)
@@ -80,12 +80,12 @@ function KingUi.start()
 			then "Elders do not compete in the ranking."
 			elseif
 				s.mineRank
-			then `You are #{s.mineRank} with {NumberFormat.compact(s.mineQi)} Qi this month.`
-			else `You have {NumberFormat.compact(s.mineQi)} Qi this month (not in the top 10 yet).`
+			then `You are #{s.mineRank} with {NumberFormat.compact(s.mineQi)} Qi this week.`
+			else `You have {NumberFormat.compact(s.mineQi)} Qi this week (not in the top 10 yet).`
 		label(list, mine, UDim2.new(), UDim2.new(1, -8, 0, 22), 13, TEXT, false).LayoutOrder = order
 		order += 1
 
-		sectionHeader(list, "Top 10 this month", order)
+		sectionHeader(list, "Top 10 this week", order)
 		order += 1
 		if #s.top == 0 then
 			label(
@@ -220,7 +220,7 @@ function KingUi.start()
 				if tick % 10 == 0 then
 					refresh()
 				elseif snapshot then
-					subtitle.Text = `{snapshot.label} - the month closes in {NumberFormat.clock(
+					subtitle.Text = `{snapshot.label} - the week closes in {NumberFormat.clock(
 						math.max(0, snapshot.endsAt - os.time())
 					)}`
 				end
