@@ -620,7 +620,7 @@ local function buildHub(folder: Folder)
 	sellPart = stand
 
 	for i = 0, H.lampCount - 1 do
-		local a = (i + 0.5) * 2 * math.pi / H.lampCount
+		local a = (i + 0.5) * 2 * math.pi / H.lampCount + math.rad(H.lampOffsetDeg)
 		lamp(folder, Vector3.new(math.sin(a) * H.lampRadius, 0, math.cos(a) * H.lampRadius))
 	end
 

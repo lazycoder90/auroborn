@@ -6550,6 +6550,22 @@ do
 
 	-- Gerbang Realm tetap di hub, tidak menghalangi jembatan.
 	local gate = { x = L.realmGate.x, z = L.realmGate.z }
+	-- Lentera hub: bebas dari bingkai gerbang Alam (setengah lebar 7,5 + atap lentera) dan dari poros jembatan/tangga.
+	do
+		local lampsOk = true
+		for i = 0, L.hub.lampCount - 1 do
+			local deg = (i + 0.5) * 360 / L.hub.lampCount + L.hub.lampOffsetDeg
+			local p = WM.ringPoint(L.hub.lampRadius, deg)
+			local offAxis = math.min(deg % 180, 180 - deg % 180)
+			if WM.distance(p, gate) < 9.5 or offAxis < 10 then
+				lampsOk = false
+			end
+		end
+		check(
+			lampsOk,
+			"lentera hub: >= 9,5 stud dari gerbang Alam, >= 10 derajat dari poros utara/selatan"
+		)
+	end
 	check(
 		WM.distance(gate, { x = 0, z = 0 }) < L.hub.radius and not WM.pointOnBridge(L, gate, 2),
 		"gerbang Realm di hub, > 6 dari jembatan"

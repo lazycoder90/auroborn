@@ -57,6 +57,8 @@ local WorldLayout = {
 		radius = 70,
 		lampRadius = 28,
 		lampCount = 6,
+		-- Putaran seluruh lentera hub: tanpa ini lentera sudut 150 berdiri di dalam gerbang Alam (realmGate, 157,6).
+		lampOffsetDeg = -15,
 		kiosk = { x = 0, z = -14 },
 		stand = { x = 0, z = 14 },
 		gazebo = { x = 0, z = 0, radius = 9, postHeight = 12 },

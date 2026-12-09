@@ -49,9 +49,9 @@ Angka di `WorldLayout.pilgrimRoad`; bentuk dari `WorldMath.bridgeArc`.
 ## Audit independen (subagen baru) dan perbaikannya
 
 - Label gerbang Alam tertutup atap bingkai -> label dinaikkan ke atas atap.
-- Lentera hub (sudut 150) menembus tiang bingkai gerbang Alam -> tiang bingkai dilebarkan ke +-5,8. Lentera itu
-  tetap berdiri di tepi lempeng portal (tumpang-tindih lama, sebelum cabang ini): keputusan pemilik, geser lentera
-  atau gerbang.
+- Lentera hub (sudut 150) menembus tiang bingkai gerbang Alam -> tiang bingkai dilebarkan ke +-5,8. Pemilik memilih
+  menggeser lentera: keenam lentera hub diputar -15 derajat (`hub.lampOffsetDeg`), lentera terdekat kini 11 stud
+  dari gerbang (dijaga uji; di Studio keenam lentera tidak menyentuh part lain).
 - Tanda "EVENT STAGE" menembus atap panggung -> diturunkan ke bawah balok.
 - Tanda kuil menutupi permata -> jadi papan nama di bawah tepi atap depan (terlihat di Studio: terbaca, permata
   tampak di bawahnya).

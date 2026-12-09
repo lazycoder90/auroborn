@@ -283,7 +283,7 @@ return function(shared, readSource: (string) -> string)
 	)
 	expect(WORLD, "math.sin(a) * H.lampRadius")
 	for i = 0, L.hub.lampCount - 1 do
-		local a = (i + 0.5) * 2 * math.pi / L.hub.lampCount
+		local a = (i + 0.5) * 2 * math.pi / L.hub.lampCount + math.rad(L.hub.lampOffsetDeg)
 		add({
 			id = `hublamp_{i + 1}`,
 			layer = "hub",
