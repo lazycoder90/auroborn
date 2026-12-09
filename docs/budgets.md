@@ -11,7 +11,7 @@ LOD aura ponsel maksimal 3 penuh + 4 ringan. Server 8 pemain, peta satu zona ("L
 | prop_medium | 1500 | 6 | 40 | kios, lapak, tungku, altar, patung King |
 | creature | 1500 | 10 | 0 | binatang roh dewasa (pendamping 0,45x, penjaga 1,6x: geometri sama) |
 | guardian | 3000 | 16 | 0 | varian penjaga dengan aksen Neon (hanya bila berbeda dari creature) |
-| building | 5000 | 12 | 60 | Paviliun Puncak, gerbang Realm, torii |
+| building | 5000 | 12 | 60 | Paviliun Puncak, gerbang Realm, pailou (batas untuk model Blender; primitif sekarang: paviliun 38, pailou 48 part) |
 | plant | 150 | 3 | 0 | tanaman 3 tahap per petak (8 pulau x kapasitas petak; M21 membuat slot sampai 16 per pulau tetapi hanya yang terbuka yang digambar, maksimum 8 x 16 = 128 petak x 3 tahap) |
 
 ## Per zona dan perangkat
@@ -20,6 +20,8 @@ LOD aura ponsel maksimal 3 penuh + 4 ringan. Server 8 pemain, peta satu zona ("L
   dari dasar M16 satu pemain 1.540. Angka sebenarnya diukur lewat Studio MCP (`execute_luau`).
 - Pulau gabungan `[proposal]`: Tangga Agung + dek ~160 instance (belum diukur dengan 8 pemain); 8 jembatan pulau
   (24 part), 16 torii (64), 16 spanduk (32) dihapus.
+- Gaya Tiongkok (2026-12-09, terukur di Studio solo): `Workspace.World` = 2.368 instance (atap genteng 13/10 part per
+  atap, pailou 48, paviliun 38 x 4, jembatan lengkung 76, lentera 5 + lampu). Belum diukur dengan 8 pemain + aura.
 - Instance dunia total <= 3.000 (dasar M11 2.646 sudah termasuk aura 8 pemain); dekorasi seeded 120 pohon + 60 batu +
   80 bunga tetap primitif sampai model pohon <= 150 tri.
 - Satu MeshPart per warna per model (studkit); `CollisionFidelity = Box`; outline tanpa collide/bayangan.

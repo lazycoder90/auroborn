@@ -17,11 +17,13 @@ local Config = require(Shared.Config)
 local Cosmetics = require(Shared.Data.Cosmetics)
 local ItemKey = require(Shared.ItemKey)
 local Remotes = require(Shared.Remotes)
+local Props = require(Shared.Data.Props)
 local WorldLayout = require(Shared.Data.WorldLayout)
 local SecretRealmMath = require(Shared.SecretRealmMath)
 local SecretRealms = require(Shared.Data.SecretRealms)
 local Limiter = require(script.Parent.Limiter)
 local PlayerData = require(script.Parent.PlayerData)
+local World = require(script.Parent.World)
 
 local SecretRealm = {}
 
@@ -30,7 +32,7 @@ SecretRealm.isBusy = function(_player: Player): boolean
 	return false
 end
 
-local GATE_POSITION = Vector3.new(WorldLayout.realmGate.x, 0, WorldLayout.realmGate.z) -- di sela dua jembatan, tepi hub utara (data: WorldLayout.realmGate)
+local GATE_POSITION = Vector3.new(WorldLayout.realmGate.x, 0, WorldLayout.realmGate.z) -- tepi hub utara (data: WorldLayout.realmGate)
 local HUB_RETURN = Vector3.new(0, 4, 9)
 local WINDOW_POLL_SECONDS = 30
 
@@ -368,6 +370,9 @@ end
 
 local function buildGate()
 	local world = Workspace:WaitForChild("World")
+	-- Bingkai batu beratap genteng di sekeliling lempeng portal (hias; bentuk dari Data/Props).
+	local frame = make("Model", { Name = "RealmGateFrame" }, world)
+	World.buildProp(Props.RealmGateFrame, CFrame.lookAt(GATE_POSITION, Vector3.zero), frame)
 	local gate = make("Part", {
 		Name = "RealmGate",
 		Size = Vector3.new(8, 11, 1.2),
@@ -380,7 +385,7 @@ local function buildGate()
 	}, world)
 	local gui = make("BillboardGui", {
 		Size = UDim2.fromOffset(260, 60),
-		StudsOffset = Vector3.new(0, 7.5, 0),
+		StudsOffset = Vector3.new(0, 10.5, 0), -- di atas atap bingkai gerbang (puncak atap ~Y 13,6)
 		MaxDistance = 80,
 		AlwaysOnTop = false,
 	}, gate)

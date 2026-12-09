@@ -163,8 +163,9 @@ local WorldLayout = {
 		damBarrierHeight = 10,
 	},
 
-	-- Tori agung (M21) = awal jalan peziarah; tiang 3,6 x skala dari pusat.
-	torii = { grandScale = 3.2, postHalfSpan = 3.6 },
+	-- Gerbang agung (pailou; kunci lama "torii") = awal jalan peziarah. Tiang tengah berdiri postHalfSpan x skala
+	-- dari sumbu dan setinggi postHeight x skala (Data/Props.gate).
+	torii = { grandScale = 3.2, postHalfSpan = 3.6, postHeight = 7 },
 
 	-- Hutan liar ("Jejak Binatang"): sarang berderet ke arah gunung utara di sisi barat poros, urut tingkat buka;
 	-- makin tinggi tingkatnya makin jauh. Jalur berantai: trailStart -> sarang 1 -> sarang 2 -> ...
@@ -242,6 +243,13 @@ local WorldLayout = {
 		angleDeg = 180,
 		bridgeWidth = 12,
 		bridgeOvershoot = 8, -- jembatan berakhir sekian stud di luar tepi sungai
+		-- Jembatan batu lengkung: dek naik `bridgeRise` di tengah (profil parabola), dibagi `bridgeSegments` potong
+		-- lurus (genap, supaya puncak jatuh di sambungan); langkan pejal di kedua sisi, dua pilar ke dasar sungai.
+		bridgeRise = 4,
+		bridgeSegments = 10,
+		bridgeWallHeight = 3,
+		bridgeWallThickness = 1,
+		bridgePierFractions = { 0.3, 0.7 },
 		width = 8,
 		thickness = 2,
 		material = "Cobblestone",
@@ -286,9 +294,10 @@ local WorldLayout = {
 			tree = 3,
 			rock = 1,
 			flower = 1,
-			torii = 4,
-			lantern = 3,
-			pavilion = 9,
+			-- Tiga angka ini dijaga uji terhadap panjang daftar Props.gate / lantern / pavilion.
+			torii = 49, -- 48 part pailou + Model
+			lantern = 6, -- 5 part + PointLight
+			pavilion = 39, -- 38 part + Model
 		},
 		zones = {
 			{ kind = "tree", count = 120, rMin = 140, rMax = 330, minSpacing = 7 },

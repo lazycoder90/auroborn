@@ -1,5 +1,7 @@
 --!strict
 -- Properti dunia dari primitif (M16): kios bibit, lapak jual, tungku pil, altar tetas, patung King pengganti.
+-- Gaya Tiongkok (cabang gaya-tiongkok): atap genteng dengan tepi dan sudut terangkat (`chineseRoof`), tiang merah
+-- beralas batu; pembangkit `Props.gate` (pailou), `Props.pavilion`, `Props.lantern` dipakai server/World.
 -- Dirakit `World.buildProp(def, cframe, parent)`: bagian pertama = bagian utama (nama, atribut Kind, dan
 -- prompt tidak berubah dari M15: "ShopKiosk", "SellStand", "Furnace", "Altar"). offset relatif titik tanah
 -- properti (x kanan, y atas, z depan negatif); rot derajat; shape "Block" | "Ball" | "Cylinder" | "Wedge"
@@ -23,61 +25,145 @@ export type Part = {
 export type Prop = { main: string, parts: { Part } }
 
 local P = WorldTheme.Palette
-local POST = { 60, 40, 30 }
 local IRON = { 58, 56, 62 }
 local GOLD = { 235, 185, 60 }
 local EMBER = { 255, 110, 40 }
+local BRONZE = { 128, 96, 52 }
+local RED = P.torii
+local ROOF = P.pavilionRoof
+local STONE = P.pavilionFloor
+local TILE = "ClayRoofTiles"
 
-local function roofTiers(color: { number }, y: number): { Part }
-	return {
-		{
-			name = "RoofLower",
-			size = { 15, 0.5, 8 },
-			offset = { 0, y, 0 },
-			color = color,
-			material = "Fabric",
-		},
-		{
-			name = "RoofMid",
-			size = { 11.5, 0.5, 6.2 },
-			offset = { 0, y + 0.8, 0 },
-			color = color,
-			material = "Fabric",
-		},
-		{
-			name = "RoofTop",
-			size = { 8, 0.5, 4.4 },
-			offset = { 0, y + 1.6, 0 },
-			color = color,
-			material = "Fabric",
-		},
-		{
-			name = "Ridge",
-			size = { 8.4, 0.3, 0.6 },
-			offset = { 0, y + 2.0, 0 },
-			color = GOLD,
-			material = "Metal",
-		},
-	}
+-- Gaya Tiongkok: tepi atap miring ke atas, ujung sudut terangkat lebih curam.
+local EAVE_TILT = 18
+local TIP_TILT = 30
+
+-- Pengali ketebalan atap menurut kedalamannya (atap papan pengumuman tipis, atap gazebo tebal).
+local function roofScale(depth: number): number
+	return math.clamp(depth / 6, 0.6, 2.5)
 end
 
-local function posts(z: number): { Part }
-	return {
+-- Tinggi puncak atap di atas `y` (untuk menaruh mustaka).
+local function roofTop(depth: number, compact: boolean?): number
+	return roofScale(depth) * (if compact then 0.6 else 1.3)
+end
+
+-- Atap Tiongkok dari primitif, berpusat di (x, y, z), lebar di x dan dalam di z: badan + 4 bilah tepi yang miring ke
+-- atas + 4 ujung sudut terangkat + bubungan emas. Atap penuh menambah tingkat atas dan 2 hiasan ujung bubungan
+-- (13 part); `compact` = 10 part untuk atap kecil.
+local function chineseRoof(
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	width: number,
+	depth: number,
+	color: { number },
+	compact: boolean?
+): { Part }
+	local k = roofScale(depth)
+	local thick = 0.5 * k
+	local eave = math.clamp(depth * 0.16, 0.7, 2.5)
+	local tip = eave * 1.3
+	local c, s = math.cos(math.rad(EAVE_TILT)), math.sin(math.rad(EAVE_TILT))
+	local parts: { Part } = {
 		{
-			name = "PostL",
-			size = { 0.8, 7, 0.8 },
-			offset = { -6.5, 3.5, z },
-			color = POST,
-			material = "Wood",
-		},
-		{
-			name = "PostR",
-			size = { 0.8, 7, 0.8 },
-			offset = { 6.5, 3.5, z },
-			color = POST,
-			material = "Wood",
+			name = name,
+			size = { width, thick, depth },
+			offset = { x, y, z },
+			color = color,
+			material = TILE,
 		},
 	}
+	for _, side in { -1, 1 } do
+		table.insert(parts, {
+			name = name .. (if side < 0 then "EaveN" else "EaveS"),
+			size = { width, thick * 0.7, eave },
+			offset = { x, y + eave / 2 * s, z + side * (depth / 2 + eave / 2 * c) },
+			rot = { -side * EAVE_TILT, 0, 0 },
+			color = color,
+			material = TILE,
+		})
+		table.insert(parts, {
+			name = name .. (if side < 0 then "EaveW" else "EaveE"),
+			size = { eave, thick * 0.7, depth },
+			offset = { x + side * (width / 2 + eave / 2 * c), y + eave / 2 * s, z },
+			rot = { 0, 0, side * EAVE_TILT },
+			color = color,
+			material = TILE,
+		})
+		for _, sz in { -1, 1 } do
+			table.insert(parts, {
+				name = name .. "Tip" .. (if sz < 0 then "N" else "S") .. (if side < 0
+					then "W"
+					else "E"),
+				size = { tip, thick * 0.7, tip },
+				offset = {
+					x + side * (width / 2 + tip / 2 * c),
+					y + tip * 0.45,
+					z + sz * (depth / 2 + tip / 2 * c),
+				},
+				rot = { -sz * TIP_TILT, 0, side * TIP_TILT },
+				color = color,
+				material = TILE,
+			})
+		end
+	end
+	local ridgeY = y + thick / 2 + 0.15 * k
+	local ridgeWidth = width * 0.8
+	if not compact then
+		local lift = 0.7 * k
+		table.insert(parts, {
+			name = name .. "Upper",
+			size = { width * 0.68, thick, depth * 0.6 },
+			offset = { x, y + lift, z },
+			color = color,
+			material = TILE,
+		})
+		ridgeY += lift
+		ridgeWidth = width * 0.7
+		for _, side in { -1, 1 } do
+			table.insert(parts, {
+				name = name .. (if side < 0 then "RidgeEndW" else "RidgeEndE"),
+				size = { 0.5 * k, 0.9 * k, 0.6 * k },
+				offset = { x + side * ridgeWidth / 2, ridgeY + 0.3 * k, z },
+				rot = { 0, 0, -side * 25 },
+				color = GOLD,
+				material = "Metal",
+			})
+		end
+	end
+	table.insert(parts, {
+		name = name .. "Ridge",
+		size = { ridgeWidth, 0.35 * k, 0.6 * k },
+		offset = { x, ridgeY, z },
+		color = GOLD,
+		material = "Metal",
+	})
+	return parts
+end
+
+-- Sepasang tiang merah beralas batu di x = +-halfSpan pada z.
+local function redPosts(halfSpan: number, height: number, z: number, thick: number): { Part }
+	local parts: { Part } = {}
+	for _, side in { -1, 1 } do
+		local tag = if side < 0 then "L" else "R"
+		table.insert(parts, {
+			name = "Post" .. tag,
+			size = { thick, height, thick },
+			offset = { side * halfSpan, height / 2, z },
+			color = RED,
+			material = "Wood",
+		})
+		table.insert(parts, {
+			name = "PostBase" .. tag,
+			size = { thick + 0.6, 0.6, thick + 0.6 },
+			offset = { side * halfSpan, 0.3, z },
+			color = STONE,
+			material = "Marble",
+		})
+	end
+	return parts
 end
 
 local function concat(...: { Part }): { Part }
@@ -165,7 +251,7 @@ Props.ShopKiosk = {
 			color = P.treeCanopy,
 			material = "Grass",
 		},
-	}, posts(-3), roofTiers({ 96, 52, 120 }, 7.5)),
+	}, redPosts(6.5, 7, -3, 0.8), chineseRoof("Roof", 0, 7.4, 0, 14, 7.5, { 96, 52, 120 })),
 } :: Prop
 
 -- Lapak jual herbal (selatan hub; menghadap pusat = -z, tiang di belakang = +z).
@@ -270,7 +356,7 @@ Props.SellStand = {
 			color = GOLD,
 			material = "Metal",
 		},
-	}, posts(3), roofTiers({ 190, 150, 60 }, 7.5)),
+	}, redPosts(6.5, 7, 3, 0.8), chineseRoof("Roof", 0, 7.4, 0, 14, 7.5, { 190, 150, 60 })),
 } :: Prop
 
 -- Tungku pil di pulau: kuali besi di atas tripod batu, bara Neon, tutup dan kenop emas. Mulut menghadap -z.
@@ -363,7 +449,8 @@ Props.Furnace = {
 	},
 } :: Prop
 
--- Altar tetas di pulau: undakan, altar batu, tiga pilar marmer, cawan emas, permata Neon.
+-- Altar tetas di halaman: alas batu bertingkat, altar, sepasang pedupaan perunggu, prasasti batu, cawan emas,
+-- permata Neon.
 Props.Altar = {
 	main = "Altar",
 	parts = {
@@ -384,44 +471,58 @@ Props.Altar = {
 			collide = true,
 		},
 		{
-			name = "Pillar1",
-			size = { 0.8, 4.6, 0.8 },
-			offset = { -2.4, 5.3, -2.4 },
-			color = P.kingPedestal,
+			name = "Tier",
+			size = { 7.2, 0.6, 7.2 },
+			offset = { 0, 0.9, 0 },
+			color = STONE,
 			material = "Marble",
+			collide = true,
 		},
 		{
-			name = "Pillar2",
-			size = { 0.8, 4.6, 0.8 },
-			offset = { 2.4, 5.3, -2.4 },
-			color = P.kingPedestal,
-			material = "Marble",
-		},
-		{
-			name = "Pillar3",
-			size = { 0.8, 4.6, 0.8 },
-			offset = { 0, 5.3, 2.6 },
-			color = P.kingPedestal,
-			material = "Marble",
-		},
-		{
-			name = "Cap1",
-			size = { 1.2, 0.3, 1.2 },
-			offset = { -2.4, 7.75, -2.4 },
-			color = GOLD,
+			name = "CenserL",
+			shape = "Cylinder",
+			size = { 1.1, 1.1, 1.1 },
+			offset = { -2.4, 3.55, -2.4 },
+			rot = { 0, 0, 90 },
+			color = BRONZE,
 			material = "Metal",
 		},
 		{
-			name = "Cap2",
-			size = { 1.2, 0.3, 1.2 },
-			offset = { 2.4, 7.75, -2.4 },
-			color = GOLD,
+			name = "CenserR",
+			shape = "Cylinder",
+			size = { 1.1, 1.1, 1.1 },
+			offset = { 2.4, 3.55, -2.4 },
+			rot = { 0, 0, 90 },
+			color = BRONZE,
 			material = "Metal",
 		},
 		{
-			name = "Cap3",
-			size = { 1.2, 0.3, 1.2 },
-			offset = { 0, 7.75, 2.6 },
+			name = "EmberL",
+			shape = "Ball",
+			size = { 0.5, 0.5, 0.5 },
+			offset = { -2.4, 4.2, -2.4 },
+			color = EMBER,
+			material = "Neon",
+		},
+		{
+			name = "EmberR",
+			shape = "Ball",
+			size = { 0.5, 0.5, 0.5 },
+			offset = { 2.4, 4.2, -2.4 },
+			color = EMBER,
+			material = "Neon",
+		},
+		{
+			name = "Stele",
+			size = { 2.6, 3.4, 0.6 },
+			offset = { 0, 4.7, 2.6 },
+			color = P.kingPedestal,
+			material = "Marble",
+		},
+		{
+			name = "SteleCap",
+			size = { 3.2, 0.4, 1 },
+			offset = { 0, 6.6, 2.6 },
 			color = GOLD,
 			material = "Metal",
 		},
@@ -555,10 +656,11 @@ Props.KingPlaceholder = {
 	},
 } :: Prop
 
--- Panggung event (M21; hub sudut 0, menghadap pusat hub = +z): lantai kayu, undakan, tirai latar, dua tiang, balok, panji.
+-- Panggung event (M21; menghadap pusat hub = +z): lantai kayu, undakan, tirai latar, rangka gerbang bertiang merah
+-- dengan atap genteng, dua lampion gantung.
 Props.EventStage = {
 	main = "EventStage",
-	parts = {
+	parts = concat({
 		{
 			name = "EventStage",
 			size = { 24, 1.2, 12 },
@@ -590,49 +692,35 @@ Props.EventStage = {
 			material = "Fabric",
 		},
 		{
-			name = "PostL",
-			size = { 0.8, 11, 0.8 },
-			offset = { -11.6, 6.7, -5.5 },
-			color = POST,
-			material = "Wood",
-		},
-		{
-			name = "PostR",
-			size = { 0.8, 11, 0.8 },
-			offset = { 11.6, 6.7, -5.5 },
-			color = POST,
-			material = "Wood",
-		},
-		{
 			name = "Beam",
-			size = { 26, 0.8, 1.2 },
-			offset = { 0, 12, -5.5 },
-			color = P.torii,
+			size = { 26, 0.9, 1.2 },
+			offset = { 0, 11.7, -5.5 },
+			color = RED,
 			material = "Wood",
 		},
 		{
 			name = "LanternL",
 			shape = "Ball",
-			size = { 1.2, 1.2, 1.2 },
-			offset = { -11.6, 12.9, -5.5 },
+			size = { 1.3, 1.5, 1.3 },
+			offset = { -9.6, 10.4, -5.1 },
 			color = EMBER,
 			material = "Neon",
 		},
 		{
 			name = "LanternR",
 			shape = "Ball",
-			size = { 1.2, 1.2, 1.2 },
-			offset = { 11.6, 12.9, -5.5 },
+			size = { 1.3, 1.5, 1.3 },
+			offset = { 9.6, 10.4, -5.1 },
 			color = EMBER,
 			material = "Neon",
 		},
-	},
+	}, redPosts(11.6, 12.2, -5.5, 1.1), chineseRoof("Roof", 0, 12.6, -5.5, 27, 4.6, ROOF)),
 } :: Prop
 
--- Papan pengumuman (M21): papan kayu di dua tiang, atap kecil, tiga lembar kertas, alas batu.
+-- Papan pengumuman (M21): papan kayu di dua tiang merah, atap genteng kecil, tiga lembar kertas, alas batu.
 Props.NoticeBoard = {
 	main = "NoticeBoard",
-	parts = {
+	parts = concat({
 		{
 			name = "NoticeBoard",
 			size = { 8, 5, 0.5 },
@@ -640,27 +728,6 @@ Props.NoticeBoard = {
 			color = { 132, 78, 46 },
 			material = "Wood",
 			collide = true,
-		},
-		{
-			name = "PostL",
-			size = { 0.6, 6.6, 0.6 },
-			offset = { -3.8, 3.3, -0.1 },
-			color = POST,
-			material = "Wood",
-		},
-		{
-			name = "PostR",
-			size = { 0.6, 6.6, 0.6 },
-			offset = { 3.8, 3.3, -0.1 },
-			color = POST,
-			material = "Wood",
-		},
-		{
-			name = "Roof",
-			size = { 9.6, 0.5, 2.2 },
-			offset = { 0, 7.1, 0.3 },
-			color = P.pavilionRoof,
-			material = "Fabric",
 		},
 		{
 			name = "PaperA",
@@ -690,13 +757,13 @@ Props.NoticeBoard = {
 			color = P.altarStone,
 			material = "Cobblestone",
 		},
-	},
+	}, redPosts(3.8, 7, -0.1, 0.6), chineseRoof("Roof", 0, 7.2, 0, 9.2, 2.4, ROOF, true)),
 } :: Prop
 
--- Lapak festival (M21): konter kayu, empat tiang, kanopi kain miring, kain latar, peti, lampion.
+-- Lapak festival (M21): konter kayu, empat tiang merah, atap genteng kecil, kain latar, peti, lampion.
 Props.FestivalStall = {
 	main = "FestivalStall",
-	parts = {
+	parts = concat({
 		{
 			name = "FestivalStall",
 			size = { 6, 2.6, 2.4 },
@@ -714,39 +781,31 @@ Props.FestivalStall = {
 		},
 		{
 			name = "PostFL",
-			size = { 0.5, 5.6, 0.5 },
-			offset = { -3.1, 2.8, 1.3 },
-			color = POST,
+			size = { 0.5, 5.8, 0.5 },
+			offset = { -3.1, 2.9, 1.3 },
+			color = RED,
 			material = "Wood",
 		},
 		{
 			name = "PostFR",
-			size = { 0.5, 5.6, 0.5 },
-			offset = { 3.1, 2.8, 1.3 },
-			color = POST,
+			size = { 0.5, 5.8, 0.5 },
+			offset = { 3.1, 2.9, 1.3 },
+			color = RED,
 			material = "Wood",
 		},
 		{
 			name = "PostBL",
-			size = { 0.5, 5.6, 0.5 },
-			offset = { -3.1, 2.8, -1.3 },
-			color = POST,
+			size = { 0.5, 5.8, 0.5 },
+			offset = { -3.1, 2.9, -1.3 },
+			color = RED,
 			material = "Wood",
 		},
 		{
 			name = "PostBR",
-			size = { 0.5, 5.6, 0.5 },
-			offset = { 3.1, 2.8, -1.3 },
-			color = POST,
+			size = { 0.5, 5.8, 0.5 },
+			offset = { 3.1, 2.9, -1.3 },
+			color = RED,
 			material = "Wood",
-		},
-		{
-			name = "Awning",
-			size = { 7.6, 0.4, 4.2 },
-			offset = { 0, 5.8, 0 },
-			rot = { -8, 0, 0 },
-			color = P.torii,
-			material = "Fabric",
 		},
 		{
 			name = "BackCloth",
@@ -770,14 +829,30 @@ Props.FestivalStall = {
 			color = EMBER,
 			material = "Neon",
 		},
-	},
+	}, chineseRoof("Roof", 0, 6, 0, 7, 3.4, ROOF, true)),
 } :: Prop
 
--- Kuil jalan peziarah (M21): alas batu, undakan, tiang marmer dengan permata emas, dua lentera batu.
--- Berdiri di alas Terrain bundar (WorldMath.terrainOps); ritual datang di M22.
+-- Kuil jalan peziarah (M21): rumah kuil kecil. Alas batu, umpak, permata emas di bawah atap genteng bertiang
+-- merah, dua lentera batu di depan. Berdiri di alas Terrain bundar (WorldMath.terrainOps).
+local function shrinePosts(): { Part }
+	local parts: { Part } = {}
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			table.insert(parts, {
+				name = "Post" .. (if sz < 0 then "N" else "S") .. (if sx < 0 then "W" else "E"),
+				size = { 0.6, 4.8, 0.6 },
+				offset = { sx * 2.6, 3.2, sz * 2.6 },
+				color = RED,
+				material = "Wood",
+			})
+		end
+	end
+	return parts
+end
+
 Props.Shrine = {
 	main = "Shrine",
-	parts = {
+	parts = concat({
 		{
 			name = "Shrine",
 			size = { 9, 0.8, 9 },
@@ -795,31 +870,24 @@ Props.Shrine = {
 			collide = true,
 		},
 		{
-			name = "Pillar",
-			size = { 1.6, 4, 1.6 },
-			offset = { 0, 4.2, 0 },
-			color = P.pavilionFloor,
-			material = "Marble",
-		},
-		{
 			name = "ShrineGem",
 			shape = "Ball",
 			size = { 1.8, 1.8, 1.8 },
-			offset = { 0, 6.9, 0 },
+			offset = { 0, 3.4, 0 },
 			color = GOLD,
 			material = "Neon",
 		},
 		{
 			name = "LanternL",
 			size = { 1, 2.2, 1 },
-			offset = { -3.2, 1.9, 3.2 },
+			offset = { -3.9, 1.9, 3.9 },
 			color = P.furnaceChimney,
 			material = "Slate",
 		},
 		{
 			name = "LanternR",
 			size = { 1, 2.2, 1 },
-			offset = { 3.2, 1.9, 3.2 },
+			offset = { 3.9, 1.9, 3.9 },
 			color = P.furnaceChimney,
 			material = "Slate",
 		},
@@ -827,7 +895,7 @@ Props.Shrine = {
 			name = "FlameL",
 			shape = "Ball",
 			size = { 0.6, 0.6, 0.6 },
-			offset = { -3.2, 3.2, 3.2 },
+			offset = { -3.9, 3.2, 3.9 },
 			color = EMBER,
 			material = "Neon",
 		},
@@ -835,127 +903,294 @@ Props.Shrine = {
 			name = "FlameR",
 			shape = "Ball",
 			size = { 0.6, 0.6, 0.6 },
-			offset = { 3.2, 3.2, 3.2 },
+			offset = { 3.9, 3.2, 3.9 },
 			color = EMBER,
 			material = "Neon",
 		},
-	},
+		{
+			name = "Finial",
+			shape = "Ball",
+			size = { 0.8, 0.8, 0.8 },
+			offset = { 0, 5.8 + roofTop(6.6) + 0.3, 0 },
+			color = P.finial,
+			material = "Neon",
+		},
+	}, shrinePosts(), chineseRoof("Roof", 0, 5.8, 0, 6.6, 6.6, ROOF)),
 } :: Prop
 
--- Paifang Tangga Agung (gerbang 4 tiang, 3 atap; sumbu lintasan = z, lebar di x). Bukaan tengah 9, samping 5,5.
-local ROOF = P.pavilionRoof
-local STONE = P.pavilionFloor
-local function gatePost(name: string, x: number, height: number): { Part }
+-- Gerbang pailou (4 tiang, 3 atap; sumbu lintasan = z, lebar di x). `height` = tinggi tiang tengah (semua ukuran lain
+-- mengikuti height / 14), `innerHalf` = jarak tiang tengah dari sumbu. Dipakai Paifang Tangga Agung dan gerbang
+-- agung di awal jalan peziarah.
+local GATE_BASE = 2.4 -- lebar alas batu tiang pada skala 1
+
+local function gatePost(name: string, x: number, height: number, s: number): { Part }
 	return {
 		{
 			name = name,
-			size = { 1.4, height, 1.4 },
+			size = { 1.4 * s, height, 1.4 * s },
 			offset = { x, height / 2, 0 },
-			color = P.torii,
+			color = RED,
 			material = "Wood",
 			collide = true,
 		},
 		{
 			name = name .. "Base",
-			size = { 2.4, 1.6, 2.4 },
-			offset = { x, 0.8, 0 },
+			size = { GATE_BASE * s, 1.6 * s, GATE_BASE * s },
+			offset = { x, 0.8 * s, 0 },
 			color = STONE,
 			material = "Marble",
 			collide = true,
 		},
 	}
 end
-local function gateRoof(name: string, x: number, y: number, width: number): { Part }
+
+-- Lebar bersih bukaan tengah (di antara alas tiang).
+function Props.gateOpening(height: number, innerHalf: number): number
+	return innerHalf * 2 - GATE_BASE * height / 14
+end
+
+function Props.gate(height: number, innerHalf: number): { Part }
+	local s = height / 14
+	local outer = innerHalf + 6.3 * s
+	local sideX = innerHalf + 3.15 * s
+	local roofDepth = 5.4 * s
+	local centerSpan = innerHalf * 2 + 1.4 * s
+	return concat(
+		gatePost("Paifang", -innerHalf, height, s),
+		gatePost("PostInnerR", innerHalf, height, s),
+		gatePost("PostOuterL", -outer, 10.5 * s, s),
+		gatePost("PostOuterR", outer, 10.5 * s, s),
+		{
+			{
+				name = "BeamCenter",
+				size = { centerSpan, 1.1 * s, 1 * s },
+				offset = { 0, 12.6 * s, 0 },
+				color = RED,
+				material = "Wood",
+			},
+			{
+				name = "BeamCenterLow",
+				size = { centerSpan, 0.7 * s, 0.8 * s },
+				offset = { 0, 10.4 * s, 0 },
+				color = { 40, 70, 120 },
+				material = "Wood",
+			},
+			{
+				name = "Plaque",
+				size = { 5 * s, 1.5 * s, 0.5 * s },
+				offset = { 0, 11.5 * s, 0 },
+				color = { 26, 34, 64 },
+				material = "SmoothPlastic",
+			},
+			{
+				name = "PlaqueFrame",
+				size = { 5.4 * s, 1.9 * s, 0.3 * s },
+				offset = { 0, 11.5 * s, 0 },
+				color = GOLD,
+				material = "Metal",
+			},
+			{
+				name = "BeamL",
+				size = { 6.3 * s, 0.9 * s, 0.9 * s },
+				offset = { -sideX, 9.4 * s, 0 },
+				color = RED,
+				material = "Wood",
+			},
+			{
+				name = "BeamR",
+				size = { 6.3 * s, 0.9 * s, 0.9 * s },
+				offset = { sideX, 9.4 * s, 0 },
+				color = RED,
+				material = "Wood",
+			},
+		},
+		chineseRoof("RoofCenter", 0, 14.3 * s, 0, innerHalf * 2 + 4 * s, roofDepth, ROOF),
+		chineseRoof("RoofL", -(innerHalf + 4.1 * s), 10.8 * s, 0, 8 * s, roofDepth, ROOF, true),
+		chineseRoof("RoofR", innerHalf + 4.1 * s, 10.8 * s, 0, 8 * s, roofDepth, ROOF, true),
+		{
+			{
+				name = "Finial",
+				shape = "Ball",
+				size = { 1.2 * s, 1.2 * s, 1.2 * s },
+				offset = { 0, 14.3 * s + roofTop(roofDepth) + 0.5 * s, 0 },
+				color = P.finial,
+				material = "Neon",
+			},
+		}
+	)
+end
+
+-- Paifang Tangga Agung: tiang tengah 14, sumbu tiang tengah berjarak 9 (bukaan bersih antar-alas 6,6).
+Props.Paifang = { main = "Paifang", parts = Props.gate(14, 4.5) } :: Prop
+
+-- Paviliun (gazebo King, Puncak, bordes tangga): lantai marmer, 4 tiang merah beralas batu di diagonal, balok
+-- keliling, atap genteng dua tingkat, mustaka. `radius` = jarak tiang dari pusat.
+function Props.pavilion(radius: number, postHeight: number): { Part }
+	local a = radius * math.sqrt(0.5)
+	local parts: { Part } = {
+		{
+			name = "Floor",
+			shape = "Cylinder",
+			size = { 0.4, radius * 2.2, radius * 2.2 },
+			offset = { 0, 0.2, 0 },
+			rot = { 0, 0, 90 },
+			color = STONE,
+			material = "Marble",
+		},
+	}
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local tag = (if sz < 0 then "N" else "S") .. (if sx < 0 then "W" else "E")
+			table.insert(parts, {
+				name = "Post" .. tag,
+				size = { 1, postHeight, 1 },
+				offset = { sx * a, postHeight / 2, sz * a },
+				color = P.pavilionPost,
+				material = "Wood",
+				collide = true,
+			})
+			table.insert(parts, {
+				name = "PostBase" .. tag,
+				size = { 1.7, 0.8, 1.7 },
+				offset = { sx * a, 0.4, sz * a },
+				color = STONE,
+				material = "Marble",
+				collide = true,
+			})
+		end
+	end
+	for _, side in { -1, 1 } do
+		table.insert(parts, {
+			name = "Beam" .. (if side < 0 then "N" else "S"),
+			size = { a * 2, 0.6, 0.6 },
+			offset = { 0, postHeight - 0.5, side * a },
+			color = RED,
+			material = "Wood",
+		})
+		table.insert(parts, {
+			name = "Beam" .. (if side < 0 then "W" else "E"),
+			size = { 0.6, 0.6, a * 2 },
+			offset = { side * a, postHeight - 0.5, 0 },
+			color = RED,
+			material = "Wood",
+		})
+	end
+	local lower, upper = radius * 2.2, radius * 1.3
+	local lowerY = postHeight + 0.25
+	local upperY = lowerY + roofTop(lower) + 1.2
+	table.insert(parts, {
+		name = "RoofDrum",
+		size = { upper * 0.7, upperY - lowerY, upper * 0.7 },
+		offset = { 0, (lowerY + upperY) / 2, 0 },
+		color = P.pavilionPost,
+		material = "Wood",
+	})
+	table.insert(parts, {
+		name = "Finial",
+		shape = "Ball",
+		size = { 1.4, 1.4, 1.4 },
+		offset = { 0, upperY + roofTop(upper, true) + 0.6, 0 },
+		color = P.finial,
+		material = "Neon",
+	})
+	return concat(
+		parts,
+		chineseRoof("RoofLower", 0, lowerY, 0, lower, lower, ROOF),
+		chineseRoof("RoofUpper", 0, upperY, 0, upper, upper, ROOF, true)
+	)
+end
+
+-- Lentera tiang: bagian pertama = rumah lentera (World.lamp menaruh PointLight di situ), tiang merah beralas batu,
+-- atap genteng kecil, mustaka emas.
+function Props.lantern(): { Part }
 	return {
 		{
-			name = name .. "Eave",
-			size = { width, 0.6, 5.4 },
-			offset = { x, y, 0 },
-			color = ROOF,
-			material = "Fabric",
+			name = "LampBulb",
+			size = { 1.5, 1.7, 1.5 },
+			offset = { 0, 6.25, 0 },
+			color = WorldTheme.Lamp.bulbColor,
+			material = "Neon",
 		},
 		{
-			name = name .. "Upper",
-			size = { width * 0.72, 0.6, 3.4 },
-			offset = { x, y + 0.8, 0 },
-			color = ROOF,
-			material = "Fabric",
+			name = "LampPost",
+			size = { 0.7, 5.1, 0.7 },
+			offset = { 0, 2.85, 0 },
+			color = WorldTheme.Lamp.postColor,
+			material = "Wood",
+			collide = true,
 		},
 		{
-			name = name .. "Ridge",
-			size = { width * 0.76, 0.35, 0.7 },
-			offset = { x, y + 1.3, 0 },
+			name = "LampBase",
+			size = { 1.6, 0.6, 1.6 },
+			offset = { 0, 0.3, 0 },
+			color = STONE,
+			material = "Marble",
+			collide = true,
+		},
+		{
+			name = "LampCap",
+			size = { 2.5, 0.35, 2.5 },
+			offset = { 0, 7.28, 0 },
+			color = ROOF,
+			material = TILE,
+		},
+		{
+			name = "LampTip",
+			shape = "Ball",
+			size = { 0.6, 0.6, 0.6 },
+			offset = { 0, 7.7, 0 },
 			color = GOLD,
 			material = "Metal",
 		},
 	}
 end
 
-Props.Paifang = {
-	main = "Paifang",
-	parts = concat(
-		gatePost("Paifang", -4.5, 14),
-		gatePost("PostInnerR", 4.5, 14),
-		gatePost("PostOuterL", -10.8, 10.5),
-		gatePost("PostOuterR", 10.8, 10.5),
+-- Bingkai gerbang Alam Rahasia di hub: dua tiang batu beralas, balok merah, atap genteng. Lempeng portal Neon
+-- (8 x 11) dibangun server/SecretRealm di tengah bingkai. Tiang di +-5,8: lentera hub di sudut 150 berdiri 3,7 stud
+-- dari pusat gerbang (tumpang-tindih lama dengan lempeng portal), jadi bingkai harus lebih lebar dari itu.
+Props.RealmGateFrame = {
+	main = "RealmGateFrame",
+	parts = concat({
 		{
-			{
-				name = "BeamCenter",
-				size = { 10.4, 1.1, 1 },
-				offset = { 0, 12.6, 0 },
-				color = P.torii,
-				material = "Wood",
-			},
-			{
-				name = "BeamCenterLow",
-				size = { 10.4, 0.7, 0.8 },
-				offset = { 0, 10.4, 0 },
-				color = { 40, 70, 120 },
-				material = "Wood",
-			},
-			{
-				name = "Plaque",
-				size = { 5, 1.5, 0.5 },
-				offset = { 0, 11.5, 0 },
-				color = { 26, 34, 64 },
-				material = "SmoothPlastic",
-			},
-			{
-				name = "PlaqueFrame",
-				size = { 5.4, 1.9, 0.3 },
-				offset = { 0, 11.5, 0 },
-				color = GOLD,
-				material = "Metal",
-			},
-			{
-				name = "BeamL",
-				size = { 6.3, 0.9, 0.9 },
-				offset = { -7.65, 9.4, 0 },
-				color = P.torii,
-				material = "Wood",
-			},
-			{
-				name = "BeamR",
-				size = { 6.3, 0.9, 0.9 },
-				offset = { 7.65, 9.4, 0 },
-				color = P.torii,
-				material = "Wood",
-			},
+			name = "RealmGateFrame",
+			size = { 1.6, 12, 1.6 },
+			offset = { -5.8, 6, 0 },
+			color = P.altarStone,
+			material = "Slate",
+			collide = true,
 		},
-		gateRoof("RoofCenter", 0, 14.3, 13),
-		gateRoof("RoofL", -8.6, 10.8, 8),
-		gateRoof("RoofR", 8.6, 10.8, 8),
 		{
-			{
-				name = "Finial",
-				shape = "Ball",
-				size = { 1.2, 1.2, 1.2 },
-				offset = { 0, 16.3, 0 },
-				color = P.finial,
-				material = "Neon",
-			},
-		}
-	),
+			name = "PillarR",
+			size = { 1.6, 12, 1.6 },
+			offset = { 5.8, 6, 0 },
+			color = P.altarStone,
+			material = "Slate",
+			collide = true,
+		},
+		{
+			name = "PillarBaseL",
+			size = { 2.6, 1.2, 2.6 },
+			offset = { -5.8, 0.6, 0 },
+			color = STONE,
+			material = "Marble",
+			collide = true,
+		},
+		{
+			name = "PillarBaseR",
+			size = { 2.6, 1.2, 2.6 },
+			offset = { 5.8, 0.6, 0 },
+			color = STONE,
+			material = "Marble",
+			collide = true,
+		},
+		{
+			name = "Lintel",
+			size = { 14, 0.9, 1.2 },
+			offset = { 0, 12.2, 0 },
+			color = RED,
+			material = "Wood",
+		},
+	}, chineseRoof("Roof", 0, 13.1, 0, 15, 4, ROOF, true)),
 } :: Prop
 
 -- Singa batu penjaga kaki tangga (primitif; +z = depan).
@@ -1024,7 +1259,7 @@ Props.IncenseBurner = {
 			size = { 2.2, 2.6, 2.6 },
 			offset = { 0, 1.9, 0 },
 			rot = { 0, 0, 90 },
-			color = { 128, 96, 52 },
+			color = BRONZE,
 			material = "Metal",
 			collide = true,
 		},
@@ -1083,6 +1318,7 @@ Props.List = {
 	"Paifang",
 	"StoneLion",
 	"IncenseBurner",
+	"RealmGateFrame",
 }
 
 function Props.get(id: string): Prop

@@ -47,7 +47,7 @@ local WorldTheme = {
 		tintColor = { 255, 222, 214 },
 	},
 	Lamp = {
-		postColor = { 96, 86, 78 },
+		postColor = { 150, 50, 38 }, -- tiang lentera merah
 		bulbColor = { 255, 214, 150 },
 		lightEnabled = true, -- senja: lentera menyala
 		lightBrightness = 1.4,
@@ -70,7 +70,7 @@ local WorldTheme = {
 	},
 	Foundations = {
 		floorHeight = 2, -- tebal Base pulau, Hub, dan NestBase (puncak Y=0 -> dasar Y=-2)
-		bridgeHeight = 1, -- tebal jembatan (puncak Y=0 -> dasar Y=-1)
+		bridgeHeight = 2, -- tebal dek jembatan batu lengkung
 		rimHeight = 0.6, -- tebal bingkai batu pulau
 		rimCenterY = -0.4, -- pusat Y Rim -> puncak -0,10, dasar -0,70
 	},
@@ -81,8 +81,8 @@ local WorldTheme = {
 		plotSoil = { 116, 80, 54 },
 		plotBed = { 92, 66, 44 },
 		eventLot = { 232, 214, 150 },
-		bridge = { 162, 124, 86 },
-		bridgeRail = { 120, 86, 56 },
+		bridge = { 204, 198, 186 }, -- dek batu
+		bridgeRail = { 228, 222, 210 }, -- langkan marmer
 		nestBase = { 126, 158, 98 },
 		kingPedestal = { 228, 222, 210 },
 		signWood = { 68, 48, 36 },

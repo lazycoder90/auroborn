@@ -6540,7 +6540,7 @@ do
 	local fixed = WM.fixedDecorations(L)
 	check(
 		#fixed == 1 + #L.groves.list * L.paths.lanterns + #WM.roadLanterns(L),
-		"dekorasi tetap: tori agung + lentera jalur + lentera jalan peziarah"
+		"dekorasi tetap: gerbang agung + lentera jalur + lentera jalan peziarah"
 	)
 	local estimate = WM.instanceEstimate(L, decos, fixed)
 	check(
@@ -6633,12 +6633,8 @@ do
 
 	-- Tori agung: lebar bersih >= jembatan utara, berdiri di tanah hub (bukan di jembatan).
 	do
-		local PropsToriiHalf = L.torii.postHalfSpan -- setengah jarak tiang tori pada skala 1 (dibaca World.torii)
-		check(L.torii.grandScale >= 3.2, "tori agung skala >= 3,2")
-		check(
-			(PropsToriiHalf * 2 - 0.8) * L.torii.grandScale > L.pilgrimRoad.bridgeWidth,
-			"lebar bersih tori agung melewati jembatan utara"
-		)
+		-- Lebar bersih gerbang (dari part Props.gate) diuji di blok properti.
+		check(L.torii.grandScale >= 3.2, "gerbang agung skala >= 3,2")
 		check(L.pilgrimRoad.bridgeWidth == 12, "jembatan utara 12 stud")
 		local grand = 0
 		local toriiOk = true
@@ -6658,11 +6654,29 @@ do
 				end
 			end
 		end
-		check(
-			toriiOk,
-			"tori berdiri di tanah hub atau di luar sungai (tiang tidak melayang di air)"
-		)
-		check(grand == 1, "satu tori agung di jembatan utara")
+		check(toriiOk, "pusat gerbang di tanah hub atau di luar sungai")
+		-- Keempat tiang (bukan hanya pusat): sudut terluar tiap alas tiang masih di darat, 1 stud dari tebing sungai.
+		do
+			local PropsG = shared("Data/Props")
+			local parts = PropsG.gate(
+				L.torii.postHeight * L.torii.grandScale,
+				L.torii.postHalfSpan * L.torii.grandScale
+			)
+			local centerR = L.hub.radius - 2.5 -- sama dengan WM.fixedDecorations
+			local farthest = 0
+			for _, part in parts do
+				if part.collide then
+					local x = math.abs(part.offset[1]) + part.size[1] / 2
+					local z = centerR + math.abs(part.offset[3]) + part.size[3] / 2
+					farthest = math.max(farthest, math.sqrt(x * x + z * z))
+				end
+			end
+			check(
+				farthest > L.hub.radius and farthest <= L.moat.innerRadius - 1,
+				`tiang gerbang agung di darat: sudut terjauh r {farthest} <= tebing sungai - 1`
+			)
+		end
+		check(grand == 1, "satu gerbang agung di jembatan utara")
 	end
 
 	-- M21: jalan peziarah dan 4 kuil.
@@ -6680,6 +6694,66 @@ do
 			WM.pointOnBridge(L, { x = 0, z = -90 }, 0) and not WM.pointInMoat(L, road.points[1], 0),
 			"jembatan utara dihitung sebagai jembatan; ujungnya di luar sungai"
 		)
+		-- Jembatan batu lengkung: ujung rata dengan lantai hub dan jalan, puncak di tengah, simetris, landai.
+		do
+			local arc = WM.bridgeArc(L)
+			local n = #arc
+			check(
+				n == road.bridgeSegments + 1
+					and road.bridgeSegments % 2 == 0
+					and road.bridgeSegments >= 6,
+				"busur jembatan: jumlah potong genap (puncak di sambungan), minimal 6"
+			)
+			check(
+				arc[1].y == L.surfaceY
+					and approx(arc[n].y, L.surfaceY, 1e-9)
+					and approx(arc[1].x, pb.from.x, 1e-9)
+					and approx(arc[1].z, pb.from.z, 1e-9)
+					and approx(arc[n].x, pb.to.x, 1e-9)
+					and approx(arc[n].z, pb.to.z, 1e-9),
+				"busur jembatan: kedua ujung di surfaceY, tepat di ujung bentang"
+			)
+			local mid = arc[(n + 1) / 2]
+			check(
+				approx(mid.y, L.surfaceY + road.bridgeRise, 1e-9)
+					and road.bridgeRise >= 2
+					and road.bridgeRise <= 5,
+				"busur jembatan: puncak = bridgeRise di tengah, agak melengkung (2..5 stud)"
+			)
+			local arcOk = true
+			local maxSlope = 0
+			for i = 1, n do
+				if not approx(arc[i].y, arc[n + 1 - i].y, 1e-9) or arc[i].y > mid.y + 1e-9 then
+					arcOk = false
+				end
+				if i < n then
+					local run = WM.distance(arc[i], arc[i + 1])
+					local rising = arc[i + 1].y > arc[i].y
+					if run <= 0 or rising ~= (i < (n + 1) / 2) then
+						arcOk = false
+					end
+					maxSlope = math.max(
+						maxSlope,
+						math.deg(math.atan2(math.abs(arc[i + 1].y - arc[i].y), run))
+					)
+				end
+			end
+			check(arcOk, "busur jembatan: simetris, naik sampai tengah lalu turun")
+			check(maxSlope <= 20, `busur jembatan: kemiringan terbesar {maxSlope} <= 20 derajat`)
+			check(
+				road.bridgeWallHeight >= 2.5
+					and road.bridgeWidth - 2 * road.bridgeWallThickness >= 8,
+				"langkan jembatan: tinggi >= 2,5 dan jalan bersih >= 8 stud"
+			)
+			local piersOk = #road.bridgePierFractions >= 2
+			for _, f in road.bridgePierFractions do
+				local r = L.hub.radius + f * WM.distance(pb.from, pb.to)
+				if r < L.moat.innerRadius + 3 or r > L.moat.outerRadius - 3 then
+					piersOk = false
+				end
+			end
+			check(piersOk, "pilar jembatan berdiri di dalam sungai (bukan di tebing)")
+		end
 		local roadOk = true
 		for k, p in road.points do
 			if
@@ -8045,6 +8119,7 @@ do
 		Marble = true,
 		Neon = true,
 		SmoothPlastic = true,
+		ClayRoofTiles = true,
 	}
 	local SHAPES = { Block = true, Ball = true, Cylinder = true, Wedge = true }
 	local MAIN = {
@@ -8060,8 +8135,9 @@ do
 		Paifang = "Paifang",
 		StoneLion = "StoneLion",
 		IncenseBurner = "IncenseBurner",
+		RealmGateFrame = "RealmGateFrame",
 	}
-	check(#PropsD.List == 12, "12 properti")
+	check(#PropsD.List == 13, "13 properti")
 	for _, id in PropsD.List do
 		local prop = PropsD.get(id)
 		local ok = prop.main == MAIN[id] and #prop.parts >= 6 and prop.parts[1].name == prop.main
@@ -8110,10 +8186,165 @@ do
 			"Paifang",
 			"StoneLion",
 			"IncenseBurner",
+			"RealmGateFrame",
 		}
 	do
 		check(PropsD.get(id).parts[1].collide == true, `properti {id}: bagian utama padat`)
 	end
+
+	-- Gaya Tiongkok: daftar part hasil pembangkit sah (nama unik, ukuran > 0, bahan dikenal).
+	local function listOk(parts): boolean
+		local names = {}
+		for _, part in parts do
+			if
+				names[part.name]
+				or part.size[1] <= 0
+				or part.size[2] <= 0
+				or part.size[3] <= 0
+				or not MATERIALS[part.material]
+				or (part.shape ~= nil and not SHAPES[part.shape])
+			then
+				return false
+			end
+			names[part.name] = true
+		end
+		return true
+	end
+	-- Atap melengkung: 4 bilah tepi miring + 4 ujung sudut terangkat (lebih curam), semuanya genteng, dan tiap
+	-- bilah naik ke arah LUAR (ujung luarnya lebih tinggi daripada pusat badan atap).
+	local function curvedRoof(parts, roofName: string): boolean
+		local body, eaves, tips = nil, 0, 0
+		for _, part in parts do
+			if part.name == roofName then
+				body = part
+			end
+		end
+		if not body or body.material ~= "ClayRoofTiles" then
+			return false
+		end
+		for _, part in parts do
+			local suffix = string.sub(part.name, #roofName + 1)
+			local isEave = string.sub(part.name, 1, #roofName + 4) == roofName .. "Eave"
+			local isTip = string.sub(part.name, 1, #roofName + 3) == roofName .. "Tip"
+			if (isEave and #suffix == 5) or (isTip and #suffix == 5) then
+				local rot = part.rot
+				if
+					not rot
+					or part.material ~= "ClayRoofTiles"
+					or part.offset[2] <= body.offset[2]
+				then
+					return false
+				end
+				-- Arah luar di x/z = tanda (offset - pusat badan); kemiringan harus menaikkan sisi itu.
+				local dx, dz = part.offset[1] - body.offset[1], part.offset[3] - body.offset[3]
+				if math.abs(dx) > 1e-6 and rot[3] * dx <= 0 and not (isEave and rot[3] == 0) then
+					return false
+				end
+				if math.abs(dz) > 1e-6 and rot[1] * dz >= 0 and not (isEave and rot[1] == 0) then
+					return false
+				end
+				if isEave then
+					if rot[1] == 0 and rot[3] == 0 then
+						return false
+					end
+					eaves += 1
+				else
+					if rot[1] == 0 or rot[3] == 0 then
+						return false
+					end
+					tips += 1
+				end
+			end
+		end
+		return eaves == 4 and tips == 4
+	end
+	for id, roofs in
+		{
+			ShopKiosk = { "Roof" },
+			SellStand = { "Roof" },
+			EventStage = { "Roof" },
+			NoticeBoard = { "Roof" },
+			FestivalStall = { "Roof" },
+			Shrine = { "Roof" },
+			Paifang = { "RoofCenter", "RoofL", "RoofR" },
+			RealmGateFrame = { "Roof" },
+		}
+	do
+		for _, roofName in roofs do
+			check(
+				curvedRoof(PropsD.get(id).parts, roofName),
+				`{id}.{roofName}: atap genteng dengan tepi dan sudut terangkat`
+			)
+		end
+	end
+	for _, id in PropsD.List do
+		for _, part in PropsD.get(id).parts do
+			if part.material == "Fabric" and string.find(part.name, "Roof") then
+				check(false, `{id}.{part.name}: atap tidak boleh kain datar`)
+			end
+		end
+	end
+	local LW = shared("Data/WorldLayout")
+	local pav = PropsD.pavilion(LW.hub.gazebo.radius, LW.hub.gazebo.postHeight)
+	check(
+		listOk(pav) and curvedRoof(pav, "RoofLower") and curvedRoof(pav, "RoofUpper"),
+		"paviliun: part sah, dua tingkat atap melengkung"
+	)
+	local small = PropsD.pavilion(3, 7)
+	check(
+		listOk(small) and #small == #pav,
+		"paviliun kecil: part sah, jumlah part tidak bergantung ukuran"
+	)
+	check(LW.decor.partsPerKind.pavilion == #pav + 1, `partsPerKind.pavilion = {#pav} part + Model`)
+	local gateHeight = LW.torii.postHeight * LW.torii.grandScale
+	local gateHalf = LW.torii.postHalfSpan * LW.torii.grandScale
+	local gate = PropsD.gate(gateHeight, gateHalf)
+	check(
+		listOk(gate) and curvedRoof(gate, "RoofCenter") and gate[1].collide == true,
+		"gerbang agung: part sah, atap melengkung, tiang padat"
+	)
+	check(LW.decor.partsPerKind.torii == #gate + 1, `partsPerKind.torii = {#gate} part + Model`)
+	check(
+		PropsD.gateOpening(gateHeight, gateHalf) > LW.pilgrimRoad.bridgeWidth,
+		"bukaan tengah gerbang agung lebih lebar dari jembatan utara"
+	)
+	-- Bukaan dihitung dari part yang sebenarnya: jarak antar-alas tiang tengah.
+	do
+		local left, right
+		for _, part in gate do
+			if part.name == "PaifangBase" then
+				left = part
+			elseif part.name == "PostInnerRBase" then
+				right = part
+			end
+		end
+		check(
+			left ~= nil
+				and right ~= nil
+				and approx(
+					(right.offset[1] - right.size[1] / 2) - (left.offset[1] + left.size[1] / 2),
+					PropsD.gateOpening(gateHeight, gateHalf),
+					1e-6
+				),
+			"gateOpening sama dengan celah antar-alas tiang tengah"
+		)
+	end
+	check(
+		approx(PropsD.gateOpening(14, 4.5), 6.6, 1e-6) and #PropsD.Paifang.parts == #gate,
+		"Paifang tangga = gerbang yang sama pada tinggi 14 (bukaan 6,6)"
+	)
+	local lantern = PropsD.lantern()
+	check(
+		listOk(lantern)
+			and #lantern <= 5
+			and lantern[1].name == "LampBulb"
+			and lantern[1].material == "Neon",
+		"lentera: maks 5 part, rumah lentera Neon di urutan pertama (tempat PointLight)"
+	)
+	check(
+		LW.decor.partsPerKind.lantern == #lantern + 1,
+		`partsPerKind.lantern = {#lantern} part + PointLight`
+	)
 	local badGet = pcall(PropsD.get, "nope")
 	check(not badGet, "Props.get: properti tidak ada -> error")
 end

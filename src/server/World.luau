@@ -172,28 +172,13 @@ function World.buildProp(prop: Props.Prop, cframe: CFrame, parent: Instance): Pa
 	return main :: Part
 end
 
--- Lentera tiang: tiang + bola kaca; menyala (Neon + PointLight) bila tema mengaktifkan lampu.
+-- Lentera tiang (bentuk dari Props.lantern): rumah lentera menyala (Neon + PointLight) bila tema mengaktifkan lampu.
+local LANTERN: Props.Prop = { main = "LampBulb", parts = Props.lantern() }
 local function lamp(parent: Instance, position: Vector3)
-	block(
-		"LampPost",
-		Vector3.new(0.8, 8, 0.8),
-		CFrame.new(position + Vector3.new(0, 4, 0)),
-		rgb(WorldTheme.Lamp.postColor),
-		Enum.Material.Metal,
-		parent
-	)
-	local bulb = make("Part", {
-		Name = "LampBulb",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(2, 2, 2),
-		CFrame = CFrame.new(position + Vector3.new(0, 8.6, 0)),
-		Color = rgb(WorldTheme.Lamp.bulbColor),
-		Material = if WorldTheme.Lamp.lightEnabled
-			then Enum.Material.Neon
-			else Enum.Material.SmoothPlastic,
-		Anchored = true,
-		CanCollide = false,
-	}, parent)
+	local bulb = World.buildProp(LANTERN, CFrame.new(position), parent)
+	if not WorldTheme.Lamp.lightEnabled then
+		bulb.Material = Enum.Material.SmoothPlastic
+	end
 	make("PointLight", {
 		Color = rgb(WorldTheme.Lamp.bulbColor),
 		Brightness = WorldTheme.Lamp.lightBrightness,
@@ -341,7 +326,9 @@ local function setSignText(island: Island, text: string)
 	end
 end
 
--- Jembatan dari tepi hub melewati sungai cincin: papan kayu + pagar rendah di kedua sisi.
+-- Jembatan batu lengkung dari tepi hub melewati sungai cincin: dek marmer per potong lurus mengikuti
+-- WorldMath.bridgeArc, langkan pejal (menahan pemain) dengan tiang berkepala di tiap sambungan, dua pilar ke dasar
+-- sungai.
 local function buildBridge(
 	name: string,
 	railName: string,
@@ -353,29 +340,78 @@ local function buildBridge(
 	},
 	folder: Folder
 )
-	local bridgeH = WorldTheme.Foundations.bridgeHeight
-	local length = WorldMath.distance(span.from, span.to)
-	local middle = { x = (span.from.x + span.to.x) / 2, z = (span.from.z + span.to.z) / 2 }
-	local bridgePos = v3(middle, -bridgeH / 2)
-	local heading = CFrame.lookAt(bridgePos, Vector3.new(0, -bridgeH / 2, 0))
-	block(
-		name,
-		Vector3.new(span.width, bridgeH, length + 1),
-		heading,
-		rgb(WorldTheme.Palette.bridge),
-		Enum.Material.WoodPlanks,
-		folder
-	)
-	for _, side in { -1, 1 } do
-		local rail = block(
-			railName,
-			Vector3.new(0.5, 1.6, length + 1),
-			heading * CFrame.new(side * (span.width / 2 - 0.25), 0.8, 0),
-			rgb(WorldTheme.Palette.bridgeRail),
-			Enum.Material.Wood,
-			folder
+	local road = WorldLayout.pilgrimRoad
+	local deckH = WorldTheme.Foundations.bridgeHeight
+	local wallH, wallT = road.bridgeWallHeight, road.bridgeWallThickness
+	local wallX = span.width / 2 - wallT / 2
+	local stone = rgb(WorldTheme.Palette.bridge)
+	local railColor = rgb(WorldTheme.Palette.bridgeRail)
+	local model = make("Model", { Name = name .. "_Model" }, folder)
+	local upright = CFrame.lookAt(v3(span.from, 0), v3(span.to, 0)).Rotation
+
+	local joints: { Vector3 } = {}
+	for _, j in WorldMath.bridgeArc(WorldLayout) do
+		table.insert(joints, Vector3.new(j.x, j.y, j.z))
+	end
+	for i = 1, #joints - 1 do
+		local a, b = joints[i], joints[i + 1]
+		local top = CFrame.lookAt((a + b) / 2, b) -- permukaan dek potong ini; -Z = arah menjauhi hub
+		local length = (b - a).Magnitude
+		block(
+			name,
+			Vector3.new(span.width, deckH, length),
+			top * CFrame.new(0, -deckH / 2, 0),
+			stone,
+			Enum.Material.Marble,
+			model
 		)
-		rail.CanCollide = false
+		for _, side in { -1, 1 } do
+			block(
+				railName,
+				Vector3.new(wallT, wallH, length),
+				top * CFrame.new(side * wallX, wallH / 2, 0),
+				railColor,
+				Enum.Material.Marble,
+				model
+			)
+		end
+	end
+	-- Tiang langkan tegak di tiap sambungan (menutup celah antar-potong langkan yang miring).
+	local postH = wallH + 1.1
+	for _, joint in joints do
+		for _, side in { -1, 1 } do
+			local base = CFrame.new(joint) * upright * CFrame.new(side * wallX, 0, 0)
+			block(
+				"BridgePost",
+				Vector3.new(wallT + 0.4, postH, wallT + 0.4),
+				base * CFrame.new(0, postH / 2 - 0.5, 0),
+				railColor,
+				Enum.Material.Marble,
+				model
+			)
+			ornament(
+				"BridgePostCap",
+				Vector3.new(1.3, 1.3, 1.3),
+				base * CFrame.new(0, postH - 0.1, 0),
+				railColor,
+				Enum.Material.Marble,
+				model,
+				Enum.PartType.Ball
+			)
+		end
+	end
+	local floorY = WorldLayout.moat.floorY
+	for _, fraction in road.bridgePierFractions do
+		local at = joints[1]:Lerp(joints[#joints], fraction)
+		local topY = SURFACE_Y + road.bridgeRise * 4 * fraction * (1 - fraction) - deckH / 2
+		block(
+			"BridgePier",
+			Vector3.new(span.width - 2, topY - floorY, 4),
+			CFrame.new(at.X, (topY + floorY) / 2, at.Z) * upright,
+			rgb(WorldTheme.Palette.islandRim),
+			Enum.Material.Cobblestone,
+			model
+		)
 	end
 end
 
@@ -477,7 +513,7 @@ local function buildIsland(index: number, folder: Folder): Island
 	furnace:SetAttribute("Kind", "Furnace")
 	furnace:SetAttribute("Slots", 0)
 
-	-- Altar tetas (Data/Props, M16): undakan, pilar, cawan, permata; label, cahaya, dan prompt dari klien.
+	-- Altar tetas (Data/Props, M16): alas bertingkat, pedupaan, prasasti, cawan, permata; label, cahaya, dan prompt dari klien.
 	local altar = World.buildProp(
 		Props.Altar,
 		frame * CFrame.new(WorldLayout.islands.altar.x, 0, WorldLayout.islands.altar.z),
@@ -503,7 +539,7 @@ local function buildIsland(index: number, folder: Folder): Island
 	}
 end
 
--- Paviliun primitif (4 tiang + 2 atap bertingkat + lantai + 2 hiasan puncak = 9 part).
+-- Paviliun bergaya Tiongkok (bentuk dari Props.pavilion): tiang merah, balok keliling, atap genteng dua tingkat.
 local function pavilion(
 	parent: Instance,
 	name: string,
@@ -512,62 +548,10 @@ local function pavilion(
 	postHeight: number
 )
 	local model = make("Model", { Name = name }, parent)
-	local postColor = rgb(WorldTheme.Palette.pavilionPost)
-	local roofColor = rgb(WorldTheme.Palette.pavilionRoof)
-	ornament(
-		"Floor",
-		Vector3.new(0.4, radius * 2.2, radius * 2.2),
-		CFrame.new(center + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		rgb(WorldTheme.Palette.pavilionFloor),
-		Enum.Material.Marble,
-		model,
-		Enum.PartType.Cylinder
-	)
-	for i = 0, 3 do
-		local a = math.rad(45 + i * 90)
-		block(
-			"Post",
-			Vector3.new(1, postHeight, 1),
-			CFrame.new(
-				center + Vector3.new(math.sin(a) * radius, postHeight / 2, math.cos(a) * radius)
-			),
-			postColor,
-			Enum.Material.Wood,
-			model
-		)
-	end
-	ornament(
-		"RoofLower",
-		Vector3.new(radius * 2.6, 0.7, radius * 2.6),
-		CFrame.new(center + Vector3.new(0, postHeight + 0.35, 0)),
-		roofColor,
-		Enum.Material.Fabric,
+	World.buildProp(
+		{ main = name, parts = Props.pavilion(radius, postHeight) },
+		CFrame.new(center),
 		model
-	)
-	ornament(
-		"RoofUpper",
-		Vector3.new(radius * 1.7, 0.7, radius * 1.7),
-		CFrame.new(center + Vector3.new(0, postHeight + 2.2, 0)),
-		roofColor,
-		Enum.Material.Fabric,
-		model
-	)
-	ornament(
-		"RoofPost",
-		Vector3.new(0.6, 1.6, 0.6),
-		CFrame.new(center + Vector3.new(0, postHeight + 1.3, 0)),
-		postColor,
-		Enum.Material.Wood,
-		model
-	)
-	ornament(
-		"Finial",
-		Vector3.new(1.4, 1.4, 1.4),
-		CFrame.new(center + Vector3.new(0, postHeight + 3.2, 0)),
-		rgb(WorldTheme.Palette.finial),
-		Enum.Material.Neon,
-		model,
-		Enum.PartType.Ball
 	)
 	return model
 end
@@ -660,7 +644,7 @@ local function buildHub(folder: Folder)
 		events,
 		"EventStageSign",
 		Vector3.new(14, 2.2, 0.3),
-		stageFrame * CFrame.new(0, 12, -4.7),
+		stageFrame * CFrame.new(0, 10.1, -4.7), -- di bawah balok dan atap rangka panggung
 		"EVENT STAGE",
 		Enum.NormalId.Back
 	)
@@ -731,8 +715,9 @@ local function buildPilgrim(folder: Folder)
 		textSign(
 			model,
 			"ShrineSign",
-			Vector3.new(8, 2.4, 0.3),
-			frame * CFrame.new(0, 3.2, 4.8),
+			-- Papan nama di bawah tepi atap depan: permata di dalam rumah kuil terlihat di bawahnya.
+			Vector3.new(7, 1.6, 0.3),
+			frame * CFrame.new(0, 4.9, 3.5),
 			`{shrine.name}\nRequires {Realms.getTier(shrine.minTier).name}`,
 			Enum.NormalId.Back
 		)
@@ -831,37 +816,16 @@ local function flower(parent: Instance, deco: WorldMath.Deco)
 	)
 end
 
--- Torii: 2 tiang + 2 balok melintang, menghadap arah jembatan. Diskalakan `deco.scale` (agung 3,2).
+-- Gerbang agung (pailou 4 tiang 3 atap, bentuk dari Props.gate) di awal jalan peziarah; lintasan = sumbu Z lokal.
+-- Kunci data lama tetap "torii".
 local function torii(parent: Instance, deco: WorldMath.Deco)
-	local s = deco.scale
+	local T = WorldLayout.torii
 	local frame = CFrame.new(deco.x, GROUND_Y, deco.z) * CFrame.Angles(0, math.rad(deco.rotDeg), 0)
-	local color = rgb(WorldTheme.Palette.torii)
-	for _, side in { -1, 1 } do
-		block(
-			"ToriiPost",
-			Vector3.new(0.8 * s, 7 * s, 0.8 * s),
-			frame * CFrame.new(side * WorldLayout.torii.postHalfSpan * s, 3.5 * s, 0),
-			color,
-			Enum.Material.Wood,
-			parent
-		)
-	end
-	ornament(
-		"ToriiBeam",
-		Vector3.new(9.6 * s, 0.7 * s, 0.9 * s),
-		frame * CFrame.new(0, 7.2 * s, 0),
-		color,
-		Enum.Material.Wood,
-		parent
-	)
-	ornament(
-		"ToriiTie",
-		Vector3.new(8 * s, 0.5 * s, 0.6 * s),
-		frame * CFrame.new(0, 5.9 * s, 0),
-		color,
-		Enum.Material.Wood,
-		parent
-	)
+	local model = make("Model", { Name = "GrandGate" }, parent)
+	World.buildProp({
+		main = "Paifang",
+		parts = Props.gate(T.postHeight * deco.scale, T.postHalfSpan * deco.scale),
+	}, frame, model)
 end
 
 local function buildDecor(root: Folder)
@@ -963,9 +927,19 @@ local function buildGrandStair(root: Folder)
 			model
 		)
 	end
+	-- Tiap potong dinding diberi kepala tiang marmer di ujung atasnya (langkan berundak).
+	local postSize = S.wallThickness + 0.4
 	local function walls(z0: number, z1: number, y: number)
 		for _, side in { -1, 1 } do
 			solid("Wall", side * wallX, S.wallThickness, z0, z1, y + S.wallHeight)
+			ornament(
+				"WallPost",
+				Vector3.new(postSize, 1, postSize),
+				CFrame.new(side * wallX, y + S.wallHeight + 0.5, z0 + postSize / 2),
+				stone,
+				Enum.Material.Marble,
+				model
+			)
 		end
 	end
 	local function lantern(z: number, y: number)

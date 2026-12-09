@@ -246,6 +246,23 @@ function WorldMath.pilgrimBridge(
 	}
 end
 
+-- Titik sambungan permukaan dek jembatan lengkung, dari tepi hub ke ujung luar (bridgeSegments + 1 titik).
+-- Profil parabola: kedua ujung di surfaceY, puncak surfaceY + bridgeRise di tengah bentang.
+function WorldMath.bridgeArc(L: Layout): { { x: number, y: number, z: number } }
+	local span = WorldMath.pilgrimBridge(L)
+	local road = L.pilgrimRoad
+	local out = {}
+	for i = 0, road.bridgeSegments do
+		local t = i / road.bridgeSegments
+		table.insert(out, {
+			x = lerp(span.from.x, span.to.x, t),
+			y = L.surfaceY + road.bridgeRise * 4 * t * (1 - t),
+			z = lerp(span.from.z, span.to.z, t),
+		})
+	end
+	return out
+end
+
 -- Penyeberangan sungai cincin: jembatan utara dan Tangga Agung (tidak ada yang lain).
 function WorldMath.pointOnBridge(L: Layout, p: Vec2, margin: number): boolean
 	if WorldMath.pointOnStair(L, p, margin) then
@@ -1076,7 +1093,7 @@ function WorldMath.decorations(L: Layout): { Deco }
 	return out
 end
 
--- Dekorasi tetap: tori agung di jembatan utara, lentera jalur sarang dan jalan peziarah. (Hiasan Tangga Agung
+-- Dekorasi tetap: gerbang agung (pailou; kind "torii") di ujung hub jembatan utara, lentera jalur sarang dan jalan peziarah. (Hiasan Tangga Agung
 -- dibangun bersama tangganya di server/World.)
 function WorldMath.fixedDecorations(L: Layout): { Deco }
 	local out: { Deco } = {}

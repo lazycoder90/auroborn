@@ -14,6 +14,9 @@ menggantikan primitif (M17).
 - Skala: 1 unit Blender = 1 stud; pemain R15 tinggi 5 stud. Kios 12 stud lebar, altar 8,4 stud, binatang dewasa 2-4 stud
   (pendamping diskalakan 0,45, penjaga 1,6 oleh `Beasts.CompanionScale/GuardianScale`).
 - Depan model = -Z Roblox (= -Y Blender); pivot di tengah dasar.
+- Arsitektur Tiongkok (keputusan pemilik 2026-12-09): atap genteng (`ClayRoofTiles`) dengan tepi miring ke atas dan
+  ujung sudut terangkat, bubungan emas; tiang merah di atas alas batu; gerbang = pailou 4 tiang 3 atap (bukan torii);
+  jembatan batu lengkung dengan langkan bertiang kepala bulat. Tidak ada atap kotak datar atau atap kain.
 
 ## Palet
 Nama hanya `[A-Za-z0-9_]`. Kolom `neon` ya/tidak.
@@ -23,8 +26,8 @@ Nama hanya `[A-Za-z0-9_]`. Kolom `neon` ya/tidak.
 | hub_floor | #DAD4C6 | Slate | tidak | WorldTheme.Palette.hub |
 | island_rim | #C4BEAE | Slate | tidak | Palette.islandRim |
 | soil | #745036 | Ground | tidak | Palette.plotSoil |
-| wood | #A27C56 | WoodPlanks | tidak | Palette.bridge |
-| wood_dark | #785638 | Wood | tidak | Palette.bridgeRail |
+| bridge_stone | #CCC6BA | Marble | tidak | Palette.bridge |
+| balustrade | #E4DED2 | Marble | tidak | Palette.bridgeRail |
 | wood_sign | #443024 | Wood | tidak | Palette.signWood |
 | post | #3C281E | Wood | tidak | Props POST |
 | stone_altar | #9C9890 | Slate | tidak | Palette.altarStone |
