@@ -5945,6 +5945,69 @@ do
 				and K.floorY < I.deckY - I.commons.thickness + 0.01,
 			"dasar danau di dalam blok tanah; lempeng dek tidak menembus dasar"
 		)
+		-- Penghalang keliling danau: tiap titik tepi tertutup kecuali tapak tangga; tidak menimpa dek.
+		do
+			local walls = WM.lakeBarriers(L)
+			local function covered(p): boolean
+				for _, w in walls do
+					if
+						math.abs(p.x - w.x) <= w.sx / 2 + 0.01
+						and math.abs(p.z - w.z) <= w.sz / 2 + 0.01
+					then
+						return true
+					end
+				end
+				return false
+			end
+			local open, openOutsideStair = 0, 0
+			local function sample(p)
+				if not covered(p) then
+					open += 1
+					if not WM.pointOnStair(L, p, 0) then
+						openOutsideStair += 1
+					end
+				end
+			end
+			for x = K.minX, K.maxX, 0.5 do
+				sample({ x = x, z = K.minZ })
+				sample({ x = x, z = K.maxZ })
+			end
+			for z = K.minZ, K.maxZ, 0.5 do
+				sample({ x = K.minX, z = z })
+				sample({ x = K.maxX, z = z })
+			end
+			check(
+				openOutsideStair == 0,
+				`tepi danau tertutup penghalang ({openOutsideStair} titik terbuka)`
+			)
+			check(open > 0, "penghalang danau tidak menutup Tangga Agung")
+			local clear = true
+			for _, w in walls do
+				for _, corner in
+					{
+						{ x = w.x - w.sx / 2, z = w.z - w.sz / 2 },
+						{ x = w.x + w.sx / 2, z = w.z + w.sz / 2 },
+					}
+				do
+					if WM.pointOnCommons(L, corner, 4) then
+						clear = false
+					end
+				end
+			end
+			check(clear, "penghalang danau jauh dari dek pulau")
+			check(
+				K.barrierHeight >= 10 and K.barrierDepth >= 2,
+				"penghalang danau lebih tinggi dari lompatan dan menutup lereng tepi"
+			)
+			check(
+				L.grandStair.damWallTopY + L.grandStair.damBarrierHeight >= K.barrierHeight,
+				"penghalang tanggul tangga setinggi penghalang danau (tanpa celah di sambungan)"
+			)
+			check(
+				L.grandStair.width / 2 + L.grandStair.wallThickness < K.maxX,
+				"celah tangga di dalam sisi utara danau"
+			)
+		end
 		check(#K.ramps >= 2, "danau punya ramp keluar air")
 		for _, ramp in K.ramps do
 			local onEdge = (ramp.dirX == 1 and ramp.x == I.commons.maxX)

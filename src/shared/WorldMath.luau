@@ -143,6 +143,25 @@ end
 
 ------------------------------------------------------------------ Tangga Agung
 
+export type Barrier = { x: number, z: number, sx: number, sz: number }
+
+-- Penghalang keliling danau (tampak atas): empat sisi, sisi utara terbelah di tapak Tangga Agung (celah itu
+-- ditutup dinding penahan + penghalang tanggul milik tangga).
+function WorldMath.lakeBarriers(L: Layout): { Barrier }
+	local k = L.lake
+	local t = k.barrierThickness
+	local gap = L.grandStair.width / 2 + L.grandStair.wallThickness
+	local depth = k.maxZ - k.minZ
+	local midZ = (k.minZ + k.maxZ) / 2
+	return {
+		{ x = (k.minX - gap) / 2, z = k.minZ, sx = -gap - k.minX, sz = t },
+		{ x = (k.maxX + gap) / 2, z = k.minZ, sx = k.maxX - gap, sz = t },
+		{ x = (k.minX + k.maxX) / 2, z = k.maxZ, sx = k.maxX - k.minX, sz = t },
+		{ x = k.minX, z = midZ, sx = t, sz = depth + t },
+		{ x = k.maxX, z = midZ, sx = t, sz = depth + t },
+	}
+end
+
 export type StairStep = { z: number, y: number, run: number } -- z = pusat anak tangga, y = puncaknya
 export type StairLanding = { z0: number, z1: number, y: number }
 

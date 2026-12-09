@@ -903,6 +903,21 @@ local function buildCommons(root: Folder)
 		lamp(folder, v3(p, top))
 	end
 	local k = WorldLayout.lake
+	-- Penghalang tak terlihat di tepi danau: dari daratan tidak bisa melompat ke danau (pulau hanya lewat tangga).
+	local barrierY = SURFACE_Y + (k.barrierHeight - k.barrierDepth) / 2
+	for _, wall in WorldMath.lakeBarriers(WorldLayout) do
+		local part = block(
+			"LakeBarrier",
+			Vector3.new(wall.sx, k.barrierHeight + k.barrierDepth, wall.sz),
+			CFrame.new(wall.x, barrierY, wall.z),
+			Color3.new(1, 1, 1),
+			Enum.Material.SmoothPlastic,
+			folder
+		)
+		part.Transparency = 1
+		part.CanQuery = false
+		part.CanTouch = false
+	end
 	for index, ramp in k.ramps do
 		local center =
 			Vector3.new(ramp.x + ramp.dirX * k.rampRun / 2, top - k.rampDepth / 2, ramp.z)

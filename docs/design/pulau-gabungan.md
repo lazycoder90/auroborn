@@ -38,13 +38,17 @@ berundak, 12 tiang lentera merah, lajur merah di tengah, sepasang singa batu (`P
   satu papan pengumuman 90 -> 67,5.
 - Ramp sungai cincin: daftar sudut tetap `moat.rampAnglesDeg` (45, 135, 192, 225, 315).
 - Danau punya 2 ramp batu (ujung timur dan barat jalan tengah).
+- Penghalang tak terlihat: di ruas tangga yang memotong tanggul (dinding penahan + 10 stud) dan keliling tepi danau
+  (`WorldMath.lakeBarriers`, 12 stud di atas tanah, 4 stud ke bawah). Dari daratan tidak bisa melompat ke danau atau
+  ke tangga; penerbang pedang (tingkat 6) lewat di atasnya.
 
 ## Terbukti
 
 - Gerbang: stylua, selene, typecheck, tes Lune, `rojo build`. Tes baru dimutasi (9 mutasi data, semuanya merah).
 - Studio solo (MCP, desktop): dunia terbangun; pemain muncul di halaman 1; jalan kaki halaman -> jalan tengah ->
   kaki tangga -> hub dan kembali tanpa melompat; jatuh ke danau lalu naik lewat ramp timur; posisi spawn di dalam
-  batas `onOwnIsland`; paifang, tangga, dek terlihat.
+  batas `onOwnIsland`; paifang, tangga, dek terlihat. Penghalang: dari tanggul ke tangga dan sebaliknya tertahan;
+  masuk danau sambil melompat dari barat, timur, selatan, utara, sudut, dan sambungan tangga tertahan.
 
 ## Belum terbukti
 
@@ -61,3 +65,4 @@ berundak, 12 tiang lentera merah, lajur merah di tengah, sepasang singa batu (`P
 - **Cacat Terrain lama** (permukaan Terrain 1,5-2 stud di atas Part): lantai hub masih tertutup tanah setinggi ~2 stud,
   jadi tanah hub melandai turun ke bordes atas tangga. Bila cacat itu diperbaiki, landaian hilang sendiri.
 - Dari dek ke luar hanya lewat tangga (atau terbang tingkat 6). Tebing danau ~14 stud.
+- Penerbang pedang masih bisa mendarat di pulau dari arah mana pun (disengaja: penghalang hanya setinggi 12 stud).

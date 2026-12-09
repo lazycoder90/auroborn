@@ -130,6 +130,11 @@ local WorldLayout = {
 		floorY = -18, -- di dalam blok tanah dan di atas Flight.MinY
 		waterTopY = -14,
 		floorMaterial = "Sand",
+		-- Penghalang tak terlihat di tepi danau (sisi daratan): pulau hanya dicapai lewat Tangga Agung. Lebih
+		-- tinggi dari lompatan (7,2); penerbang pedang lewat di atasnya.
+		barrierHeight = 12,
+		barrierDepth = 4, -- mulai sekian stud di bawah permukaan (menutup lereng Terrain di tepi)
+		barrierThickness = 1,
 		rampWidth = 12,
 		rampRun = 12,
 		rampDepth = 5, -- ujung bawah ramp sekian stud di bawah dek (di bawah permukaan air)
